@@ -1,4 +1,19 @@
 /** @type {import('next').NextConfig} */
-const nextConfig = {};
+
+// The private training app's API lives on the Railway backend. Proxying it through the
+// site keeps its session cookie first-party (required for Safari / iPhone home-screen apps).
+const trainingApi = (process.env.CRM_API_URL ?? process.env.NEXT_PUBLIC_CRM_API_URL ?? 'http://localhost:4000').replace(/\/+$/, '');
+
+const nextConfig = {
+  experimental: {
+    // Never reuse a cached copy of a dynamic page on client navigation (Next 14 defaults to
+    // 30s). Training pages show live state — e.g. a stale dashboard after leaving a workout
+    // via the tab bar would hide "Resume" and offer "Start" instead.
+    staleTimes: { dynamic: 0 },
+  },
+  async rewrites() {
+    return [{ source: '/api/training/:path*', destination: `${trainingApi}/training/:path*` }];
+  },
+};
 
 export default nextConfig;

@@ -7,6 +7,8 @@ import transcribeRoute from './routes/transcribe'
 import outreachRoute from './routes/outreach'
 import statsRoute from './routes/stats'
 import { query } from './lib/db'
+import trainingRoute from './training/router'
+import { initTraining } from './training/migrate'
 
 const app = express()
 const PORT = process.env.PORT ?? 4000
@@ -130,8 +132,10 @@ app.use('/analyze', analyzeRoute)
 app.use('/transcribe', transcribeRoute)
 app.use('/outreach', outreachRoute)
 app.use('/stats', statsRoute)
+app.use('/training', trainingRoute)
 
 initDB()
+  .then(() => initTraining()) // training migrations + first-run user; never throws
   .then(() => {
     app.listen(PORT, () => {
       console.log(`Lynde CRM backend running on port ${PORT}`)

@@ -1,0 +1,7 @@
+export * from './types'
+export { THRESHOLDS, ENGINE_VERSION } from './config'
+export { normalizePerformance, comparable, epley, effectiveLoad } from './normalize'
+export { comparePerformances } from './compare'
+export { detectTrend, smooth } from './trend'
+export { recommend, nextRepTargets } from './recommend'
+export { explain, reviewText, TREND_LABEL } from './explain'

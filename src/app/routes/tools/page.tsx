@@ -22,6 +22,9 @@ export default function ToolsPage() {
         <a href="/routes/crm" className="github-link">
           Lynde CRM
         </a>
+        <a href="/training" className="github-link">
+          Training
+        </a>
       </div>
       <style jsx>{`
         /* GitHub Repo Links Styles */

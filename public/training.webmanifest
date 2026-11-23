@@ -1,0 +1,17 @@
+{
+  "name": "Training",
+  "short_name": "Training",
+  "description": "Private strength-training log.",
+  "id": "/training",
+  "start_url": "/training",
+  "scope": "/training",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EDEDED",
+  "theme_color": "#EDEDED",
+  "icons": [
+    { "src": "/training-icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/training-icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/training-icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
