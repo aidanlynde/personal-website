@@ -106,6 +106,9 @@ const MILESTONES: Milestone[] = [
   { year: "2026", cat: "Building", key: true, title: "Launched Palleto on the App Store",
     desc: "A mobile app that uses AI to turn real-world inspiration — photos, scenes, textures — into structured, shareable mood boards with extracted color palettes and metadata. Now live on the App Store.",
     link: { label: "View project", href: "/routes/projects/project-eleven" } },
+
+  { year: "2026", cat: "Career", key: true, title: "Joined Vestian as Senior Product Engineer",
+    desc: "After two-plus years at CBRE, moved to Vestian, a commercial real-estate firm, as a Senior Product Engineer." },
 ];
 
 const FILTERS = ["All", "Building", "Ventures", "Career", "Education", "Life"];
@@ -167,7 +170,7 @@ export default function AboutPage() {
                   ))}
                 </div>
               </div>
-              <p className="header-role">{"// FULL-STACK ENGINEER · WORKPLACE STRATEGY ANALYST @ CBRE"}</p>
+              <p className="header-role">{"// SENIOR PRODUCT ENGINEER @ VESTIAN"}</p>
             </div>
           </div>
 
@@ -176,11 +179,11 @@ export default function AboutPage() {
               I&apos;ve been building and shipping products since I was eleven &mdash; and I never really stopped.
             </p>
             <p className="bio-body">
-              I&apos;m a full-stack engineer and workplace strategy analyst at <strong>CBRE</strong>, a Fortune 500 firm, and I run <strong>Lynde Engineering</strong> on the side — helping founders and small teams turn prototypes, no-code apps, and rough ideas into production products. Before all that I was a teenage e-commerce founder, a product flipper, and a serial starter of things. I still am.
+              I&apos;m a senior product engineer at <strong>Vestian</strong>, a commercial real-estate firm, and I run <strong>Lynde Engineering</strong> on the side — helping founders and small teams turn prototypes, no-code apps, and rough ideas into production products. Before all that I was a teenage e-commerce founder, a product flipper, and a serial starter of things. I still am.
             </p>
             <div className="bio-meta">
               <span><em>Based in</em> Chicago, IL</span>
-              <span><em>At</em> CBRE</span>
+              <span><em>At</em> Vestian</span>
               <span><em>Studied</em> Economics + CS, UIUC</span>
               <span className="palleto-meta"><em>Building</em> Palleto <Link href="/routes/consulting" className="bio-meta-cta">Available for consulting →</Link></span>
             </div>
