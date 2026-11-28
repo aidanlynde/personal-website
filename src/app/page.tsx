@@ -2,13 +2,15 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import AnimatedHeadline from "./components/landing/AnimatedHeadline";
 import LandingVideo from "./components/landing/LandingVideo";
 import NewsletterForm from "./components/landing/NewsletterForm";
+import NowTerminal, { type NowStatus } from "./components/landing/NowTerminal";
 import "./landing.css";
 
 export const metadata: Metadata = {
   title: "Aidan Lynde",
-  description: "Engineer and founder of Lynde Engineering. I build software from wherever I happen to be.",
+  description: "Senior product engineer and founder of Lynde Engineering. I build products people actually use.",
 };
 
 const CALENDLY_URL = "https://calendly.com/aidanlynde/lynde-engineering-free-consultation";
@@ -16,31 +18,32 @@ const EMAIL_URL = "mailto:aidanlynde@gmail.com";
 const LINKEDIN_URL = "https://www.linkedin.com/in/aidan-lynde-1b97a31b4/";
 const GITHUB_URL = "https://github.com/aidanlynde";
 const STRAVA_URL = "https://www.strava.com/athletes/36497221";
-// TODO: placeholders — fill these in.
-const YOUTUBE_URL = "#videos";
-const PRODUCTS_URL = "#products";
-const HERO_LOCATION = "[LOCATION]";
-const NOW = {
-  location: "[CITY, COUNTRY]",
-  nextStop: "[NEXT CITY]",
-  building: "[CURRENT PROJECT]",
-  slots: "[N]",
+// Update these as you move around.
+const NOW: NowStatus = {
+  location: "Chicago, IL",
+  nextStop: "Puerto Escondido, MX",
+  building: "Vestian · senior product engineer",
+  slots: 2,
+  timeZone: "America/Chicago",
 };
 
-const NAV = [
+// Items without an href are shown as "Soon" and aren't clickable.
+type NavItem = { label: string; href?: string };
+const NAV: NavItem[] = [
   { label: "Consulting", href: "/routes/consulting" },
-  { label: "Tools", href: "/routes/projects" },
-  { label: "Products", href: PRODUCTS_URL },
+  { label: "Tools", href: "/routes/tools" },
+  { label: "Products" },
   { label: "Travel", href: "/routes/travel" },
-  { label: "Videos", href: YOUTUBE_URL },
+  { label: "Videos" },
 ];
 
-const ROUTES = [
+type RouteCard = { n: string; kicker: string; title: string; desc: string; href?: string };
+const ROUTES: RouteCard[] = [
   { n: "01", kicker: "Hire me", title: "Consulting", desc: "Audit, build & launch — one engineer, end to end.", href: "/routes/consulting" },
-  { n: "02", kicker: "Use them", title: "Tools", desc: "Apps and utilities I've built and shipped.", href: "/routes/projects" },
-  { n: "03", kicker: "Shop", title: "Products", desc: "Templates, guides & kits from the work.", href: PRODUCTS_URL, soon: true },
+  { n: "02", kicker: "Use them", title: "Tools", desc: "Apps and utilities I've built and shipped.", href: "/routes/tools" },
+  { n: "03", kicker: "Shop", title: "Products", desc: "Templates, guides & kits from the work." },
   { n: "04", kicker: "Follow along", title: "Travel", desc: "Where I've been, where I'm headed, how I work on the road.", href: "/routes/travel" },
-  { n: "05", kicker: "Watch", title: "Videos", desc: "Documentary-style essays on YouTube.", href: YOUTUBE_URL },
+  { n: "05", kicker: "Watch", title: "Videos", desc: "Documentary-style essays on YouTube." },
 ];
 
 const svgProps = {
@@ -134,11 +137,18 @@ export default function Home() {
             Aidan Lynde
           </Link>
           <nav aria-label="Main" className="main-nav">
-            {NAV.map((n) => (
-              <SmartLink key={n.label} href={n.href} className="navlink">
-                {n.label}
-              </SmartLink>
-            ))}
+            {NAV.map((n) =>
+              n.href ? (
+                <SmartLink key={n.label} href={n.href} className="navlink">
+                  {n.label}
+                </SmartLink>
+              ) : (
+                <span key={n.label} className="navlink is-soon" aria-disabled="true">
+                  {n.label}
+                  <sup>Soon</sup>
+                </span>
+              )
+            )}
           </nav>
           <nav aria-label="Social" className="social-nav">
             {SOCIAL.map((s) => (
@@ -153,8 +163,8 @@ export default function Home() {
         </header>
 
         <div className="wrap hero-copy">
-          <h1>I build software from wherever I happen to be.</h1>
-          <p>Engineer and founder of Lynde Engineering.</p>
+          <h1>Products people actually use, built from anywhere.</h1>
+          <p>Senior product engineer at Vestian. Founder of Lynde Engineering.</p>
           <div className="hero-actions">
             <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer" className="btn">
               Book a free consultation →
@@ -164,7 +174,9 @@ export default function Home() {
 
         <div className="hero-foot">
           <div className="wrap">
-            <span>{HERO_LOCATION} · Golden hour</span>
+            <span>
+              Now in {NOW.location.split(",")[0]} · Next stop {NOW.nextStop.split(",")[0]}
+            </span>
             <span className="scroll-hint">Scroll ↓</span>
           </div>
         </div>
@@ -173,13 +185,14 @@ export default function Home() {
       {/* ── How I work ── */}
       <section className="wrap how">
         <div className="how-copy">
-          <span className="label">How I work</span>
-          <h2>
-            Laptop on the train. <span className="green">Boots on the ridge.</span>
-          </h2>
+          <div className="me">
+            <Image src="/images/profile.svg" alt="Aidan Lynde" width={64} height={64} />
+          </div>
+          <span className="label">What I build</span>
+          <AnimatedHeadline />
           <p>
-            Client work, products and tools get built from wherever I am. The rest of the day goes to getting somewhere
-            worth being.<span className="desktop-only"> Both end up on this site.</span>
+            Products, automations and internal tools for founders and teams — taken from rough idea to something real
+            people rely on, from wherever I happen to be.
           </p>
         </div>
         <div className="clips">
@@ -206,18 +219,29 @@ export default function Home() {
           <p>Hire me, use what I&apos;ve built, or follow along. Everything I make lives somewhere below.</p>
         </div>
         <nav aria-label="Where to go" className="routes">
-          {ROUTES.map((r) => (
-            <SmartLink key={r.title} href={r.href} className="route">
-              <div className="route-top">
-                <span>
-                  {r.n} · {r.kicker}
-                </span>
-                {r.soon ? <span className="soon">Soon</span> : <span className="arrow">↗</span>}
+          {ROUTES.map((r) => {
+            const body = (
+              <>
+                <div className="route-top">
+                  <span>
+                    {r.n} · {r.kicker}
+                  </span>
+                  {r.href ? <span className="arrow">↗</span> : <span className="soon">Soon</span>}
+                </div>
+                <div className="route-title">{r.title}</div>
+                <div className="route-desc">{r.desc}</div>
+              </>
+            );
+            return r.href ? (
+              <SmartLink key={r.title} href={r.href} className="route">
+                {body}
+              </SmartLink>
+            ) : (
+              <div key={r.title} className="route is-soon" aria-disabled="true">
+                {body}
               </div>
-              <div className="route-title">{r.title}</div>
-              <div className="route-desc">{r.desc}</div>
-            </SmartLink>
-          ))}
+            );
+          })}
         </nav>
       </section>
 
@@ -234,37 +258,7 @@ export default function Home() {
           </p>
           <NewsletterForm />
         </div>
-        <div className="term" aria-label="What I'm up to now">
-          <div className="term-bar">
-            <span className="dot" style={{ background: "#FF5F57" }} />
-            <span className="dot" style={{ background: "#FEBC2E" }} />
-            <span className="dot" style={{ background: "#28C840" }} />
-            <span className="term-title">~/aidan — now</span>
-          </div>
-          <div className="term-body">
-            <div>
-              <span className="mint">›</span> ~/now $ <span className="white">status --live</span>
-            </div>
-            <div>
-              <span className="mint">✓</span> location · {NOW.location}
-            </div>
-            <div>
-              <span className="mint">✓</span> next stop · {NOW.nextStop}
-            </div>
-            <div>
-              <span className="amber">▲</span> building · {NOW.building}
-            </div>
-            <div>
-              <span className="mint">✓</span> consulting · {NOW.slots} slots open
-            </div>
-            <div className="term-cta mint">
-              book{" "}
-              <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer" className="white">
-                --free-call
-              </a>
-            </div>
-          </div>
-        </div>
+        <NowTerminal status={NOW} bookUrl={CALENDLY_URL} />
       </section>
 
       {/* ── Footer ── */}
