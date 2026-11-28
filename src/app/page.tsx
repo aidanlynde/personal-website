@@ -6,6 +6,7 @@ import AnimatedHeadline from "./components/landing/AnimatedHeadline";
 import LandingVideo from "./components/landing/LandingVideo";
 import NewsletterForm from "./components/landing/NewsletterForm";
 import NowTerminal, { type NowStatus } from "./components/landing/NowTerminal";
+import PixelMorph from "./components/landing/PixelMorph";
 import "./landing.css";
 
 export const metadata: Metadata = {
@@ -202,6 +203,7 @@ export default function Home() {
               </a>
             </div>
           </div>
+          <PixelMorph />
         </div>
 
         <div className="hero-foot">
