@@ -6,6 +6,7 @@ import AnimatedHeadline from "./components/landing/AnimatedHeadline";
 import LandingVideo from "./components/landing/LandingVideo";
 import NewsletterForm from "./components/landing/NewsletterForm";
 import NowTerminal, { type NowStatus } from "./components/landing/NowTerminal";
+import PixelIcon, { type CardIconName } from "./components/landing/PixelIcon";
 import PixelMorph from "./components/landing/PixelMorph";
 import "./landing.css";
 
@@ -38,13 +39,22 @@ const NAV: NavItem[] = [
   { label: "Videos" },
 ];
 
-type RouteCard = { n: string; kicker: string; title: string; desc: string; href?: string };
+type RouteCard = {
+  n: string;
+  kicker: string;
+  title: string;
+  desc: string;
+  icon: CardIconName;
+  cta: string;
+  href?: string;
+  featured?: boolean;
+};
 const ROUTES: RouteCard[] = [
-  { n: "01", kicker: "Hire me", title: "Consulting", desc: "Audit, build & launch — one engineer, end to end.", href: "/routes/consulting" },
-  { n: "02", kicker: "Use them", title: "Tools", desc: "Apps and utilities I've built and shipped.", href: "/routes/tools" },
-  { n: "03", kicker: "Shop", title: "Products", desc: "Templates, guides & kits from the work." },
-  { n: "04", kicker: "Follow along", title: "Travel", desc: "Where I've been, where I'm headed, how I work on the road.", href: "/routes/travel" },
-  { n: "05", kicker: "Watch", title: "Videos", desc: "Documentary-style essays on YouTube." },
+  { n: "01", kicker: "Hire me", title: "Consulting", desc: "Audit, build & launch — one engineer, end to end.", icon: "consulting", cta: "See how I can help", href: "/routes/consulting", featured: true },
+  { n: "02", kicker: "Use them", title: "Tools", desc: "Apps and utilities I've built and shipped.", icon: "tools", cta: "Browse tools", href: "/routes/tools" },
+  { n: "03", kicker: "Shop", title: "Products", desc: "Templates, guides & kits from the work.", icon: "products", cta: "Coming soon" },
+  { n: "04", kicker: "Follow along", title: "Travel", desc: "Where I've been, where I'm headed, how I work on the road.", icon: "travel", cta: "Explore the map", href: "/routes/travel" },
+  { n: "05", kicker: "Watch", title: "Videos", desc: "Documentary-style essays on YouTube.", icon: "videos", cta: "Coming soon" },
 ];
 
 const svgProps = {
@@ -192,7 +202,13 @@ export default function Home() {
               <span>Hi, I&apos;m Aidan</span>
               <span className="hello-arrow" aria-hidden="true">→</span>
             </Link>
-            <h1>I&apos;m building a life worth writing home about.</h1>
+            <h1>
+              I&apos;m building a life worth writing home{" "}
+              <span className="nowrap">
+                about.
+                <PixelMorph />
+              </span>
+            </h1>
             <p>
               I build products, see as much of the world as I can, and share what I learn along the way. Building
               something of your own? I&apos;d love to help.
@@ -203,7 +219,6 @@ export default function Home() {
               </a>
             </div>
           </div>
-          <PixelMorph />
         </div>
 
         <div className="hero-foot">
@@ -257,22 +272,32 @@ export default function Home() {
           {ROUTES.map((r) => {
             const body = (
               <>
-                <div className="route-top">
-                  <span>
-                    {r.n} · {r.kicker}
+                <div className="route-head">
+                  <span className="route-tile">
+                    <PixelIcon name={r.icon} className="route-icon" />
                   </span>
                   {r.href ? <span className="arrow">↗</span> : <span className="soon">Soon</span>}
                 </div>
-                <div className="route-title">{r.title}</div>
-                <div className="route-desc">{r.desc}</div>
+                <div className="route-body">
+                  <span className="route-kicker">
+                    {r.n} · {r.kicker}
+                  </span>
+                  <span className="route-title">{r.title}</span>
+                  <span className="route-desc">{r.desc}</span>
+                </div>
+                <span className="route-cta">
+                  {r.cta}
+                  {r.href && <span aria-hidden="true"> →</span>}
+                </span>
               </>
             );
+            const cls = `route${r.featured ? " is-featured" : ""}`;
             return r.href ? (
-              <SmartLink key={r.title} href={r.href} className="route">
+              <SmartLink key={r.title} href={r.href} className={cls}>
                 {body}
               </SmartLink>
             ) : (
-              <div key={r.title} className="route is-soon" aria-disabled="true">
+              <div key={r.title} className={`${cls} is-soon`} aria-disabled="true">
                 {body}
               </div>
             );

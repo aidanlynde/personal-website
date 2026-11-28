@@ -181,7 +181,11 @@ const MINT = [155, 227, 181];
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-export default function PixelMorph() {
+/**
+ * `variant="glyph"` renders just the icon, sized by CSS (e.g. inline with a headline);
+ * `variant="card"` wraps it in a glass card with a caption.
+ */
+export default function PixelMorph({ variant = "glyph" }: { variant?: "glyph" | "card" }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [labelIdx, setLabelIdx] = useState(0);
 
@@ -191,18 +195,29 @@ export default function PixelMorph() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const css = canvas.clientWidth;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = css * dpr;
-    canvas.height = css * dpr;
-    ctx.scale(dpr, dpr);
-    const cell = css / GRID;
-    const gap = Math.max(1, cell * 0.12);
+    // Size is read from CSS and re-read on resize, so the glyph can scale with its text.
+    let size = 0;
+    let cell = 0;
+    let gap = 0;
+    let last: { x: number; y: number; col: number[] }[] = [];
+    const fit = () => {
+      const css = canvas.clientWidth;
+      if (!css || css === size) return false;
+      size = css;
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      canvas.width = Math.round(css * dpr);
+      canvas.height = Math.round(css * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cell = css / GRID;
+      gap = cell * (cell >= 5 ? 0.12 : 0.1);
+      return true;
+    };
 
     const draw = (px: { x: number; y: number; col: number[] }[]) => {
-      ctx.clearRect(0, 0, css, css);
+      last = px;
+      ctx.clearRect(0, 0, size, size);
       ctx.shadowColor = "rgba(255,255,255,0.55)";
-      ctx.shadowBlur = cell * 0.6;
+      ctx.shadowBlur = Math.max(2, cell * 0.6);
       for (const p of px) {
         ctx.fillStyle = `rgb(${p.col[0]},${p.col[1]},${p.col[2]})`;
         ctx.fillRect(p.x * cell + gap / 2, p.y * cell + gap / 2, cell - gap, cell - gap);
@@ -211,9 +226,14 @@ export default function PixelMorph() {
     const still = (i: number) =>
       draw(ICON_PIXELS[i].map((p) => ({ x: p.x, y: p.y, col: p.accent ? MINT : WHITE })));
 
+    fit();
     let current = 0;
     still(current);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ro = new ResizeObserver(() => {
+      if (fit()) draw(last);
+    });
+    ro.observe(canvas);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => ro.disconnect();
 
     let raf = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -279,10 +299,18 @@ export default function PixelMorph() {
       cancelAnimationFrame(raf);
       clearTimeout(timer);
       io.disconnect();
+      ro.disconnect();
       document.removeEventListener("visibilitychange", resume);
     };
   }, []);
 
+  if (variant === "glyph") {
+    return (
+      <span className="pixel-glyph" aria-hidden="true">
+        <canvas ref={canvasRef} />
+      </span>
+    );
+  }
   return (
     <div className="pixel-card" aria-hidden="true">
       <canvas ref={canvasRef} className="pixel-canvas" />
