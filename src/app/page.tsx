@@ -171,7 +171,10 @@ export default function Home() {
           </div>
           <div className="hero-text">
             <h1>Building a life worth writing home about.</h1>
-            <p>Making things, seeing the world, and sharing what I find along the way.</p>
+            <p>
+              I build products, see as much of the world as I can, and share what I learn along the way. Building
+              something of your own? I&apos;d love to help.
+            </p>
             <div className="hero-actions">
               <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer" className="btn">
                 Book a free consultation →
