@@ -108,7 +108,7 @@ const MILESTONES: Milestone[] = [
     link: { label: "View project", href: "/routes/projects/project-eleven" } },
 
   { year: "2026", cat: "Career", key: true, title: "Joined Vestian as Senior Product Engineer",
-    desc: "After two-plus years at CBRE, moved to Vestian, a commercial real-estate firm, as a Senior Product Engineer." },
+    desc: "After about three years at CBRE, moved to Vestian, a commercial real-estate firm, as a Senior Product Engineer." },
 ];
 
 const FILTERS = ["All", "Building", "Ventures", "Career", "Education", "Life"];
