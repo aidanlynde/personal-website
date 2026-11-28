@@ -166,10 +166,11 @@ export default function Home() {
         </header>
 
         <div className="wrap hero-copy">
-          <div className="me">
-            <Image src="/images/profile.svg" alt="Aidan Lynde" width={72} height={72} priority />
-          </div>
           <div className="hero-text">
+            <div className="hello">
+              <Image src="/images/avatar.jpg" alt="" width={34} height={34} priority />
+              <span>Hi, I&apos;m Aidan</span>
+            </div>
             <h1>Building a life worth writing home about.</h1>
             <p>
               I build products, see as much of the world as I can, and share what I learn along the way. Building

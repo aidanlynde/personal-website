@@ -143,13 +143,9 @@
 .landing .hero-copy {
   position: relative;
   z-index: 1;
-  padding-top: 120px;
-  display: flex;
-  align-items: flex-start;
-  gap: 22px;
+  padding-top: 110px;
 }
 .landing .hero-text { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.landing .hero-copy .me { flex: 0 0 auto; width: 72px; height: 72px; border-radius: 16px; margin-top: 4px; }
 .landing .hero-copy h1 {
   max-width: 640px;
   font-size: 52px;
@@ -483,9 +479,8 @@
   .landing .site-header { padding-top: 18px; padding-bottom: 18px; flex-wrap: nowrap; }
   .landing .main-nav, .landing .social-nav { display: none; }
   .landing .mobile-cta { display: block; }
-  .landing .hero-copy { padding-top: 48px; gap: 14px; }
+  .landing .hero-copy { padding-top: 48px; }
   .landing .hero-text { gap: 12px; }
-  .landing .hero-copy .me { width: 48px; height: 48px; border-radius: 12px; margin-top: 2px; }
   .landing .hero-copy h1 { font-size: 32px; line-height: 1.04; }
   .landing .hero-copy p { font-size: 14px; }
   .landing .hero-actions, .landing .scroll-hint { display: none; }
@@ -602,7 +597,6 @@
   color: rgba(255, 255, 255, .9);
   text-shadow: 0 1px 14px rgba(8, 22, 48, .45);
 }
-.landing .hero-copy .me { border: 2px solid rgba(255, 255, 255, .85); box-shadow: 0 8px 24px rgba(8, 22, 48, .3); }
 .landing .hero-actions { margin-top: 8px; }
 .landing .hero .btn {
   height: 44px;
@@ -614,6 +608,27 @@
   transition: transform .2s, box-shadow .2s;
 }
 .landing .hero .btn:hover { background: #FFFFFF; transform: translateY(-1px); box-shadow: 0 10px 26px rgba(8, 22, 48, .3); }
+
+/* "Hi, I'm Aidan" pill above the headline */
+.landing .hello {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 16px 4px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .32);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(8, 22, 48, .18);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  margin-bottom: 6px;
+}
+.landing .hello img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; display: block; }
 
 /* caption now sits on the faded-out bottom edge */
 .landing .hero-foot .wrap { color: var(--muted); }
@@ -628,7 +643,6 @@
       linear-gradient(180deg, rgba(8, 22, 48, .30) 0%, rgba(8, 22, 48, 0) 20%);
   }
   .landing .hero::after { height: 22%; }
-  .landing .hero-copy { flex-direction: column; gap: 16px; }
   .landing .hero-copy h1 { font-size: 36px; line-height: 1.02; }
   .landing .hero-copy p { font-size: 15px; }
   .landing .hero-actions { display: flex; }
