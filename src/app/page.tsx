@@ -235,8 +235,8 @@ export default function Home() {
           <span className="label">What I&apos;m into</span>
           <AnimatedHeadline />
           <p>
-            Software is how I make a living. The trips, the trails and the music are what I&apos;m living for. Both
-            end up on this site.
+            Building products for commercial real estate is how I make a living. The adventures are what I&apos;m
+            building toward, and everything I see out there finds its way back into the work.
           </p>
           <div className="how-links">
             <Link href="/routes/about">More about me →</Link>
@@ -283,11 +283,11 @@ export default function Home() {
         <div className="nl">
           <span className="label">The newsletter</span>
           <h2>
-            Dispatches from building <span className="green">on the move.</span>
+            Keep up with <span className="green">the adventures.</span>
           </h2>
           <p>
-            What I shipped, where <span className="desktop-only">I shipped it </span>from, and the tools that made it
-            work. Subscribers hear about new products first.
+            Stories from the road and what I&apos;m building, plus first access to exclusive drops, tools and
+            products. Only when there&apos;s something worth sharing.
           </p>
           <NewsletterForm />
         </div>

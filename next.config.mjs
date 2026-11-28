@@ -12,7 +12,11 @@ const nextConfig = {
     staleTimes: { dynamic: 0 },
   },
   async rewrites() {
-    return [{ source: '/api/training/:path*', destination: `${trainingApi}/training/:path*` }];
+    return [
+      { source: '/api/training/:path*', destination: `${trainingApi}/training/:path*` },
+      // Newsletter signups go to the same backend; same-origin so the form needs no CORS.
+      { source: '/api/newsletter/:path*', destination: `${trainingApi}/newsletter/:path*` },
+    ];
   },
 };
 

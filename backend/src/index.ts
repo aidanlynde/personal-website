@@ -6,6 +6,7 @@ import analyzeRoute from './routes/analyze'
 import transcribeRoute from './routes/transcribe'
 import outreachRoute from './routes/outreach'
 import statsRoute from './routes/stats'
+import newsletterRoute, { initNewsletter } from './routes/newsletter'
 import { query } from './lib/db'
 import trainingRoute from './training/router'
 import { initTraining } from './training/migrate'
@@ -132,9 +133,11 @@ app.use('/analyze', analyzeRoute)
 app.use('/transcribe', transcribeRoute)
 app.use('/outreach', outreachRoute)
 app.use('/stats', statsRoute)
+app.use('/newsletter', newsletterRoute)
 app.use('/training', trainingRoute)
 
 initDB()
+  .then(() => initNewsletter())
   .then(() => initTraining()) // training migrations + first-run user; never throws
   .then(() => {
     app.listen(PORT, () => {
