@@ -651,3 +651,60 @@
   .landing .hero-actions { display: flex; }
   .landing .mobile-cta { display: none; }
 }
+
+/* ── Hover states ── */
+/* nav links: frosted pill + an underline that draws in from the left */
+.landing .main-nav { gap: 6px; }
+.landing .navlink {
+  position: relative;
+  padding: 7px 12px;
+  border-radius: 6px;
+  transition: color .2s, background-color .2s;
+}
+.landing .navlink::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 3px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .25s cubic-bezier(.2, .8, .2, 1);
+}
+.landing .navlink:not(.is-soon):hover::after,
+.landing .navlink:not(.is-soon):focus-visible::after { transform: scaleX(1); }
+.landing .hero .navlink:not(.is-soon):hover,
+.landing .hero .navlink:not(.is-soon):focus-visible { background: rgba(255, 255, 255, .16); color: #FFFFFF; }
+.landing .hero .navlink.is-soon:hover { color: rgba(255, 255, 255, .7); }
+
+/* icon buttons lift slightly */
+.landing .icon { transition: background .2s, transform .2s, border-color .2s; }
+.landing .icon:hover { transform: translateY(-2px); }
+.landing .hero .icon:hover { border-color: rgba(255, 255, 255, .6); }
+
+/* "Hi, I'm Aidan" pill links to the About page */
+.landing .hello { transition: background .2s, border-color .2s, transform .2s, box-shadow .2s; }
+.landing .hello-arrow {
+  margin-left: -4px;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity .2s, transform .2s;
+}
+.landing .hello:hover,
+.landing .hello:focus-visible {
+  background: rgba(255, 255, 255, .26);
+  border-color: rgba(255, 255, 255, .55);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px rgba(8, 22, 48, .25);
+}
+.landing .hello:hover .hello-arrow,
+.landing .hello:focus-visible .hello-arrow { opacity: 1; transform: none; }
+@media (hover: none) {
+  /* no hover on touch screens, so show the arrow as the hint that it's tappable */
+  .landing .hello-arrow { opacity: .85; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing .navlink::after, .landing .icon, .landing .hello, .landing .hello-arrow { transition: none; }
+}
