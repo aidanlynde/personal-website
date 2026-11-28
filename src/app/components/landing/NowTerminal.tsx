@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 export type NowStatus = {
   location: string;
@@ -56,28 +56,28 @@ export default function NowTerminal({ status, bookUrl }: { status: NowStatus; bo
 
   // Each entry is one revealable line; all lines are always laid out so nothing jumps.
   const lines: React.ReactNode[] = [
-    <>
+    <Fragment key="prompt">
       <span className="t-green">aidan@lynde-engineering</span> <span className="t-dim">~/now $</span>{" "}
       <span className="t-white">status --live</span>
-    </>,
-    <pre className="t-art">{LYNDE.join("\n")}</pre>,
-    <pre className="t-art">{ENGINEERING.join("\n")}</pre>,
-    <div className="t-kv">
+    </Fragment>,
+    <pre key="art-lynde" className="t-art">{LYNDE.join("\n")}</pre>,
+    <pre key="art-engineering" className="t-art">{ENGINEERING.join("\n")}</pre>,
+    <div key="location" className="t-kv">
       <span className="t-green">✓</span>
       <span className="t-key">location</span>
       <span>{status.location}</span>
     </div>,
-    <div className="t-kv">
+    <div key="next" className="t-kv">
       <span className="t-blue">→</span>
       <span className="t-key">next stop</span>
       <span>{status.nextStop}</span>
     </div>,
-    <div className="t-kv">
+    <div key="building" className="t-kv">
       <span className="t-amber">▲</span>
       <span className="t-key">building</span>
       <span>{status.building}</span>
     </div>,
-    <div className="t-kv">
+    <div key="consulting" className="t-kv">
       <span className="t-green">✓</span>
       <span className="t-key">consulting</span>
       <span>
@@ -89,7 +89,7 @@ export default function NowTerminal({ status, bookUrl }: { status: NowStatus; bo
         {status.slots} slots open
       </span>
     </div>,
-    <div className="t-rule">── recently shipped ──────────────</div>,
+    <div key="rule" className="t-rule">── recently shipped ──────────────</div>,
     ...SHIPPED.map((s) => (
       <div className="t-kv" key={s.name}>
         <span className="t-green">✓</span>
@@ -99,14 +99,14 @@ export default function NowTerminal({ status, bookUrl }: { status: NowStatus; bo
         </span>
       </div>
     )),
-    <div className="t-dim">↳ open for new work · remote or wherever I am · replies within 24h</div>,
-    <>
+    <div key="open" className="t-dim">↳ open for new work · remote or wherever I am · replies within 24h</div>,
+    <Fragment key="book">
       <span className="t-green">lynde-engineering »</span>{" "}
       <a href={bookUrl} target="_blank" rel="noopener noreferrer" className="t-link">
         book --free-call
       </a>
       <span className="t-cursor" />
-    </>,
+    </Fragment>,
   ];
 
   const ref = useRef<HTMLDivElement>(null);
