@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 
 const PHRASES = [
-  { noun: "Products", rest: "that scale" },
-  { noun: "Automations", rest: "that actually work" },
-  { noun: "Software", rest: "that ships" },
-  { noun: "Systems", rest: "founders trust" },
+  { noun: "build", rest: "products" },
+  { noun: "explore", rest: "the world" },
+  { noun: "make", rest: "music" },
+  { noun: "chase", rest: "new places" },
+  { noun: "learn", rest: "new things" },
 ];
 
-/** "I build <noun> / <rest>" — the noun swaps in, the rest types out, then it cycles. */
+/** "I like to <verb> / <rest>" — the verb swaps in, the rest types out, then it cycles. */
 export default function AnimatedHeadline() {
   const [idx, setIdx] = useState(0);
   const [nounKey, setNounKey] = useState(0);
@@ -60,9 +61,9 @@ export default function AnimatedHeadline() {
 
   return (
     <h2 className="build-h">
-      <span className="sr-only">I build products that scale, automations that actually work, software that ships, and systems founders trust.</span>
+      <span className="sr-only">I like to build products, explore the world, make music, chase new places and learn new things.</span>
       <span aria-hidden="true">
-        I build{" "}
+        I like to{" "}
         <span key={nounKey} className="noun-word">
           {PHRASES[idx].noun}
         </span>

@@ -124,14 +124,17 @@ export default function Home() {
     <div className="landing">
       {/* ── Hero ── */}
       <section className="hero">
-        <Image
-          src="/hero.jpg"
-          alt="Rocks and surf on a beach at sunset"
-          fill
-          priority
-          sizes="100vw"
-          className="hero-img"
-        />
+        {/* Landscape crop on wide screens, the full portrait shot on phones */}
+        <picture>
+          <source media="(max-width: 640px)" srcSet="/hero-portrait.jpg" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/hero.jpg"
+            alt="The Matterhorn above an alpine lake under a blue summer sky"
+            className="hero-img"
+            fetchPriority="high"
+          />
+        </picture>
         <header className="wrap site-header">
           <Link href="/" className="wordmark">
             Aidan Lynde
@@ -163,12 +166,17 @@ export default function Home() {
         </header>
 
         <div className="wrap hero-copy">
-          <h1>Products people actually use, built from anywhere.</h1>
-          <p>Senior product engineer at Vestian. Founder of Lynde Engineering.</p>
-          <div className="hero-actions">
-            <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer" className="btn">
-              Book a free consultation →
-            </a>
+          <div className="me">
+            <Image src="/images/profile.svg" alt="Aidan Lynde" width={72} height={72} priority />
+          </div>
+          <div className="hero-text">
+            <h1>Building a life worth writing home about.</h1>
+            <p>Making things, seeing the world, and sharing what I find along the way.</p>
+            <div className="hero-actions">
+              <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer" className="btn">
+                Book a free consultation →
+              </a>
+            </div>
           </div>
         </div>
 
@@ -185,14 +193,11 @@ export default function Home() {
       {/* ── How I work ── */}
       <section className="wrap how">
         <div className="how-copy">
-          <div className="me">
-            <Image src="/images/profile.svg" alt="Aidan Lynde" width={64} height={64} />
-          </div>
-          <span className="label">What I build</span>
+          <span className="label">What I&apos;m into</span>
           <AnimatedHeadline />
           <p>
-            Products, automations and internal tools for founders and teams — taken from rough idea to something real
-            people rely on, from wherever I happen to be.
+            Software is how I make a living. The trips, the trails and the music are what I&apos;m living for. Both
+            end up on this site.
           </p>
         </div>
         <div className="clips">
