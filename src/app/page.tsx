@@ -90,7 +90,19 @@ const SOCIAL = [
     ),
   },
   {
+    label: "Resume",
+    href: "/pdfs/resume.pdf",
+    icon: (
+      <svg {...svgProps}>
+        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+        <path d="M14 3v5h5" />
+        <path d="M9 13h6M9 17h4" />
+      </svg>
+    ),
+  },
+  {
     label: "Strava",
+    desktopOnly: true,
     href: STRAVA_URL,
     icon: (
       <svg {...svgProps}>
@@ -101,11 +113,13 @@ const SOCIAL = [
   },
 ];
 
-const isExternal = (href: string) => href.startsWith("http") || href.startsWith("mailto:");
+// Links that open outside the Next.js router; http(s) and PDFs open in a new tab.
+const opensNewTab = (href: string) => href.startsWith("http") || href.endsWith(".pdf");
+const isExternal = (href: string) => opensNewTab(href) || href.startsWith("mailto:");
 
 function SmartLink({ href, className, children, ...rest }: { href: string; className?: string; children: React.ReactNode; "aria-label"?: string }) {
   if (isExternal(href) || href.startsWith("#")) {
-    const ext = href.startsWith("http");
+    const ext = opensNewTab(href);
     return (
       <a href={href} className={className} {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})} {...rest}>
         {children}
@@ -155,7 +169,12 @@ export default function Home() {
           </nav>
           <nav aria-label="Social" className="social-nav">
             {SOCIAL.map((s) => (
-              <SmartLink key={s.label} href={s.href} className="icon" aria-label={s.label}>
+              <SmartLink
+                key={s.label}
+                href={s.href}
+                className={`icon${"desktopOnly" in s && s.desktopOnly ? " desktop-only" : ""}`}
+                aria-label={s.label}
+              >
                 {s.icon}
               </SmartLink>
             ))}

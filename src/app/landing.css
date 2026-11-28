@@ -477,7 +477,10 @@
   .landing .hero { min-height: 560px; }
   .landing .hero-img { object-position: 72% 30%; }
   .landing .site-header { padding-top: 18px; padding-bottom: 18px; flex-wrap: nowrap; }
-  .landing .main-nav, .landing .social-nav { display: none; }
+  .landing .main-nav { display: none; }
+  .landing .social-nav { gap: 6px; }
+  .landing .social-nav .icon { width: 30px; height: 30px; }
+  .landing .hero .wordmark { font-size: 1.15rem; }
   .landing .mobile-cta { display: block; }
   .landing .hero-copy { padding-top: 48px; }
   .landing .hero-text { gap: 12px; }
