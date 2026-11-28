@@ -803,3 +803,21 @@
   font-size: 15px;
   font-weight: 600;
 }
+
+/* Desktop: the hero is taller than the screen by exactly the amount the videos overlap it,
+   so the first screen is only the photo and the videos rise in once you scroll. */
+@media (min-width: 901px) {
+  .landing { --clip-overlap: 150px; }
+  .landing .hero {
+    height: calc(100vh + var(--clip-overlap));
+    height: calc(100svh + var(--clip-overlap));
+    min-height: calc(640px + var(--clip-overlap));
+  }
+  .landing .how { margin-top: calc(-1 * var(--clip-overlap)); }
+  /* keep the caption at the bottom of the first screen */
+  .landing .hero-foot { bottom: var(--clip-overlap); }
+}
+@media (min-width: 901px) {
+  /* the caption now sits on the photo rather than the faded edge */
+  .landing .hero-foot .wrap { color: rgba(255, 255, 255, .92); text-shadow: 0 1px 10px rgba(8, 22, 48, .55); }
+}
