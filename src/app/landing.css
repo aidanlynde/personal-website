@@ -770,3 +770,18 @@
   .landing .how-links { font-size: 10px; }
   .landing .hero::after { height: 12%; }
 }
+
+/* "Soon" tag floats above the label instead of sitting inline, so every nav item
+   keeps the same width rules and baseline */
+.landing .navlink.is-soon sup {
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 7.5px;
+  line-height: 1;
+  letter-spacing: .1em;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
