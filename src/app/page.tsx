@@ -216,14 +216,6 @@ export default function Home() {
 
       {/* ── How I work ── */}
       <section className="wrap how">
-        <div className="how-copy">
-          <span className="label">What I&apos;m into</span>
-          <AnimatedHeadline />
-          <p>
-            Software is how I make a living. The trips, the trails and the music are what I&apos;m living for. Both
-            end up on this site.
-          </p>
-        </div>
         <div className="clips">
           <LandingVideo
             src="/videos/work.mp4"
@@ -238,6 +230,18 @@ export default function Home() {
             fallbackDuration={7}
             className="clip-offset"
           />
+        </div>
+        <div className="how-copy">
+          <span className="label">What I&apos;m into</span>
+          <AnimatedHeadline />
+          <p>
+            Software is how I make a living. The trips, the trails and the music are what I&apos;m living for. Both
+            end up on this site.
+          </p>
+          <div className="how-links">
+            <Link href="/routes/about">More about me →</Link>
+            <Link href="/routes/travel">Where I&apos;ve been →</Link>
+          </div>
         </div>
       </section>
 
