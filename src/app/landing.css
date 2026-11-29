@@ -1209,3 +1209,61 @@ html:has(.landing) { scroll-behavior: smooth; }
    icon's lowest blocks now sit) exactly on the line the letters sit on. */
 .landing .pixel-glyph { vertical-align: baseline; }
 .landing .build-glyph { vertical-align: baseline; }
+
+/* ── Phone hero ──────────────────────────────────────────────────────────────
+   Desktop is untouched. On phones: content centred in the photo, a short soft
+   edge instead of a tall fog, a white one-line caption, a lighter nav, and no
+   live backdrop blur (it can paint as a hard-edged box on mobile browsers). */
+.landing .where-short { display: none; }
+@media (max-width: 640px) {
+  .landing .hero { display: flex; flex-direction: column; min-height: 600px; }
+  .landing .hero-copy {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: 8px;
+    padding-bottom: 76px; /* keeps clear of the caption */
+  }
+  .landing .hero-copy h1 { font-size: 38px; }
+
+  /* short soft edge rather than a tall fade */
+  .landing .hero::after {
+    height: 64px;
+    background: linear-gradient(180deg, rgba(237, 237, 237, 0) 0%, var(--bg) 100%);
+  }
+  .landing .hero::before {
+    background:
+      radial-gradient(120% 55% at 30% 45%, rgba(8, 22, 48, .42), rgba(8, 22, 48, 0) 75%),
+      linear-gradient(180deg, rgba(8, 22, 48, .30) 0%, rgba(8, 22, 48, 0) 18%);
+  }
+
+  /* caption: white, one line, sitting on the photo above the soft edge */
+  .landing .hero-foot .wrap {
+    padding-bottom: 44px;
+    color: rgba(255, 255, 255, .95);
+    text-shadow: 0 1px 10px rgba(8, 22, 48, .6);
+  }
+  .landing .where-long { display: none; }
+  .landing .where-short { display: inline; }
+  .landing .scroll-arrow { box-shadow: 0 1px 10px rgba(8, 22, 48, .35); }
+
+  /* no live backdrop blur on phones */
+  .landing .hello,
+  .landing .hero .icon,
+  .landing .l-cta {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .landing .hello { background: rgba(255, 255, 255, .2); }
+  .landing .hero .icon { background: rgba(255, 255, 255, .18); }
+
+  /* lighter, symmetric nav */
+  .landing .l-home { font-size: 1.25rem; }
+  .landing .l-burger { margin-right: 10px; }
+  .landing .l-burger .bar { width: 22px; height: 2.5px; margin: 3.5px 0; }
+  .landing .l-nav-right { top: 56px; }
+}
+@media (max-width: 640px) {
+  .landing .hero-copy h1 { font-size: clamp(32px, 9.4vw, 40px); }
+}

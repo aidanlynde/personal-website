@@ -194,8 +194,13 @@ export default function Home() {
 
         <div className="hero-foot">
           <div className="wrap">
-            <span>
-              Now in {NOW.location.split(",")[0]} · Next stop {NOW.nextStop.split(",")[0]}
+            <span className="where">
+              <span className="where-long">
+                Now in {NOW.location.split(",")[0]} · Next stop {NOW.nextStop.split(",")[0]}
+              </span>
+              <span className="where-short" aria-hidden="true">
+                {NOW.location.split(",")[0]} → {NOW.nextStop.split(",")[0]}
+              </span>
             </span>
             <a href="#into" className="scroll-hint" aria-label="Scroll to the next section">
               <span className="scroll-word">Scroll</span>
