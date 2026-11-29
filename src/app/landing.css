@@ -1203,3 +1203,9 @@ html:has(.landing) { scroll-behavior: smooth; }
 @media (max-width: 768px) {
   .landing .l-nav-right { background: rgba(16, 28, 48, .88); }
 }
+
+/* Pixel glyphs stand on the text baseline: the canvas is block-level inside an
+   inline-block, so vertical-align: baseline puts the glyph's bottom edge (where every
+   icon's lowest blocks now sit) exactly on the line the letters sit on. */
+.landing .pixel-glyph { vertical-align: baseline; }
+.landing .build-glyph { vertical-align: baseline; }

@@ -157,6 +157,10 @@ function pixelsOf(rows: readonly string[]): Px[] {
       if (c === "#" || c === "o") out.push({ x, y, accent: c === "o" });
     }
   });
+  // Drop every icon so its lowest blocks sit on the grid's bottom row; with the glyph's
+  // bottom edge on the text baseline, every icon then stands on the line like a letter.
+  const drop = GRID - 1 - Math.max(...out.map((p) => p.y));
+  for (const p of out) p.y += drop;
   // Order by angle around the centre so neighbouring blocks travel to neighbouring spots.
   const c = (GRID - 1) / 2;
   return out.sort((a, b) => Math.atan2(a.y - c, a.x - c) - Math.atan2(b.y - c, b.x - c) || a.y - b.y);
