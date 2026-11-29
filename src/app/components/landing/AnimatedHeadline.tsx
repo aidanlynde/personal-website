@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PixelGlyph, type LifeIcon } from "./PixelMorph";
 
-const PHRASES = [
-  { noun: "build", rest: "products" },
-  { noun: "explore", rest: "the world" },
-  { noun: "make", rest: "music" },
-  { noun: "chase", rest: "new places" },
-  { noun: "learn", rest: "new things" },
+const PHRASES: { noun: string; rest: string; icon: LifeIcon }[] = [
+  { noun: "build", rest: "products", icon: "laptop" },
+  { noun: "explore", rest: "the world", icon: "plane" },
+  { noun: "make", rest: "music", icon: "music" },
+  { noun: "chase", rest: "new places", icon: "mountain" },
+  { noun: "learn", rest: "new things", icon: "book" },
 ];
 
 /** "I like to <verb> / <rest>" — the verb swaps in, the rest types out, then it cycles. */
@@ -68,9 +69,17 @@ export default function AnimatedHeadline() {
           {PHRASES[idx].noun}
         </span>
         <br />
-        <span className="typed-rest">
-          {rest || "​"}
-          {caret && <span className="verb-caret" />}
+        <span className="nowrap">
+          {/* The invisible copy reserves the full phrase's width, so the icon after it
+              stays put while the words type out and only moves when the phrase changes. */}
+          <span className="typed-rest">
+            <span className="typed-ghost">{PHRASES[idx].rest}</span>
+            <span className="typed-live">
+              {rest}
+              {caret && <span className="verb-caret" />}
+            </span>
+          </span>
+          <PixelGlyph icon={PHRASES[idx].icon} tone="dark" className="build-glyph" />
         </span>
       </span>
     </h2>

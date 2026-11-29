@@ -3,146 +3,153 @@
 import { useEffect, useRef, useState } from "react";
 
 /*
-  A small pixel-art "life" icon that rebuilds itself into the next one.
-  Each icon is a 16×16 bitmap: "#" = main pixel (white), "o" = accent pixel (mint), "." = empty.
-  On every transition each block flies from a spot in the current icon to a spot in the next,
+  Pixel-art "life" icons that rebuild themselves into one another.
+  Each icon is a 16×16 bitmap: "#" = main pixel, "o" = accent pixel, "." = empty.
+  On a change every block flies from a spot in the old icon to a spot in the new one,
   with its own start delay and a slight arc, so the shape comes apart and reassembles.
+
+  <PixelGlyph icon="music" />  morphs whenever `icon` changes (used by the rotating headline).
+  <PixelMorph />               cycles through the life icons on its own (used in the hero).
 */
 
 const GRID = 16;
 
-const ICONS: { label: string; rows: string[] }[] = [
-  {
-    label: "shipping products",
-    rows: [
-      "................",
-      "..############..",
-      "..#..........#..",
-      "..#.ooo......#..",
-      "..#.....ooo..#..",
-      "..#.oo.......#..",
-      "..#.....oooo.#..",
-      "..#.ooo......#..",
-      "..#..........#..",
-      "..############..",
-      "................",
-      ".##############.",
-      "################",
-      "################",
-      ".##############.",
-      "................",
-    ],
-  },
-  {
-    label: "making music",
-    rows: [
-      "................",
-      ".....##########.",
-      ".....##########.",
-      ".....#........#.",
-      ".....#........#.",
-      ".....#........#.",
-      ".....#........#.",
-      ".....#........#.",
-      ".....#........#.",
-      "..####.....####.",
-      ".#####....#####.",
-      "######...######.",
-      "######...######.",
-      ".####.....####..",
-      "................",
-      "................",
-    ],
-  },
-  {
-    label: "seeing the world",
-    rows: [
-      ".......##.......",
-      "......####......",
-      "......####......",
-      "......####......",
-      "......####......",
-      "....########....",
-      "..############..",
-      "################",
-      "##....####....##",
-      "......####......",
-      "......####......",
-      "......####......",
-      ".....######.....",
-      "....########....",
-      "....##....##....",
-      "................",
-    ],
-  },
-  {
-    label: "chasing summits",
-    rows: [
-      "................",
-      "............oo..",
-      "...........oooo.",
-      "...........oooo.",
-      "......#.....oo..",
-      ".....###........",
-      "....#####.......",
-      "....######..#...",
-      "...########.###.",
-      "..##############",
-      ".###############",
-      "################",
-      "################",
-      "################",
-      "................",
-      "................",
-    ],
-  },
-  {
-    label: "making art",
-    rows: [
-      "................",
-      ".....######.....",
-      "...##########...",
-      "..##o###o#####..",
-      ".##############.",
-      ".#o#########o##.",
-      "################",
-      "#######...######",
-      "#######...#####.",
-      ".##############.",
-      ".####o###o####..",
-      "..###########...",
-      "....#######.....",
-      "................",
-      "................",
-      "................",
-    ],
-  },
-  {
-    label: "capturing moments",
-    rows: [
-      "................",
-      "................",
-      "....####........",
-      "...######.......",
-      ".##############.",
-      ".##############.",
-      ".#####....###o#.",
-      ".####.oooo.####.",
-      ".####.oooo.####.",
-      ".####.oooo.####.",
-      ".#####....#####.",
-      ".##############.",
-      ".##############.",
-      "................",
-      "................",
-      "................",
-    ],
-  },
-];
+export const LIFE_ICONS = {
+  laptop: [
+    "................",
+    "..############..",
+    "..#..........#..",
+    "..#.ooo......#..",
+    "..#.....ooo..#..",
+    "..#.oo.......#..",
+    "..#.....oooo.#..",
+    "..#.ooo......#..",
+    "..#..........#..",
+    "..############..",
+    "................",
+    ".##############.",
+    "################",
+    "################",
+    ".##############.",
+    "................",
+  ],
+  music: [
+    "................",
+    ".....##########.",
+    ".....##########.",
+    ".....#........#.",
+    ".....#........#.",
+    ".....#........#.",
+    ".....#........#.",
+    ".....#........#.",
+    ".....#........#.",
+    "..####.....####.",
+    ".#####....#####.",
+    "######...######.",
+    "######...######.",
+    ".####.....####..",
+    "................",
+    "................",
+  ],
+  plane: [
+    ".......##.......",
+    "......####......",
+    "......####......",
+    "......####......",
+    "......####......",
+    "....########....",
+    "..############..",
+    "################",
+    "##....####....##",
+    "......####......",
+    "......####......",
+    "......####......",
+    ".....######.....",
+    "....########....",
+    "....##....##....",
+    "................",
+  ],
+  mountain: [
+    "................",
+    "............oo..",
+    "...........oooo.",
+    "...........oooo.",
+    "......#.....oo..",
+    ".....###........",
+    "....#####.......",
+    "....######..#...",
+    "...########.###.",
+    "..##############",
+    ".###############",
+    "################",
+    "################",
+    "################",
+    "................",
+    "................",
+  ],
+  palette: [
+    "................",
+    ".....######.....",
+    "...##########...",
+    "..##o###o#####..",
+    ".##############.",
+    ".#o#########o##.",
+    "################",
+    "#######...######",
+    "#######...#####.",
+    ".##############.",
+    ".####o###o####..",
+    "..###########...",
+    "....#######.....",
+    "................",
+    "................",
+    "................",
+  ],
+  camera: [
+    "................",
+    "................",
+    "....####........",
+    "...######.......",
+    ".##############.",
+    ".##############.",
+    ".#####....###o#.",
+    ".####.oooo.####.",
+    ".####.oooo.####.",
+    ".####.oooo.####.",
+    ".#####....#####.",
+    ".##############.",
+    ".##############.",
+    "................",
+    "................",
+    "................",
+  ],
+  book: [
+    "................",
+    "................",
+    ".####......####.",
+    "#....##..##....#",
+    "#.oo...##...oo.#",
+    "#......##......#",
+    "#.ooo..##..ooo.#",
+    "#......##......#",
+    "#.oo...##...oo.#",
+    "#......##......#",
+    "#.ooo..##..ooo.#",
+    "#......##......#",
+    "#####..##..#####",
+    ".....######.....",
+    "................",
+    "................",
+  ],
+} as const;
+
+export type LifeIcon = keyof typeof LIFE_ICONS;
+
+const HERO_CYCLE: LifeIcon[] = ["laptop", "music", "plane", "mountain", "palette", "camera"];
 
 type Px = { x: number; y: number; accent: boolean };
 
-function pixelsOf(rows: string[]): Px[] {
+function pixelsOf(rows: readonly string[]): Px[] {
   const out: Px[] = [];
   rows.forEach((row, y) => {
     for (let x = 0; x < GRID; x++) {
@@ -155,7 +162,9 @@ function pixelsOf(rows: string[]): Px[] {
   return out.sort((a, b) => Math.atan2(a.y - c, a.x - c) - Math.atan2(b.y - c, b.x - c) || a.y - b.y);
 }
 
-const ICON_PIXELS = ICONS.map((i) => pixelsOf(i.rows));
+const PIXELS = Object.fromEntries(
+  Object.entries(LIFE_ICONS).map(([k, rows]) => [k, pixelsOf(rows)])
+) as Record<LifeIcon, Px[]>;
 
 type Particle = { from: Px; to: Px; delay: number; arc: number };
 
@@ -176,30 +185,33 @@ function pairUp(a: Px[], b: Px[]): Particle[] {
 const HOLD_MS = 2300;
 const MOVE_MS = 760;
 const MORPH_MS = MOVE_MS + 380; // longest delay + travel
-const WHITE = [255, 255, 255];
-const MINT = [155, 227, 181];
-
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-/**
- * `variant="glyph"` renders just the icon, sized by CSS (e.g. inline with a headline);
- * `variant="card"` wraps it in a glass card with a caption.
- */
-export default function PixelMorph({ variant = "glyph" }: { variant?: "glyph" | "card" }) {
+// "light" = white blocks with a soft glow, for use on the photo; "dark" = ink on a light page.
+const TONES = {
+  light: { main: [255, 255, 255], accent: [155, 227, 181], glow: "rgba(255,255,255,0.55)" },
+  dark: { main: [26, 26, 26], accent: [46, 125, 80], glow: "" },
+} as const;
+
+const reducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** One pixel icon; rebuilds itself into the new icon whenever `icon` changes. Size it with CSS. */
+export function PixelGlyph({ icon, tone = "light", className }: { icon: LifeIcon; tone?: "light" | "dark"; className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [labelIdx, setLabelIdx] = useState(0);
+  const api = useRef<{ morphTo: (next: LifeIcon) => void } | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const colors = TONES[tone];
 
     // Size is read from CSS and re-read on resize, so the glyph can scale with its text.
     let size = 0;
     let cell = 0;
     let gap = 0;
-    let last: { x: number; y: number; col: number[] }[] = [];
+    let last: { x: number; y: number; col: readonly number[] }[] = [];
     const fit = () => {
       const css = canvas.clientWidth;
       if (!css || css === size) return false;
@@ -212,112 +224,124 @@ export default function PixelMorph({ variant = "glyph" }: { variant?: "glyph" | 
       gap = cell * (cell >= 5 ? 0.12 : 0.1);
       return true;
     };
-
-    const draw = (px: { x: number; y: number; col: number[] }[]) => {
+    const draw = (px: { x: number; y: number; col: readonly number[] }[]) => {
       last = px;
       ctx.clearRect(0, 0, size, size);
-      ctx.shadowColor = "rgba(255,255,255,0.55)";
-      ctx.shadowBlur = Math.max(2, cell * 0.6);
+      ctx.shadowColor = colors.glow || "transparent";
+      ctx.shadowBlur = colors.glow ? Math.max(2, cell * 0.6) : 0;
       for (const p of px) {
         ctx.fillStyle = `rgb(${p.col[0]},${p.col[1]},${p.col[2]})`;
         ctx.fillRect(p.x * cell + gap / 2, p.y * cell + gap / 2, cell - gap, cell - gap);
       }
     };
-    const still = (i: number) =>
-      draw(ICON_PIXELS[i].map((p) => ({ x: p.x, y: p.y, col: p.accent ? MINT : WHITE })));
+    const still = (name: LifeIcon) =>
+      draw(PIXELS[name].map((p) => ({ x: p.x, y: p.y, col: p.accent ? colors.accent : colors.main })));
 
+    let current: LifeIcon = icon;
+    let raf = 0;
     fit();
-    let current = 0;
     still(current);
     const ro = new ResizeObserver(() => {
       if (fit()) draw(last);
     });
     ro.observe(canvas);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => ro.disconnect();
 
-    let raf = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let visible = true;
-    let morphing = false;
-
-    const morph = () => {
-      if (!visible || document.hidden) return; // resumes via the observer / visibility handler
-      const next = (current + 1) % ICONS.length;
-      const parts = pairUp(ICON_PIXELS[current], ICON_PIXELS[next]);
-      const start = performance.now();
-      morphing = true;
-      setLabelIdx(next);
-
-      const frame = (now: number) => {
-        const t0 = now - start;
-        draw(
-          parts.map((p) => {
-            const t = ease(Math.min(1, Math.max(0, (t0 - p.delay) / MOVE_MS)));
-            const x = p.from.x + (p.to.x - p.from.x) * t;
-            const y = p.from.y + (p.to.y - p.from.y) * t;
-            // bow each block's path sideways a little so they swirl rather than slide
-            const bow = Math.sin(Math.PI * t) * p.arc;
-            const dx = p.to.x - p.from.x;
-            const dy = p.to.y - p.from.y;
-            const len = Math.hypot(dx, dy) || 1;
-            const fc = p.from.accent ? MINT : WHITE;
-            const tc = p.to.accent ? MINT : WHITE;
-            return {
-              x: x + (-dy / len) * bow,
-              y: y + (dx / len) * bow,
-              col: fc.map((v, k) => Math.round(v + (tc[k] - v) * t)),
-            };
-          })
-        );
-        if (t0 < MORPH_MS) {
-          raf = requestAnimationFrame(frame);
-        } else {
+    api.current = {
+      morphTo(next) {
+        if (next === current) return;
+        cancelAnimationFrame(raf);
+        if (reducedMotion() || document.hidden) {
           current = next;
           still(current);
-          morphing = false;
-          timer = setTimeout(morph, HOLD_MS);
+          return;
         }
-      };
-      raf = requestAnimationFrame(frame);
+        const parts = pairUp(PIXELS[current], PIXELS[next]);
+        current = next;
+        const start = performance.now();
+        const frame = (now: number) => {
+          const t0 = now - start;
+          draw(
+            parts.map((p) => {
+              const t = ease(Math.min(1, Math.max(0, (t0 - p.delay) / MOVE_MS)));
+              const dx = p.to.x - p.from.x;
+              const dy = p.to.y - p.from.y;
+              const len = Math.hypot(dx, dy) || 1;
+              // bow each block's path sideways a little so they swirl rather than slide
+              const bow = Math.sin(Math.PI * t) * p.arc;
+              const fc = p.from.accent ? colors.accent : colors.main;
+              const tc = p.to.accent ? colors.accent : colors.main;
+              return {
+                x: p.from.x + dx * t + (-dy / len) * bow,
+                y: p.from.y + dy * t + (dx / len) * bow,
+                col: fc.map((v, k) => Math.round(v + (tc[k] - v) * t)),
+              };
+            })
+          );
+          if (t0 < MORPH_MS) raf = requestAnimationFrame(frame);
+          else still(current);
+        };
+        raf = requestAnimationFrame(frame);
+      },
     };
-
-    const resume = () => {
-      if (visible && !document.hidden && !morphing) {
-        clearTimeout(timer);
-        timer = setTimeout(morph, 900);
-      }
-    };
-    const io = new IntersectionObserver(([e]) => {
-      visible = e.isIntersecting;
-      resume();
-    });
-    io.observe(canvas);
-    document.addEventListener("visibilitychange", resume);
-    timer = setTimeout(morph, HOLD_MS);
 
     return () => {
       cancelAnimationFrame(raf);
+      ro.disconnect();
+      api.current = null;
+    };
+    // The canvas is set up once per tone; icon changes go through morphTo below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tone]);
+
+  useEffect(() => {
+    api.current?.morphTo(icon);
+  }, [icon]);
+
+  return (
+    <span className={`pixel-glyph ${className ?? ""}`} aria-hidden="true">
+      <canvas ref={canvasRef} />
+    </span>
+  );
+}
+
+/** Hero glyph: cycles through the life icons, pausing while off screen or in a hidden tab. */
+export default function PixelMorph() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [i, setI] = useState(0);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || reducedMotion()) return;
+    let visible = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = (ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (visible && !document.hidden) {
+          setI((n) => (n + 1) % HERO_CYCLE.length);
+          schedule(HOLD_MS + MORPH_MS);
+        }
+      }, ms);
+    };
+    const io = new IntersectionObserver(([e]) => {
+      const was = visible;
+      visible = e.isIntersecting;
+      if (visible && !was) schedule(900); // coming back into view
+    });
+    io.observe(el);
+    const onVis = () => !document.hidden && visible && schedule(900);
+    document.addEventListener("visibilitychange", onVis);
+    schedule(HOLD_MS);
+    return () => {
       clearTimeout(timer);
       io.disconnect();
-      ro.disconnect();
-      document.removeEventListener("visibilitychange", resume);
+      document.removeEventListener("visibilitychange", onVis);
     };
   }, []);
 
-  if (variant === "glyph") {
-    return (
-      <span className="pixel-glyph" aria-hidden="true">
-        <canvas ref={canvasRef} />
-      </span>
-    );
-  }
   return (
-    <div className="pixel-card" aria-hidden="true">
-      <canvas ref={canvasRef} className="pixel-canvas" />
-      <span key={labelIdx} className="pixel-label">
-        {"// "}
-        {ICONS[labelIdx].label}
-      </span>
-    </div>
+    <span ref={ref} className="pixel-glyph-wrap">
+      <PixelGlyph icon={HERO_CYCLE[i]} tone="light" />
+    </span>
   );
 }
