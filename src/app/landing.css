@@ -822,24 +822,6 @@
   .landing .hero-foot .wrap { color: rgba(255, 255, 255, .92); text-shadow: 0 1px 10px rgba(8, 22, 48, .55); }
 }
 
-/* ── Glass "Book a free consultation" button, matching the pill and icon buttons ── */
-.landing .hero .btn {
-  background: rgba(255, 255, 255, .16);
-  border: 1px solid rgba(255, 255, 255, .45);
-  color: #FFFFFF;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 8px 24px rgba(8, 22, 48, .2), inset 0 1px 0 rgba(255, 255, 255, .25);
-  text-shadow: 0 1px 6px rgba(8, 22, 48, .25);
-  transition: background .2s, border-color .2s, transform .2s, box-shadow .2s;
-}
-.landing .hero .btn:hover {
-  background: rgba(255, 255, 255, .28);
-  border-color: rgba(255, 255, 255, .7);
-  transform: translateY(-1px);
-  box-shadow: 0 12px 30px rgba(8, 22, 48, .26), inset 0 1px 0 rgba(255, 255, 255, .3);
-}
-
 /* ── Animated pixel glyph at the end of the headline ── */
 .landing .nowrap { white-space: nowrap; }
 .landing .pixel-glyph {
