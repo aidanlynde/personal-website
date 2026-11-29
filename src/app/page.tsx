@@ -233,13 +233,20 @@ export default function Home() {
             <span>
               Now in {NOW.location.split(",")[0]} · Next stop {NOW.nextStop.split(",")[0]}
             </span>
-            <span className="scroll-hint">Scroll ↓</span>
+            <a href="#into" className="scroll-hint" aria-label="Scroll to the next section">
+              <span className="scroll-word">Scroll</span>
+              <span className="scroll-arrow" aria-hidden="true">
+                <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 1.5v8.5M2.5 6.5 6 10l3.5-3.5" />
+                </svg>
+              </span>
+            </a>
           </div>
         </div>
       </section>
 
       {/* ── How I work ── */}
-      <section className="wrap how">
+      <section id="into" className="wrap how">
         <div className="clips">
           <LandingVideo
             src="/videos/work.mp4"

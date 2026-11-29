@@ -1048,3 +1048,42 @@
   .landing .pc-2 { transform: translate(-6px, 30px) rotate(5deg); }
   .landing .postcards + .lower { padding-top: 64px; }
 }
+
+/* ── Scroll cue beside the location caption ── */
+html:has(.landing) { scroll-behavior: smooth; }
+.landing #into { scroll-margin-top: 24px; }
+.landing .hero-foot .wrap { align-items: center; gap: 22px; }
+.landing .scroll-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  transition: opacity .2s;
+}
+.landing .scroll-hint:hover { opacity: .8; }
+.landing .scroll-arrow {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.landing .scroll-arrow svg { animation: scroll-bob 1.8s cubic-bezier(.45, 0, .2, 1) infinite; }
+/* the arrow drops out of the bottom of the circle and slides back in from the top */
+@keyframes scroll-bob {
+  0% { transform: translateY(-14px); opacity: 0; }
+  25%, 60% { transform: translateY(0); opacity: 1; }
+  85%, 100% { transform: translateY(14px); opacity: 0; }
+}
+@media (max-width: 640px) {
+  .landing .hero-foot .wrap { justify-content: space-between; }
+  .landing .scroll-word { display: none; }
+  .landing .scroll-arrow { width: 24px; height: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.landing) { scroll-behavior: auto; }
+  .landing .scroll-arrow svg { animation: none; }
+}
