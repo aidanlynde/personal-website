@@ -57,6 +57,13 @@ const ROUTES: RouteCard[] = [
   { n: "05", kicker: "Watch", title: "Videos", desc: "Documentary-style essays on YouTube.", icon: "videos", cta: "Coming soon" },
 ];
 
+// Left, middle (featured), right.
+const POSTCARDS = [
+  { src: "/images/postcards/surf.jpg", alt: "Aidan holding a surfboard, looking out over the ocean", caption: "Checking the swell" },
+  { src: "/images/postcards/sistine.jpg", alt: "Aidan smiling under the Sistine Chapel ceiling", caption: "Sistine Chapel · Rome" },
+  { src: "/images/postcards/boat.jpg", alt: "Aidan leaning off a speeding boat between mountains", caption: "Out on the water" },
+];
+
 const svgProps = {
   width: 15,
   height: 15,
@@ -303,6 +310,21 @@ export default function Home() {
             );
           })}
         </nav>
+      </section>
+
+      {/* ── Postcards: a few photos from the road, leading into the newsletter ── */}
+      <section className="wrap postcards" aria-label="Postcards from the road">
+        {POSTCARDS.map((pc, i) => (
+          <figure key={pc.src} className={`postcard pc-${i}`}>
+            <div className="pc-photo">
+              <Image src={pc.src} alt={pc.alt} fill sizes="(max-width: 640px) 45vw, 340px" />
+            </div>
+            <figcaption>
+              <span>{pc.caption}</span>
+              <span className="pc-no">No. {String(i + 1).padStart(2, "0")}</span>
+            </figcaption>
+          </figure>
+        ))}
       </section>
 
       {/* ── Newsletter + terminal ── */}

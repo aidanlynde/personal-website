@@ -968,3 +968,83 @@
   z-index: -1;
 }
 .landing .build-glyph { width: .78em; height: .78em; margin-left: .22em; vertical-align: -.03em; }
+
+/* ── Postcards above the newsletter ── */
+.landing .postcards {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 104px;
+  padding-bottom: 8px;
+}
+.landing .postcard {
+  position: relative;
+  margin: 0;
+  width: 290px;
+  padding: 10px 10px 14px;
+  background: #FFFFFF;
+  border-radius: 4px;
+  box-shadow: 0 26px 50px -22px rgba(14, 20, 16, .45), 0 4px 14px rgba(14, 20, 16, .08);
+  transition: transform .45s cubic-bezier(.2, .8, .2, 1), box-shadow .45s;
+}
+.landing .pc-photo { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 2px; background: #DADDDA; }
+.landing .pc-photo img { object-fit: cover; }
+.landing .postcard figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.landing .pc-no { color: var(--muted); }
+/* scattered like prints on a table; the middle one is on top */
+.landing .pc-0 { transform: translate(34px, 44px) rotate(-5deg); z-index: 1; }
+.landing .pc-1 { width: 330px; transform: rotate(1.5deg); z-index: 2; }
+.landing .pc-2 { transform: translate(-34px, 56px) rotate(4.5deg); z-index: 1; }
+.landing .postcard:hover {
+  z-index: 3;
+  box-shadow: 0 36px 60px -24px rgba(14, 20, 16, .5), 0 6px 18px rgba(14, 20, 16, .1);
+}
+.landing .pc-0:hover { transform: translate(34px, 28px) rotate(0deg) scale(1.03); }
+.landing .pc-1:hover { transform: translateY(-14px) rotate(0deg) scale(1.03); }
+.landing .pc-2:hover { transform: translate(-34px, 40px) rotate(0deg) scale(1.03); }
+
+/* the newsletter sits just under the cards now */
+.landing .postcards + .lower { padding-top: 112px; }
+
+@media (max-width: 900px) {
+  .landing .postcards { padding-top: 80px; }
+  .landing .postcard { width: 31%; max-width: 260px; }
+  .landing .pc-1 { width: 35%; max-width: 300px; }
+  .landing .postcards + .lower { padding-top: 96px; }
+}
+@media (max-width: 640px) {
+  .landing .postcards { padding-top: 56px; }
+  .landing .postcard { width: 38%; padding: 5px 5px 8px; }
+  .landing .pc-1 { width: 42%; }
+  .landing .pc-0 { transform: translate(18px, 26px) rotate(-6deg); }
+  .landing .pc-2 { transform: translate(-18px, 32px) rotate(5deg); }
+  .landing .postcard figcaption { margin-top: 6px; font-size: 7.5px; letter-spacing: .04em; }
+  .landing .pc-no { display: none; }
+  .landing .postcards + .lower { padding-top: 72px; }
+}
+@media (prefers-reduced-motion: reduce) { .landing .postcard { transition: none; } }
+/* keep the side cards' captions clear of the middle card */
+.landing .pc-0 { transform: translate(16px, 44px) rotate(-5deg); }
+.landing .pc-2 { transform: translate(-16px, 56px) rotate(4.5deg); }
+.landing .pc-0:hover { transform: translate(16px, 28px) rotate(0deg) scale(1.03); }
+.landing .pc-2:hover { transform: translate(-16px, 40px) rotate(0deg) scale(1.03); }
+.landing .pc-0 .pc-no, .landing .pc-2 .pc-no { display: none; }
+.landing .pc-2 figcaption { justify-content: flex-end; }
+.landing .postcards + .lower { padding-top: 80px; }
+@media (max-width: 640px) {
+  .landing .postcard { width: 35%; }
+  .landing .pc-1 { width: 38%; }
+  .landing .pc-0 { transform: translate(6px, 24px) rotate(-6deg); }
+  .landing .pc-2 { transform: translate(-6px, 30px) rotate(5deg); }
+  .landing .postcards + .lower { padding-top: 64px; }
+}
