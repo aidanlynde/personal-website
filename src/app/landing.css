@@ -1267,3 +1267,22 @@ html:has(.landing) { scroll-behavior: smooth; }
 @media (max-width: 640px) {
   .landing .hero-copy h1 { font-size: clamp(32px, 9.4vw, 40px); }
 }
+
+/* Phones: the photo fills the whole first screen; the soft edge into the page sits
+   just below it, so it's only seen once you start scrolling. */
+@media (max-width: 640px) {
+  .landing { --fade: 72px; }
+  .landing .hero {
+    height: calc(100vh + var(--fade));
+    height: calc(100svh + var(--fade));
+    min-height: calc(600px + var(--fade));
+  }
+  .landing .hero::after { height: var(--fade); }
+  .landing .hero-copy { padding-bottom: calc(76px + var(--fade)); }
+  /* caption back at the bottom of the first screen */
+  .landing .hero-foot { bottom: var(--fade); }
+  .landing .hero-foot .wrap { padding-bottom: 20px; }
+}
+@media (max-width: 640px) {
+  .landing .hero { min-height: calc(560px + var(--fade)); }
+}
