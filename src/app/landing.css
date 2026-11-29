@@ -1087,3 +1087,7 @@ html:has(.landing) { scroll-behavior: smooth; }
   html:has(.landing) { scroll-behavior: auto; }
   .landing .scroll-arrow svg { animation: none; }
 }
+/* postcards: photos only, in a thin even white frame */
+.landing .postcard { padding: 8px; border-radius: 6px; }
+.landing .pc-photo { border-radius: 3px; }
+@media (max-width: 640px) { .landing .postcard { padding: 5px; border-radius: 5px; } }

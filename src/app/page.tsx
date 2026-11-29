@@ -59,9 +59,9 @@ const ROUTES: RouteCard[] = [
 
 // Left, middle (featured), right.
 const POSTCARDS = [
-  { src: "/images/postcards/surf.jpg", alt: "Aidan holding a surfboard, looking out over the ocean", caption: "Checking the swell" },
-  { src: "/images/postcards/sistine.jpg", alt: "Aidan smiling under the Sistine Chapel ceiling", caption: "Sistine Chapel · Rome" },
-  { src: "/images/postcards/boat.jpg", alt: "Aidan leaning off a speeding boat between mountains", caption: "Out on the water" },
+  { src: "/images/postcards/surf.jpg", alt: "Aidan holding a surfboard, looking out over the ocean" },
+  { src: "/images/postcards/sistine.jpg", alt: "Aidan smiling under the Sistine Chapel ceiling" },
+  { src: "/images/postcards/boat.jpg", alt: "Aidan leaning off a speeding boat between mountains" },
 ];
 
 const svgProps = {
@@ -326,10 +326,6 @@ export default function Home() {
             <div className="pc-photo">
               <Image src={pc.src} alt={pc.alt} fill sizes="(max-width: 640px) 45vw, 340px" />
             </div>
-            <figcaption>
-              <span>{pc.caption}</span>
-              <span className="pc-no">No. {String(i + 1).padStart(2, "0")}</span>
-            </figcaption>
           </figure>
         ))}
       </section>
