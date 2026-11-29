@@ -6,6 +6,7 @@ import AnimatedHeadline from "./components/landing/AnimatedHeadline";
 import LandingVideo from "./components/landing/LandingVideo";
 import NewsletterForm from "./components/landing/NewsletterForm";
 import NowTerminal, { type NowStatus } from "./components/landing/NowTerminal";
+import LandingNav from "./components/landing/LandingNav";
 import PixelIcon, { type CardIconName } from "./components/landing/PixelIcon";
 import PixelMorph from "./components/landing/PixelMorph";
 import "./landing.css";
@@ -28,16 +29,6 @@ const NOW: NowStatus = {
   slots: 2,
   timeZone: "America/Chicago",
 };
-
-// Items without an href are shown as "Soon" and aren't clickable.
-type NavItem = { label: string; href?: string };
-const NAV: NavItem[] = [
-  { label: "Consulting", href: "/routes/consulting" },
-  { label: "Tools", href: "/routes/tools" },
-  { label: "Products" },
-  { label: "Travel", href: "/routes/travel" },
-  { label: "Videos" },
-];
 
 type RouteCard = {
   n: string;
@@ -120,7 +111,6 @@ const SOCIAL = [
   },
   {
     label: "Strava",
-    desktopOnly: true,
     href: STRAVA_URL,
     icon: (
       <svg {...svgProps}>
@@ -167,45 +157,12 @@ export default function Home() {
             fetchPriority="high"
           />
         </picture>
-        <header className="wrap site-header">
-          <Link href="/" className="wordmark">
-            Aidan Lynde
-          </Link>
-          <nav aria-label="Main" className="main-nav">
-            {NAV.map((n) =>
-              n.href ? (
-                <SmartLink key={n.label} href={n.href} className="navlink">
-                  {n.label}
-                </SmartLink>
-              ) : (
-                <span key={n.label} className="navlink is-soon" aria-disabled="true">
-                  {n.label}
-                  <sup>Soon</sup>
-                </span>
-              )
-            )}
-          </nav>
-          <nav aria-label="Social" className="social-nav">
-            {SOCIAL.map((s) => (
-              <SmartLink
-                key={s.label}
-                href={s.href}
-                className={`icon${"desktopOnly" in s && s.desktopOnly ? " desktop-only" : ""}`}
-                aria-label={s.label}
-              >
-                {s.icon}
-              </SmartLink>
-            ))}
-          </nav>
-          <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer" className="mobile-cta">
-            Book a call →
-          </a>
-        </header>
+        <LandingNav calendlyUrl={CALENDLY_URL} />
 
         <div className="wrap hero-copy">
           <div className="hero-text">
             <Link href="/routes/about" className="hello">
-              <Image src="/images/avatar.jpg" alt="" width={34} height={34} priority />
+              <Image src="/images/avatar.jpg" alt="" width={42} height={42} priority />
               <span>Hi, I&apos;m Aidan</span>
               <span className="hello-arrow" aria-hidden="true">→</span>
             </Link>
@@ -225,6 +182,13 @@ export default function Home() {
                 Book a free consultation →
               </a>
             </div>
+            <nav aria-label="Social" className="social-nav">
+              {SOCIAL.map((s) => (
+                <SmartLink key={s.label} href={s.href} className="icon" aria-label={s.label}>
+                  {s.icon}
+                </SmartLink>
+              ))}
+            </nav>
           </div>
         </div>
 

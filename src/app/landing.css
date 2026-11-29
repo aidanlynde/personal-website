@@ -1091,3 +1091,115 @@ html:has(.landing) { scroll-behavior: smooth; }
 .landing .postcard { padding: 8px; border-radius: 6px; }
 .landing .pc-photo { border-radius: 3px; }
 @media (max-width: 640px) { .landing .postcard { padding: 5px; border-radius: 5px; } }
+
+/* ── Landing nav: the site-wide nav (components/Layout.tsx), in white ──
+   Same padding, offsets, font, sizes and gaps, so "Aidan Lynde" and the links sit
+   exactly where they do on every other page. */
+.landing .l-nav {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+  font-family: Arial, sans-serif;
+}
+.landing .l-nav-left { display: flex; align-items: center; margin-left: 10px; }
+.landing .l-home {
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: #FFFFFF;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, .25);
+  transition: color .3s;
+}
+.landing .l-home:hover { color: #D9F2E2; }
+.landing .l-nav-right { display: flex; gap: 18px; margin-right: 22px; align-items: center; }
+.landing .l-link {
+  position: relative;
+  font-size: 1.1rem;
+  color: #FFFFFF;
+  text-shadow: 0 1px 10px rgba(8, 22, 48, .35);
+  transition: color .3s;
+}
+.landing .l-link::after {
+  content: "";
+  position: absolute;
+  width: 0;
+  height: 2px;
+  background-color: #FFFFFF;
+  bottom: -2px;
+  left: 0;
+  transition: width .3s ease-in-out;
+}
+.landing .l-link:hover::after, .landing .l-link:focus-visible::after { width: 100%; }
+.landing .l-cta {
+  background-color: rgba(255, 255, 255, .2);
+  border: 1px solid rgba(255, 255, 255, .35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 8px;
+  color: #FFFFFF;
+  font-size: .95rem;
+  font-weight: 500;
+  padding: 10px 14px;
+  white-space: nowrap;
+  transition: background-color .3s, color .3s, border-color .3s;
+}
+.landing .l-cta:hover { background-color: #104827; border-color: #104827; color: #FFFFFF; }
+
+.landing .l-burger {
+  display: none;
+  flex-direction: column;
+  margin-right: 40px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.landing .l-burger .bar {
+  width: 25px;
+  height: 3px;
+  margin: 4px 0;
+  border-radius: 10px;
+  background-color: #FFFFFF;
+  box-shadow: 0 1px 6px rgba(8, 22, 48, .3);
+}
+
+@media (max-width: 768px) {
+  .landing .l-burger { display: flex; }
+  .landing .l-nav-right {
+    display: none;
+    position: absolute;
+    top: 60px;
+    left: 0;
+    right: 0;
+    margin: 0;
+    flex-direction: column;
+    gap: 0;
+    padding: 10px 0 18px;
+    background: rgba(14, 24, 40, .55);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid rgba(255, 255, 255, .15);
+    border-bottom: 1px solid rgba(255, 255, 255, .15);
+  }
+  .landing .l-nav-right.open { display: flex; }
+  .landing .l-link { margin: 10px auto; text-align: center; }
+  .landing .l-cta { margin: 8px auto 0; width: calc(100% - 40px); text-align: center; }
+}
+
+/* social buttons now sit under "Book a free consultation" */
+.landing .hero-text .social-nav { display: flex; gap: 8px; margin-top: 4px; }
+.landing .hero-text .social-nav .icon { width: 34px; height: 34px; }
+
+/* slightly bigger photo in the "Hi, I'm Aidan" pill */
+.landing .hello img { width: 42px; height: 42px; }
+.landing .hello { gap: 12px; padding: 4px 18px 4px 4px; }
+/* outline drawn inside the button so it adds no size (keeps positions identical to the site nav) */
+.landing .l-cta { border: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
+.landing .l-cta:hover { box-shadow: none; }
+/* open phone menu sits above the hero copy, with a solid enough panel to read */
+.landing .l-nav { z-index: 10; }
+@media (max-width: 768px) {
+  .landing .l-nav-right { background: rgba(16, 28, 48, .88); }
+}
