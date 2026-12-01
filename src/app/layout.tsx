@@ -13,19 +13,34 @@ const geistMono = localFont({
   weight: "100 900",
 });
 
+const SITE_URL = "https://www.aidanlynde.com";
+const SITE_DESCRIPTION =
+  "Building a life worth writing home about. Products, travel and what I learn along the way.";
+
+// Defaults for every page. The consulting page swaps in its own Lynde Engineering card.
 export const metadata: Metadata = {
-  title: "Aidan Lynde | Lynde Engineering",
-  description: "Software consulting for founders, teams, and growing businesses.",
+  metadataBase: new URL(SITE_URL),
+  title: "Aidan Lynde",
+  description: SITE_DESCRIPTION,
   openGraph: {
-    title: "Aidan Lynde | Lynde Engineering",
-    description: "Software consulting for founders, teams, and growing businesses.",
+    title: "Aidan Lynde",
+    description: SITE_DESCRIPTION,
+    siteName: "Aidan Lynde",
     type: "website",
-    images: [],
+    images: [
+      {
+        url: "/og/home.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Aidan Lynde: I'm building a life worth writing home about. The Matterhorn above a lake in Zermatt.",
+      },
+    ],
   },
   twitter: {
-    card: "summary",
-    title: "Aidan Lynde | Lynde Engineering",
-    description: "Software consulting for founders, teams, and growing businesses.",
+    card: "summary_large_image",
+    title: "Aidan Lynde",
+    description: SITE_DESCRIPTION,
+    images: ["/og/home.jpg"],
   },
 };
 

@@ -13,7 +13,16 @@ import "./landing.css";
 
 export const metadata: Metadata = {
   title: "Aidan Lynde",
-  description: "Senior product engineer and founder of Lynde Engineering. I build products people actually use.",
+  alternates: { canonical: "/" },
+  // Setting openGraph here replaces the layout's block, so it repeats the image.
+  openGraph: {
+    url: "/",
+    title: "Aidan Lynde",
+    description: "Building a life worth writing home about. Products, travel and what I learn along the way.",
+    siteName: "Aidan Lynde",
+    type: "website",
+    images: [{ url: "/og/home.jpg", width: 1200, height: 630, alt: "Aidan Lynde: I'm building a life worth writing home about." }],
+  },
 };
 
 const CALENDLY_URL = "https://calendly.com/aidanlynde/lynde-engineering-free-consultation";
