@@ -1,0 +1,8 @@
+# Python 3.13 venv (journey-pipeline/.venv). Blender is used as the `bpy` module.
+bpy==5.3.0
+numpy
+rasterio
+pyproj
+shapely
+pillow
+requests
