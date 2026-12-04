@@ -9,7 +9,7 @@ uv pip install -p .venv/bin/python -r requirements.txt
 import bpy, rasterio, pyproj, _cycles
 print("Blender", bpy.app.version_string, "| GDAL", rasterio.__gdal_version__, "| pyproj", pyproj.__version__)
 for t in ("CPU","CUDA","OPTIX","METAL","HIP","ONEAPI"):
-    try: print(t, "->", [d[0] for d in _cycles.available_devices(t)] or "none")
+    try: print(t, "->", [d[0] for d in _cycles.available_devices(t) if d[1] == t] or "none")
     except Exception: pass
 PY
 ffmpeg -version | head -1
