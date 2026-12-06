@@ -39,3 +39,13 @@ What follows for the render tooling:
 Blender 5.3 (bpy 5.3.0) rather than the 4.2 LTS the spec names, because 4.2's bpy wheel needs Python 3.11 and the
 Blender download site is blocked from the container. 5.x is a superset for everything the spec uses (Cycles,
 adaptive subdivision, Nishita sky, AgX, OIDN). If a render node runs a Blender binary, pin it to 5.3 too.
+
+## D4. Full Blender pipeline, confirmed by Aidan on 2026-12-06.
+
+Alternatives considered and rejected: Google Earth Studio (tested by Aidan, judged not good enough), stock or drone
+footage (not continuous), and live 3D tiles in the browser. The whole journey is rendered in Blender Cycles, with
+final renders on the friend's RTX 3080 Ti in daytime sessions, however long that takes.
+
+Stops and scroll speed are set in the web player, so they stay adjustable after rendering. The camera path and the
+per-stop loops are baked in. Stop loops are optional per stop and can be faked in the browser if render time runs
+short.
