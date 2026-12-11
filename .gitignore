@@ -37,3 +37,5 @@ next-env.d.ts
 
 # journey handoff large reference assets
 /journey-handoff/reference/
+/journey-tools/cache/
+/journey-shots/

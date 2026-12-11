@@ -1,0 +1,325 @@
+// GLSL for the living lithograph.
+//
+// Every scene material writes two targets:
+//   location 0  plates: ink coverage 0..1 for the light (sage), mid (pine), shade (slate blue) and key (ink)
+//               plates (x, y, z, w); fractions print as a lighter tone of the same ink
+//   location 1  geo:    view-space normal (xyz * 0.5 + 0.5) and linear view depth (w), for the line pass
+// The print pass (PRINT_FRAG) turns plates into ink on paper.
+
+export const NOISE = /* glsl */ `
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++){ s += a * vnoise(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+`;
+
+const OUT = /* glsl */ `
+layout(location = 0) out highp vec4 oPlates;
+layout(location = 1) out highp vec4 oGeo;
+void writeGeo(vec3 viewN, float viewDepth){ oGeo = vec4(normalize(viewN) * 0.5 + 0.5, viewDepth); }
+`;
+
+// ---------------------------------------------------------------- terrain
+export const TERRAIN_VERT = /* glsl */ `
+out vec3 vW; out vec3 vN; out vec3 vViewN; out float vDepth;
+void main(){
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vW = w.xyz; vN = normal; vViewN = normalMatrix * normal;
+  vec4 v = viewMatrix * w; vDepth = -v.z;
+  gl_Position = projectionMatrix * v;
+}`;
+
+export const TERRAIN_FRAG = /* glsl */ `
+precision highp float;
+in vec3 vW; in vec3 vN; in vec3 vViewN; in float vDepth;
+uniform sampler2D uMask; uniform vec4 uRect;
+uniform vec3 uSun; uniform float uLakeAbs, uContour, uClip, uMaskKind, uHatch, uSnowLine, uLinePx;
+${NOISE}
+${OUT}
+
+// a line of constant width on screen (px), wherever c crosses an integer
+float hairline(float c, float px){ float d = abs(fract(c - 0.5) - 0.5) / max(fwidth(c), 1e-5); return 1.0 - smoothstep(px * 0.5, px * 0.5 + 1.0, d); }
+float lineAA(float c, float halfWidth){ float d = abs(fract(c - 0.5) - 0.5); float w = fwidth(c); return 1.0 - smoothstep(halfWidth - w, halfWidth + w, d); }
+
+// world-space hatching that keeps its density on screen by blending octaves with distance
+float hatch(vec3 p, vec3 n, float dist){
+  vec3 a = abs(n);
+  vec2 q = a.y > max(a.x, a.z) ? p.xz : (a.x > a.z ? p.zy : p.xy);
+  float lv = log2(max(dist * 0.03, 0.5)), f = fract(lv), sp = exp2(floor(lv));
+  float c1 = dot(q, vec2(0.707, 0.707)) / sp, c2 = c1 * 0.5;
+  float h = mix(lineAA(c1, 0.07), lineAA(c2, 0.07), f);
+  return h * (1.0 - smoothstep(0.35, 0.5, fwidth(c1)));
+}
+
+void main(){
+  if (uClip > 0.5 && vW.y < -0.05) discard;
+  vec3 n = normalize(vN);
+  vec3 m = texture(uMask, (vW.xz - uRect.xy) / uRect.zw).rgb;
+  float ao = m.r, sun = m.g, extra = uMaskKind > 1.5 ? m.b : 0.0;       // forest on the far tile
+  float dist = length(vW - cameraPosition);
+  float alt = vW.y + uLakeAbs, slope = 1.0 - n.y;
+
+  float lam = max(dot(n, uSun), 0.0);
+  float light = lam * mix(0.18, 1.0, sun) * mix(0.45, 1.0, ao);
+  light += (fbm(vW.xz * 0.015) - 0.5) * 0.10;                           // drawn, not computed, band edges
+
+  float snow = smoothstep(uSnowLine - 120.0, uSnowLine + 120.0, alt + (fbm(vW.xz * 0.01) - 0.5) * 220.0)
+             * (1.0 - smoothstep(0.34, 0.5, slope));
+  float forest = step(0.45, extra) * (1.0 - snow);
+
+  // three depth planes, like separate stones: near (full palette), middle, far (blue only)
+  float plane = dist < 3200.0 ? 0.0 : (dist < 9000.0 ? 1.0 : 2.0);
+  vec4 P;
+  if (snow > 0.5) {
+    if (light > 0.55) P = vec4(0.0);
+    else if (light > 0.36) P = vec4(0.0, 0.0, 0.0, 0.18);
+    else if (light > 0.18) P = vec4(0.0, 0.0, 0.5, 0.0);
+    else P = vec4(0.0, 0.0, 0.85, 0.0);
+  } else if (plane < 0.5) {
+    if (forest > 0.5) P = light > 0.4 ? vec4(0.0, 1.0, 0.6, 0.0) : vec4(0.0, 1.0, 1.0, 0.45);
+    else if (light > 0.52) P = vec4(1.0, 0.0, 0.0, 0.0);
+    else if (light > 0.36) P = vec4(0.0, 0.85, 0.0, 0.0);
+    else if (light > 0.2) P = vec4(0.0, 0.45, 1.0, 0.0);
+    else P = vec4(0.0, 0.0, 1.0, light < 0.12 && ao < 0.65 ? hatch(vW, n, dist) * uHatch * 0.45 : 0.0);
+    // dry August grass: orange tufts in the lit meadow near the camera
+    if (light > 0.52 && slope < 0.45 && alt < 2800.0) {
+      float tuft = step(0.7, fbm(vW.xz * vec2(7.0, 1.6))) * (1.0 - smoothstep(20.0, 90.0, dist));
+      P.y = max(P.y, tuft * 0.9);
+    }
+  } else if (plane < 1.5) {
+    if (forest > 0.5) P = vec4(0.0, 0.8, 0.9, 0.0);
+    else if (light > 0.55) P = vec4(0.6, 0.0, 0.0, 0.22);
+    else if (light > 0.3) P = vec4(0.0, 0.3, 0.6, 0.2);
+    else P = vec4(0.0, 0.0, 1.0, 0.15);
+  } else {
+    float high = smoothstep(3000.0, 3300.0, alt);
+    if (light > 0.5) P = vec4(0.0, 0.0, 0.3 * (1.0 - high), 0.3 * (1.0 - high));
+    else if (light > 0.28) P = vec4(0.0, 0.0, mix(0.6, 0.45, high), 0.25);
+    else P = vec4(0.0, 0.0, 1.0, 0.2);
+  }
+
+  // Swiss-map contours: 100 m thin, 500 m heavy; faded where they would crowd
+  float c = alt / 100.0;
+  float k = max(hairline(c, 0.8 * uLinePx) * 0.7, hairline(alt / 500.0, 1.8 * uLinePx));
+  k *= 1.0 - smoothstep(0.1, 0.3, fwidth(c));                         // fade where lines would crowd
+  P.w = max(P.w, k * uContour);
+
+  oPlates = P;
+  writeGeo(vViewN, vDepth);
+}`;
+
+// ---------------------------------------------------------------- sky (full-screen, drawn first)
+export const SKY_VERT = /* glsl */ `
+out vec2 vNdc;
+void main(){ vNdc = position.xy; gl_Position = vec4(position.xy, 0.99999, 1.0); }`;
+
+export const SKY_FRAG = /* glsl */ `
+precision highp float;
+in vec2 vNdc;
+uniform mat4 uInvProj; uniform mat4 uCamWorld;
+${OUT}
+void main(){
+  vec4 v = uInvProj * vec4(vNdc, 1.0, 1.0);
+  vec3 d = normalize((uCamWorld * vec4(normalize(v.xyz / v.w), 0.0)).xyz);
+  float el = degrees(asin(clamp(d.y, -1.0, 1.0)));
+  vec4 P;
+  if (el < 3.0) P = vec4(0.0, 0.0, 0.12, 0.12);
+  else if (el < 12.0) P = vec4(0.0);
+  else if (el < 26.0) P = vec4(0.0, 0.0, 0.45, 0.0);
+  else P = vec4(0.0, 0.0, 1.0, 0.0);
+  oPlates = P;
+  oGeo = vec4(0.5, 0.5, 1.0, -60000.0);   // within half-float range
+}`;
+
+// ---------------------------------------------------------------- billboards: clouds and the figure
+export const SPRITE_VERT = /* glsl */ `
+uniform vec3 uCtr; uniform vec2 uSize; uniform vec3 uRight; uniform vec3 uUp;
+out vec2 vUv; out float vDepth; out vec3 vW;
+void main(){
+  vUv = position.xy * 0.5 + 0.5;
+  vec3 w = uCtr + uRight * position.x * uSize.x * 0.5 + uUp * (position.y * 0.5 + 0.5) * uSize.y;
+  vW = w;
+  vec4 v = viewMatrix * vec4(w, 1.0); vDepth = -v.z;
+  gl_Position = projectionMatrix * v;
+}`;
+
+export const CLOUD_FRAG = /* glsl */ `
+precision highp float;
+in vec2 vUv; in float vDepth; in vec3 vW;
+uniform sampler2D uTex; uniform float uClip;
+${NOISE}
+${OUT}
+void main(){
+  if (uClip > 0.5 && vW.y < 0.0) discard;
+  vec4 t = texture(uTex, vec2(vUv.x, 1.0 - vUv.y));
+  vec2 eb = smoothstep(vec2(0.0), vec2(0.16), vUv) * smoothstep(vec2(0.0), vec2(0.16), 1.0 - vUv);
+  float cov = t.a * eb.x * eb.y * 1.25 + (vnoise(vUv * 14.0) - 0.5) * 0.12;   // torn-paper edge
+  if (cov < 0.5) discard;
+  // up close a cut-paper cloud would read as a flat sheet: it dissolves as the camera passes through
+  float near = smoothstep(1800.0, 3200.0, length(vW - cameraPosition));
+  if (h21(floor(gl_FragCoord.xy / 2.0)) > near) discard;
+  // cut paper with a blue underside: the photo's darker cloud base, kept to the lower part of the shape
+  float shade = t.r / max(t.a, 1e-3);
+  float under = step(shade, 0.55) * step(vUv.y, 0.34 + 0.12 * vnoise(vec2(vUv.x * 7.0, 1.3)));
+  oPlates = under > 0.5 ? vec4(0.0, 0.0, 0.42, 0.0) : vec4(0.0);
+  writeGeo(vec3(0.0, 0.0, 1.0), -vDepth);
+}`;
+
+export const FIGURE_FRAG = /* glsl */ `
+precision highp float;
+in vec2 vUv; in float vDepth; in vec3 vW;
+uniform sampler2D uTex; uniform float uClip;
+${OUT}
+void main(){
+  vec4 t = texture(uTex, vec2(vUv.x, 1.0 - vUv.y));
+  if (t.a < 0.5) discard;
+  float skin = step(0.5, t.r), board = step(0.5, t.g);
+  oPlates = vec4(0.0, 0.0, board, skin * (board > 0.5 ? 0.9 : 0.4));
+  writeGeo(vec3(0.0, 0.0, 1.0), vDepth);
+}`;
+
+// ---------------------------------------------------------------- trees (instanced cones)
+export const TREE_VERT = /* glsl */ `
+out vec3 vN; out float vDepth; out vec3 vViewN; out vec3 vW;
+void main(){
+  vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  vW = w.xyz;
+  vN = normalize(mat3(modelMatrix * instanceMatrix) * normal);
+  vViewN = mat3(viewMatrix) * vN;
+  vec4 v = viewMatrix * w; vDepth = -v.z;
+  gl_Position = projectionMatrix * v;
+}`;
+
+export const TREE_FRAG = /* glsl */ `
+precision highp float;
+in vec3 vN; in float vDepth; in vec3 vViewN; in vec3 vW;
+uniform vec3 uSun; uniform float uClip;
+${OUT}
+void main(){
+  if (uClip > 0.5 && vW.y < 0.0) discard;
+  float lam = dot(normalize(vN), uSun);
+  oPlates = lam > 0.35 ? vec4(0.0, 1.0, 0.5, 0.0) : vec4(0.0, 1.0, 1.0, 0.6);
+  writeGeo(vViewN, vDepth);
+}`;
+
+// ---------------------------------------------------------------- the lake
+export const WATER_VERT = /* glsl */ `
+out vec3 vW; out float vDepth;
+void main(){
+  vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
+  vec4 v = viewMatrix * w; vDepth = -v.z;
+  gl_Position = projectionMatrix * v;
+}`;
+
+export const WATER_FRAG = /* glsl */ `
+precision highp float;
+in vec3 vW; in float vDepth;
+uniform sampler2D uMask; uniform vec4 uRect; uniform sampler2D uRefl; uniform mat4 uReflVP;
+uniform vec3 uSun; uniform float uTime;
+${NOISE}
+${OUT}
+void main(){
+  float lake = texture(uMask, (vW.xz - uRect.xy) / uRect.zw).b;
+  if (lake < 0.5) discard;
+  vec3 V = normalize(cameraPosition - vW);
+  float dist = length(cameraPosition - vW);
+  // wind ripples: long horizontal swells, finer toward the camera
+  vec2 q = vec2(vW.x * 0.035, vW.z * 0.55);
+  float sw = fbm(q + vec2(uTime * 0.05, uTime * 0.35));
+  float calm = smoothstep(0.42, 0.62, fbm(vW.xz * 0.012 + vec2(3.1, uTime * 0.01)));   // calmer patches mirror the peak
+  vec4 rc = uReflVP * vec4(vW, 1.0);
+  vec2 ruv = rc.xy / rc.w * 0.5 + 0.5 + vec2(0.0, (sw - 0.5) * mix(0.03, 0.006, calm));
+  vec4 R = texture(uRefl, ruv);
+  float fres = 0.04 + 0.96 * pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);
+  vec4 P = R;
+  float body = mix(0.85, 0.2, fres * mix(0.7, 1.0, calm));                      // water's own blue
+  P.z = max(P.z, body);
+  P.x *= 0.5;
+  // paper ripple lines and sun glitter (the sun is ahead, so glitter streams toward the camera)
+  // near the camera the swell breaks into short wind ripples; farther out only the long swells read
+  float chop = fbm(vec2(vW.x * 0.25, vW.z * 2.2) + vec2(uTime * 0.2, uTime * 0.9));
+  float nearK = 1.0 - smoothstep(15.0, 140.0, dist);
+  float lines = max(smoothstep(0.6, 0.63, sw) * (1.0 - calm * 0.85), smoothstep(0.64, 0.67, chop) * nearK)
+              * (1.0 - smoothstep(80.0, 500.0, dist) * 0.5);
+  vec3 Rv = reflect(-V, vec3(0.0, 1.0, 0.0));
+  float glint = step(0.93, dot(Rv, uSun) + (vnoise(vW.xz * 3.0 + uTime * 0.6) - 0.5) * 0.12) * step(0.6, sw);
+  if (max(lines, glint) > 0.5) P = vec4(0.0);
+  oPlates = P;
+  writeGeo(vec3(0.0, 1.0, 0.0), vDepth);
+}`;
+
+// ---------------------------------------------------------------- print pass
+export const PRINT_VERT = /* glsl */ `
+out vec2 vUv;
+void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+export const PRINT_FRAG = /* glsl */ `
+precision highp float;
+in vec2 vUv;
+uniform sampler2D tPlates; uniform sampler2D tGeo;
+uniform vec2 uRes; uniform float uTime, uDrift, uPx;
+uniform vec3 uPaper; uniform vec3 uInkY, uInkO, uInkB, uInkK;
+uniform vec2 uReg[4];
+uniform float uTwoInk;
+layout(location = 0) out highp vec4 oColor;
+${NOISE}
+
+float plate(int i, vec2 uv){
+  // each stone sits slightly off register and its ink spreads irregularly at the edges
+  vec2 wob = (vec2(vnoise(uv * 9.0 + float(i) * 3.7), vnoise(uv * 9.0 + float(i) * 5.1 + 2.0)) - 0.5) * 2.2 * uPx / uRes;
+  vec4 p = texture(tPlates, uv + uReg[i] * uDrift / uRes + wob);
+  return i == 0 ? p.x : i == 1 ? p.y : i == 2 ? p.z : p.w;
+}
+
+// crayon on stone: tone is ink coverage against a screen-fixed grain, crisp where coverage is solid
+// tints print as a flat, lighter density of the same ink, carrying the stone's grain
+float crayon(float c, vec2 px, float seed){
+  if (c > 0.985) return 1.0;
+  if (c < 0.015) return 0.0;
+  vec2 q = px / (1.8 * uPx);
+  float g = 0.65 * vnoise(q + seed) + 0.35 * vnoise(q * 2.7 + seed * 1.7);
+  return clamp(c * (1.0 + (g - 0.5) * 0.55), 0.0, 1.0);
+}
+
+// geo.w is view depth; negative for "soft" materials (sky, clouds) that never get a line between each other
+float edges(vec2 uv){
+  vec2 t = uPx * (1.0 + 0.6 * vnoise(uv * 30.0)) / uRes;
+  vec4 c = texture(tGeo, uv);
+  float e = 0.0;
+  for (int k = 0; k < 4; k++){
+    vec2 o = k == 0 ? vec2(t.x, 0.0) : k == 1 ? vec2(-t.x, 0.0) : k == 2 ? vec2(0.0, t.y) : vec2(0.0, -t.y);
+    vec4 s = texture(tGeo, uv + o);
+    if (s.w < 0.0 && c.w < 0.0) continue;
+    float dz = abs(log(max(abs(s.w), 0.01)) - log(max(abs(c.w), 0.01)));
+    float sil = smoothstep(0.08, 0.16, dz);
+    float nd = 1.0 - dot(s.xyz * 2.0 - 1.0, c.xyz * 2.0 - 1.0);
+    float crease = smoothstep(0.18, 0.4, nd) * (1.0 - smoothstep(2500.0, 7000.0, abs(c.w))) * step(0.0, c.w) * step(0.0, s.w);
+    e = max(e, max(sil, crease));
+  }
+  return e;
+}
+
+void main(){
+  vec2 px = gl_FragCoord.xy;
+  float y = crayon(plate(0, vUv), px, 1.3);
+  float o = crayon(plate(1, vUv), px, 7.9);
+  float b = crayon(plate(2, vUv), px, 4.2);
+  float k = crayon(plate(3, vUv), px, 9.6);
+  k = max(k, edges(vUv + uReg[3] * uDrift / uRes) * 0.92);
+
+  vec3 inkY = uInkY, inkO = uInkO, inkB = uInkB, inkK = uInkK;
+  if (uTwoInk > 0.5) { inkY = mix(vec3(1.0), uInkO, 0.45); inkK = uInkB * uInkO; }   // two stones: slate + pine
+  vec3 c = uPaper;
+  c *= mix(vec3(1.0), inkY, y);
+  c *= mix(vec3(1.0), inkO, o);
+  c *= mix(vec3(1.0), inkB, b);
+  c *= mix(vec3(1.0), inkK, k);
+
+  // the sheet itself: fibre, a little uneven absorption, fine grain
+  float fib = fbm(px * vec2(0.012, 0.05) / uPx) * 0.6 + fbm(px * 0.25 / uPx) * 0.4;
+  c *= 1.0 - (fib - 0.5) * 0.06;
+  c *= 1.0 - (h21(px + fract(uTime * 0.0)) - 0.5) * 0.035;
+  oColor = vec4(c, 1.0);
+}`;

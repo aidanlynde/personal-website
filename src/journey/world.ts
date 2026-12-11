@@ -1,0 +1,278 @@
+// Builds the scene from the baked assets and renders one frame: reflection -> scene (plates) -> print.
+import * as THREE from 'three';
+import type { Assets, TileName, Vec3 } from './data';
+import { JourneyCamera, V } from './camera';
+import { Terrain, sm } from './terrain';
+import { INKS, VARIANTS, type VariantKey } from './palette';
+import * as S from './shaders';
+
+export type Tier = 'high' | 'low';
+
+const MESH_RES: Record<Tier, Record<TileName, number>> = {
+  high: { near: 384, horn: 640, far: 600 },
+  low: { near: 256, horn: 384, far: 420 },
+};
+
+function dataTexture(bm: ImageBitmap) {
+  const t = new THREE.Texture(bm as unknown as HTMLImageElement);
+  t.flipY = false;
+  t.colorSpace = THREE.NoColorSpace;
+  t.minFilter = THREE.LinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  t.needsUpdate = true;
+  return t;
+}
+
+// ink colours are used as-is (sRGB); THREE.Color would convert hex to linear light and darken every ink
+const ink = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return new THREE.Vector3(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+};
+
+const rectOf = (r: { minX: number; maxX: number; minZ: number; maxZ: number }) =>
+  new THREE.Vector4(r.minX, r.minZ, r.maxX - r.minX, r.maxZ - r.minZ);
+
+const mat = (vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform>, extra: Partial<THREE.ShaderMaterialParameters> = {}) =>
+  new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms, ...extra });
+
+export class World {
+  scene = new THREE.Scene();
+  printScene = new THREE.Scene();
+  cam = new THREE.PerspectiveCamera();
+  reflCam = new THREE.PerspectiveCamera();
+  ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  terrain: Terrain;
+  jc: JourneyCamera;
+  variant: VariantKey = 'A';
+  progress = 0;
+  private rt: THREE.WebGLRenderTarget | null = null;
+  private reflRt: THREE.WebGLRenderTarget | null = null;
+  private terrainMats: THREE.ShaderMaterial[] = [];
+  private clipMats: THREE.ShaderMaterial[] = [];
+  private skyMat: THREE.ShaderMaterial;
+  private waterMat: THREE.ShaderMaterial;
+  private printMat: THREE.ShaderMaterial;
+  private clouds: { mesh: THREE.Mesh; base: Vec3; v: number; w: number; h: number }[] = [];
+  private figure: THREE.Mesh;
+  private figureFeet: Vec3;
+  private disposables: { dispose(): void }[] = [];
+  private water: THREE.Mesh;
+
+  constructor(private assets: Assets, tier: Tier, private reduceMotion: boolean) {
+    const { route, tiles, masks } = assets;
+    this.terrain = new Terrain(tiles);
+    const sun = new THREE.Vector3(...route.sunDir).normalize();
+    const maskTex = {} as Record<TileName, THREE.Texture>;
+    (['near', 'horn', 'far'] as TileName[]).forEach((n, i) => {
+      const r = MESH_RES[tier][n], info = route.tiles[n];
+      const nz = Math.round(r * Math.min(1, (info.maxZ - info.minZ) / (info.maxX - info.minX)) * (n === 'far' ? 1 : 1));
+      const nx = Math.round(nz * (info.maxX - info.minX) / (info.maxZ - info.minZ));
+      const g = this.terrain.geometry(n, Math.max(nx, 2), Math.max(nz, 2));
+      maskTex[n] = dataTexture(masks[n]);
+      const m = mat(S.TERRAIN_VERT, S.TERRAIN_FRAG, {
+        uMask: { value: maskTex[n] }, uRect: { value: rectOf(info) }, uSun: { value: sun },
+        uLakeAbs: { value: route.lakeAbs }, uContour: { value: 0.15 }, uClip: { value: 0 },
+        uMaskKind: { value: i }, uHatch: { value: 1 }, uSnowLine: { value: 3050 }, uLinePx: { value: 1 },
+      });
+      const mesh = new THREE.Mesh(g, m);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = i;
+      this.scene.add(mesh);
+      this.terrainMats.push(m); this.clipMats.push(m);
+      this.disposables.push(g, m, maskTex[n]);
+    });
+
+    // sky: drawn first, behind everything
+    this.skyMat = mat(S.SKY_VERT, S.SKY_FRAG, { uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() } },
+      { depthTest: false, depthWrite: false });
+    const quad = new THREE.PlaneGeometry(2, 2);
+    const sky = new THREE.Mesh(quad, this.skyMat);
+    sky.frustumCulled = false; sky.renderOrder = -10;
+    this.scene.add(sky);
+
+    // the lake: a flat plane at the lake level, clipped by the baked lake mask
+    const nr = route.tiles.near;
+    const wg = new THREE.PlaneGeometry(nr.maxX - nr.minX, nr.maxZ - nr.minZ);
+    wg.rotateX(-Math.PI / 2); wg.translate((nr.minX + nr.maxX) / 2, 0, (nr.minZ + nr.maxZ) / 2);
+    this.waterMat = mat(S.WATER_VERT, S.WATER_FRAG, {
+      uMask: { value: maskTex.near }, uRect: { value: rectOf(nr) }, uRefl: { value: null },
+      uReflVP: { value: new THREE.Matrix4() }, uSun: { value: sun }, uTime: { value: 0 },
+    });
+    this.water = new THREE.Mesh(wg, this.waterMat);
+    this.water.frustumCulled = false; this.water.renderOrder = 3;
+    this.scene.add(this.water);
+
+    this.jc = new JourneyCamera(route, this.terrain, reduceMotion);
+
+    // clouds: the photo's own cloud silhouettes, placed along the photo rays (prototype), plus a lower deck
+    // around the ridge so the climb passes above cloud
+    const sprite = new THREE.PlaneGeometry(2, 2);
+    this.disposables.push(quad, wg, sprite);
+    const { TX, TY, C0, F0, ROLL } = this.jc;
+    let r0 = V.norm(V.cross(F0, [0, 1, 0])), u0 = V.cross(r0, F0);
+    { const c = Math.cos(ROLL), s = Math.sin(ROLL), r2 = V.add(V.mul(r0, c), V.mul(u0, s)); u0 = V.add(V.mul(r0, -s), V.mul(u0, c)); r0 = r2; }
+    const toWorld = (d: Vec3): Vec3 => V.add(V.add(V.mul(r0, d[0]), V.mul(u0, d[1])), V.mul(F0, -d[2]));
+    const cloudTex = assets.clouds.map((bm) => { const t = dataTexture(bm); this.disposables.push(t); return t; });
+    const areas = route.clouds.map((c) => (c.u1 - c.u0) * (c.v1 - c.v0));
+    const order = [...areas.keys()].sort((a, b) => areas[a] - areas[b]);
+    const addCloud = (tex: THREE.Texture, base: Vec3, w: number, h: number, v: number) => {
+      const m = mat(S.SPRITE_VERT, S.CLOUD_FRAG, {
+        uTex: { value: tex }, uCtr: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector2(w, h) },
+        uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uClip: { value: 0 },
+      });
+      const mesh = new THREE.Mesh(sprite, m);
+      mesh.frustumCulled = false; mesh.renderOrder = 6;
+      this.scene.add(mesh); this.clipMats.push(m); this.disposables.push(m);
+      this.clouds.push({ mesh, base, v, w, h });
+    };
+    route.clouds.forEach((c, i) => {
+      const rank = route.clouds.length > 1 ? order.indexOf(i) / (route.clouds.length - 1) : 0.5, Dd = 5000 + 4000 * rank;
+      const uc = (c.u0 + c.u1) / 2, vc = (c.v0 + c.v1) / 2;
+      const dc = V.norm([(uc - 0.5) * 2 * TX, (0.5 - vc) * 2 * TY, -1]), Dz = Dd * -dc[2];
+      const ctr = V.add(C0, V.mul(toWorld(dc), Dd));
+      const w = (c.u1 - c.u0) * 2 * TX * Dz, h = (c.v1 - c.v0) * 2 * TY * Dz;
+      addCloud(cloudTex[i], V.sub(ctr, V.mul(u0, h / 2)), w, h, 2 + (i % 3));
+    });
+    if (!new URLSearchParams(location.search).has('nolowclouds')) {
+      const big = order.slice(-4);
+      const sBase = this.jc.stopF[2] * this.jc.LEN, sRidge = this.jc.stopF[3] * this.jc.LEN;
+      [[0.2, 1, 520], [0.55, -1, 700], [0.85, 1, 900], [1.15, -1, 620]].forEach(([f, side, off], k) => {
+        const s = sBase + (sRidge - sBase) * f;
+        const p = this.jc.trailAt(s), q = this.jc.trailAt(s + 40);
+        const t = V.norm([q[0] - p[0], 0, q[2] - p[2]]), L: Vec3 = [-t[2] * side, 0, t[0] * side];
+        const base = V.add(p, V.mul(L, off));
+        base[1] = 3420 + 90 * k - route.lakeAbs;
+        const ci = big[k % big.length], a = route.clouds[ci];
+        const w = 420 + 120 * k, h = w * ((a.v1 - a.v0) / (a.u1 - a.u0)) * (TY / TX) * 0.75;
+        addCloud(cloudTex[ci], base, w, h, 1.5);
+      });
+    }
+
+    // the figure on the shore
+    const figTex = dataTexture(assets.figure);
+    const AP = route.trail.aidan;
+    const AH = 1.75, AW = (AH * route.figureSize[0]) / route.figureSize[1];
+    this.figureFeet = [AP[0], this.terrain.groundAt(AP[0], AP[2]) - 0.06, AP[2]];
+    const fm = mat(S.SPRITE_VERT, S.FIGURE_FRAG, {
+      uTex: { value: figTex }, uCtr: { value: new THREE.Vector3(...this.figureFeet) }, uSize: { value: new THREE.Vector2(AW, AH) },
+      uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uClip: { value: 0 },
+    });
+    this.figure = new THREE.Mesh(sprite, fm);
+    this.figure.frustumCulled = false; this.figure.renderOrder = 5;
+    this.scene.add(this.figure);
+    this.disposables.push(figTex, fm);
+
+    // trees: instanced ink triangles where the orthophoto shows forest
+    if (route.trees.length) {
+      const cone = new THREE.ConeGeometry(0.22, 1, 7, 1); cone.translate(0, 0.5, 0);
+      const tm = mat(S.TREE_VERT, S.TREE_FRAG, { uSun: { value: sun }, uClip: { value: 0 } });
+      const inst = new THREE.InstancedMesh(cone, tm, route.trees.length);
+      const o = new THREE.Object3D();
+      route.trees.forEach(([x, , z, h], i) => {
+        o.position.set(x, this.terrain.groundAt(x, z) - 1.5, z); o.scale.set(h, h, h); o.rotation.y = i * 2.39; o.updateMatrix();
+        inst.setMatrixAt(i, o.matrix);
+      });
+      inst.frustumCulled = false; inst.renderOrder = 4;
+      this.scene.add(inst); this.clipMats.push(tm); this.disposables.push(cone, tm);
+    }
+
+    // print pass
+    this.printMat = mat(S.PRINT_VERT, S.PRINT_FRAG, {
+      tPlates: { value: null }, tGeo: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 },
+      uDrift: { value: 1 }, uPx: { value: 1 }, uTwoInk: { value: 0 },
+      uPaper: { value: ink(INKS.paper) }, uInkY: { value: ink(INKS.light) },
+      uInkO: { value: ink(INKS.mid) }, uInkB: { value: ink(INKS.blue) }, uInkK: { value: ink(INKS.black) },
+      uReg: { value: [new THREE.Vector2(0.9, -0.4), new THREE.Vector2(-0.7, 0.6), new THREE.Vector2(0.35, 0.55), new THREE.Vector2(0, 0)] },
+    }, { depthTest: false, depthWrite: false });
+    const pq = new THREE.Mesh(quad, this.printMat);
+    pq.frustumCulled = false;
+    this.printScene.add(pq);
+    this.disposables.push(this.printMat);
+  }
+
+  private targets(w: number, h: number) {
+    if (this.rt && this.rt.width === w && this.rt.height === h) return;
+    this.rt?.dispose(); this.reflRt?.dispose();
+    const opts = { count: 2, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true };
+    this.rt = new THREE.WebGLRenderTarget(w, h, opts);
+    this.rt.textures[1].minFilter = this.rt.textures[1].magFilter = THREE.NearestFilter;
+    this.reflRt = new THREE.WebGLRenderTarget(Math.max(2, w >> 1), Math.max(2, h >> 1), opts);
+  }
+
+  private setCamera(c: THREE.PerspectiveCamera, pos: Vec3, dir: Vec3, up: Vec3, f: { l: number; r: number; b: number; t: number; near: number; far: number }) {
+    c.position.set(...pos);
+    c.up.set(...up);
+    c.lookAt(pos[0] + dir[0], pos[1] + dir[1], pos[2] + dir[2]);
+    c.updateMatrixWorld(true);
+    c.near = f.near; c.far = f.far;
+    c.projectionMatrix.makePerspective(f.l, f.r, f.t, f.b, f.near, f.far);
+    c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+  }
+
+  render(gl: THREE.WebGLRenderer, w: number, h: number, dpr: number, time: number) {
+    this.targets(w, h);
+    const v = VARIANTS[this.variant];
+    const st = this.jc.at(this.progress, time, w / h);
+    // contours come forward on the ridge (and everywhere in variant C)
+    const ridge = sm(0.6, 0.75, this.progress) * (1 - 0.6 * sm(0.8, 1.0, this.progress));
+    const contour = Math.max(v.contour, 0.12 + 0.75 * ridge);
+    for (const m of this.terrainMats) {
+      m.uniforms.uContour.value = contour; m.uniforms.uHatch.value = v.hatch; m.uniforms.uLinePx.value = dpr;
+    }
+    this.printMat.uniforms.uTwoInk.value = v.twoInk ? 1 : 0;
+
+    this.setCamera(this.cam, st.pos, st.dir, st.up, st.frustum);
+
+    // billboards face the camera
+    const right = new THREE.Vector3(...st.right), up = new THREE.Vector3(...st.up);
+    for (const c of this.clouds) {
+      const m = c.mesh.material as THREE.ShaderMaterial;
+      m.uniforms.uCtr.value.set(c.base[0] + c.v * time, c.base[1], c.base[2] - c.v * 0.3 * time);
+      m.uniforms.uRight.value.copy(right); m.uniforms.uUp.value.copy(up);
+    }
+    const fm = this.figure.material as THREE.ShaderMaterial;
+    fm.uniforms.uRight.value.set(st.right[0], 0, st.right[2]).normalize();
+    this.figure.visible = V.len(V.sub(st.pos, this.figureFeet)) < 600;
+
+    // 1. reflection (mirror about the lake surface), only while the lake is in view
+    const lakeOn = st.pos[1] < 400 && st.s < 2500;
+    this.water.visible = lakeOn;
+    if (lakeOn && this.reflRt) {
+      const mp: Vec3 = [st.pos[0], -st.pos[1], st.pos[2]], md: Vec3 = [st.dir[0], -st.dir[1], st.dir[2]], mu: Vec3 = [st.up[0], -st.up[1], st.up[2]];
+      this.setCamera(this.reflCam, mp, md, mu, { ...st.frustum, near: Math.max(st.frustum.near, 1) });
+      for (const m of this.clipMats) m.uniforms.uClip.value = 1;
+      this.updateSky(this.reflCam);
+      this.figure.visible = false; this.water.visible = false;
+      gl.setRenderTarget(this.reflRt); gl.clear(); gl.render(this.scene, this.reflCam);
+      for (const m of this.clipMats) m.uniforms.uClip.value = 0;
+      this.water.visible = true; this.figure.visible = V.len(V.sub(st.pos, this.figureFeet)) < 600;
+      this.waterMat.uniforms.uRefl.value = this.reflRt.textures[0];
+      this.waterMat.uniforms.uReflVP.value.multiplyMatrices(this.reflCam.projectionMatrix, this.reflCam.matrixWorldInverse);
+    }
+    this.waterMat.uniforms.uTime.value = time;
+
+    // 2. scene into the plates
+    this.updateSky(this.cam);
+    gl.setRenderTarget(this.rt); gl.clear(); gl.render(this.scene, this.cam);
+
+    // 3. print
+    const pm = this.printMat.uniforms;
+    pm.tPlates.value = this.rt!.textures[0]; pm.tGeo.value = this.rt!.textures[1];
+    pm.uRes.value.set(w, h); pm.uTime.value = time; pm.uPx.value = dpr;
+    pm.uDrift.value = this.reduceMotion ? 0 : 1 + 0.35 * Math.sin(time * 0.21);
+    gl.setRenderTarget(null); gl.render(this.printScene, this.ortho);
+    return st;
+  }
+
+  private updateSky(c: THREE.PerspectiveCamera) {
+    this.skyMat.uniforms.uInvProj.value.copy(c.projectionMatrixInverse);
+    this.skyMat.uniforms.uCamWorld.value.copy(c.matrixWorld);
+  }
+
+  dispose() {
+    this.rt?.dispose(); this.reflRt?.dispose();
+    for (const d of this.disposables) d.dispose();
+  }
+}
