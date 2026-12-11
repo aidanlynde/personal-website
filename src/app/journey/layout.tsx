@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import './journey-global.css';
 
 // /journey is self-contained: its own metadata, kept out of search until launch.
 export const metadata: Metadata = {

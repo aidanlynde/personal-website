@@ -17,7 +17,11 @@ export type Route = {
   tilePacking?: Partial<Record<TileName, { offset: number; scale: number }>>;
   tiles: Record<TileName, Rect>;
   tileFiles: Record<TileName, string[]>; // [full, lo?]
-  trail: { points: Vec3[]; stops: number[]; stopNames: string[]; stopIndex: number[]; aidan: Vec3 };
+  trail: {
+    points: Vec3[]; stops: number[]; stopNames: string[]; stopIndex: number[]; aidan: Vec3;
+    /** set at runtime by rerouteThroughTown: where the village starts and ends, as arc fractions */
+    town?: [number, number];
+  };
   clouds: { file: string; u0: number; v0: number; u1: number; v1: number }[];
   figureSize: [number, number];
   trees: [number, number, number, number][]; // x, y, z, height

@@ -1,14 +1,15 @@
 'use client';
 // The /journey canvas. R3F owns the WebGL context, resizing and the frame loop; World renders the passes itself
-// (useFrame with priority 1 takes over R3F's default render). Lenis smooths native scroll; the scroll position is
-// the one progress value that drives the camera, the inks and the overlay.
+// (useFrame with priority 1 takes over R3F's default render). The overlay owns smooth scrolling; the scroll
+// position is the one value that drives the camera, the inks and the overlay.
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import Lenis from 'lenis';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { loadRoute, loadStage1, loadStage2, type Assets, type Stage2 } from './data';
 import { World, type Tier } from './world';
 import type { VariantKey } from './palette';
-import { scrollToStop, STOP_NAMES } from './progress';
+import { buildTimeline, type Timeline } from './progress';
+import { CHAPTERS } from './chapters';
+import { initialSeason, scrollUnit, SEASON_EVENT, type Season } from './Overlay';
 import styles from './stage.module.css';
 
 type Hook = {
@@ -21,8 +22,19 @@ type Hook = {
 declare global { interface Window { __journey?: Hook } }
 
 /** Shared between the loader, the scroll listener and the frame loop without re-rendering React. */
-type Live = { target: number; stage2: number; horn: Stage2 | null; scrolled: boolean; pinned: boolean };
-type Overlay = { alt: HTMLElement | null; stop: HTMLElement | null; hint: HTMLElement | null };
+type Live = {
+  target: number; stage2: number; horn: Stage2 | null; scrolled: boolean; pinned: boolean;
+  /** scroll offset in viewport-height percent; the timeline maps it to camera progress */
+  x: number; tl: Timeline | null;
+  /** camera velocity in progress units per second (the camera is a critically damped spring) */
+  vel: number;
+  /** pointer position, -1..1 each way, for a slight look-around */
+  mx: number; my: number;
+  winter: number;
+  /** 1 when the camera is where the scroll says, falling toward 0 while it is still flying to catch up */
+  sync: number;
+};
+type Overlay = { alt: HTMLElement | null; hint: HTMLElement | null };
 
 function detectTier(): Tier {
   const coarse = matchMedia('(pointer: coarse)').matches;
@@ -46,6 +58,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
   const waiters = useRef<(() => void)[]>([]);
   const t0 = useRef(performance.now());
   const last = useRef(performance.now());
+  const lastSync = useRef('');
 
   // created and disposed in an effect so StrictMode's mount/unmount/mount never reuses a disposed world
   useEffect(() => {
@@ -60,6 +73,9 @@ function Scene({ assets, tier, hook, live, overlay }: {
     if (v === 'A' || v === 'B' || v === 'C') w.variant = v;
     if (params.has('t')) { fixedTime.current = Number(params.get('t')); introFixed.current = 1; }
     if (reduce) introFixed.current = 1;
+    const tl = buildTimeline(CHAPTERS, w.jc);
+    live.current.tl = tl;
+    hook.map = (u) => tl.p(Math.min(1, Math.max(0, u)) * tl.max);
     hook.setProgress = (p) => { live.current.pinned = true; w.progress = live.current.target = p; hook.progress = p; };
     hook.setVariant = (v) => { w.variant = v; hook.variant = v; };
     hook.setTime = (t) => { fixedTime.current = t; };
@@ -67,8 +83,9 @@ function Scene({ assets, tier, hook, live, overlay }: {
     hook.frame = () => new Promise((r) => waiters.current.push(r));
     hook.info = () => ({
       cam: w.jc.at(w.progress, fixedTime.current ?? 0, gl.domElement.width / gl.domElement.height),
-      alt: w.jc.altitudeAt(w.progress), progress: w.progress, plates: w.plates.toArray(), hornReady: hook.hornReady,
+      alt: w.jc.altitudeAt(w.progress), progress: w.progress, plates: w.plates.toArray(), hornReady: hook.hornReady, life: w.life.info(),
     });
+    w.winter = live.current.winter;
     hook.ready = true;
     return () => { hook.ready = false; world.current = null; w.dispose(); };
   }, [assets, tier, hook, gl, live]);
@@ -80,6 +97,9 @@ function Scene({ assets, tier, hook, live, overlay }: {
     const dt = Math.min(0.1, (now - last.current) / 1000);
     last.current = now;
     const L = live.current;
+    // the scroll position (the overlay owns Lenis; reading scrollY each frame keeps this side independent of it)
+    if (scrollY > 4) L.scrolled = true;
+    L.x = (Math.max(0, scrollY) / scrollUnit()) * 100;
     if (L.horn && !hook.hornReady) { w.addStage2(L.horn.horn, L.horn.outer); hook.hornReady = true; }
 
     // print-run intro: the plates print light -> mid -> shade -> key, each waiting on real loading progress of the
@@ -101,11 +121,40 @@ function Scene({ assets, tier, hook, live, overlay }: {
       w.plates.set(P[0], P[1], P[2], P[3]);
     }
 
-    // the camera eases toward the scroll position (frame-rate independent exponential chase)
+    // the camera follows the scroll on a critically damped spring: it accelerates gently out of a hold and settles
+    // without overshoot. Small moves are capped at a walking-pace glide; a big jump (dragging the scrollbar, Home,
+    // End) lifts the cap with the distance, so the camera always arrives within about two seconds and is never
+    // left far behind the cards.
+    let gap = 0;
     if (!L.pinned) {
-      w.progress += (L.target - w.progress) * (1 - Math.exp(-dt * 4));
-      if (Math.abs(L.target - w.progress) < 1e-5) w.progress = L.target;
+      if (L.tl) L.target = L.tl.p(L.x);
+      gap = Math.abs(w.jc.arcAt(L.target) - w.jc.arcAt(w.progress));
+      // the spring stiffens for long jumps so they resolve in about a second; reading-pace moves keep the soft one
+      const om = 2.4 * (1 + Math.min(1.3, Math.max(0, gap - 600) / 3500));
+      L.vel += (om * om * (L.target - w.progress) - 2 * om * L.vel) * dt;
+      const ds = Math.max(1e-6, (w.jc.arcAt(Math.min(1, w.progress + 1e-3)) - w.jc.arcAt(Math.max(0, w.progress - 1e-3))) / 2e-3);
+      const vmax = Math.max(520, gap * 2.6) / ds; // metres per second along the trail
+      L.vel = Math.max(-vmax, Math.min(vmax, L.vel));
+      w.progress = Math.min(1, Math.max(0, w.progress + L.vel * dt));
+      if (Math.abs(L.target - w.progress) < 1e-6 && Math.abs(L.vel) < 1e-6) { w.progress = L.target; L.vel = 0; }
     }
+    // while the camera is still far from where the scroll put it, the overlay steps back, so a card never sits
+    // over the wrong place; it fades out quickly and returns once the scene has arrived
+    const syncTo = 1 - Math.min(1, Math.max(0, (gap - 900) / 1500));
+    L.sync += (syncTo - L.sync) * (1 - Math.exp(-dt * (syncTo < L.sync ? 8 : 3)));
+    if (Math.abs(L.sync - syncTo) < 0.002) L.sync = syncTo;
+    const sv = L.sync.toFixed(3);
+    if (sv !== lastSync.current) { lastSync.current = sv; document.documentElement.style.setProperty('--jsync', sv); }
+
+    // alive while you read: a slow breathing sway that fades in once the camera has settled, and a slight
+    // look-around toward the pointer
+    const settled = Math.exp(-Math.abs(L.vel) * 400);
+    w.idle += (settled - w.idle) * (1 - Math.exp(-dt * 0.8));
+    const tt = (now - t0.current) / 1000;
+    const breathe = hook.manual || fixedTime.current != null ? 0 : w.idle;
+    w.lookYaw += ((0.012 * Math.sin(tt * 0.21) + 0.006 * Math.sin(tt * 0.53 + 1.3)) * breathe - L.mx * 0.035 - w.lookYaw) * (1 - Math.exp(-dt * 2));
+    w.lookPitch += ((0.006 * Math.sin(tt * 0.29 + 0.7)) * breathe - L.my * 0.018 - w.lookPitch) * (1 - Math.exp(-dt * 2));
+    w.winter += (L.winter - w.winter) * (1 - Math.exp(-dt * 1.1));
 
     const c = state.gl.domElement;
     const time = fixedTime.current ?? (now - t0.current) / 1000;
@@ -116,12 +165,8 @@ function Scene({ assets, tier, hook, live, overlay }: {
       const t = fmtAlt(w.jc.altitudeAt(w.progress));
       if (o.alt.textContent !== t) o.alt.textContent = t;
     }
-    if (o.stop) {
-      const name = STOP_NAMES[Math.min(4, Math.round(w.progress * 4))];
-      if (o.stop.textContent !== name) o.stop.textContent = name;
-    }
     if (o.hint) {
-      const op = w.plates.w > 0.98 && L.target < 0.003 ? '1' : '0';
+      const op = w.plates.w > 0.98 && L.x < 3 ? '1' : '0';
       if (o.hint.style.opacity !== op) o.hint.style.opacity = op;
     }
 
@@ -149,10 +194,10 @@ export default function Stage() {
   });
   const [hook] = useState<Hook>(() => ({
     ready: false, error: null, progress: 0, variant: 'A', hornReady: false, manual: false,
-    setProgress() {}, setVariant() {}, setTime() {}, setIntro() {}, map: scrollToStop, frame: async () => {}, info: () => null,
+    setProgress() {}, setVariant() {}, setTime() {}, setIntro() {}, map: () => 0, frame: async () => {}, info: () => null,
   }));
-  const live = useRef<Live>({ target: 0, stage2: 0, horn: null, scrolled: false, pinned: false });
-  const overlay = useRef<Overlay>({ alt: null, stop: null, hint: null });
+  const live = useRef<Live>({ target: 0, stage2: 0, horn: null, scrolled: false, pinned: false, x: 0, tl: null, vel: 0, mx: 0, my: 0, winter: 0, sync: 1 });
+  const overlay = useRef<Overlay>({ alt: null, hint: null });
 
   useEffect(() => {
     window.__journey = hook;
@@ -174,25 +219,21 @@ export default function Stage() {
     return () => { alive = false; };
   }, [tier, hook]);
 
-  // scroll -> progress. Lenis smooths wheel and trackpad input; touch keeps native momentum.
+  useEffect(() => () => { document.documentElement.style.removeProperty('--jsync'); }, []);
+
+  // season (the toggle lives in the overlay) and pointer look-around
   useEffect(() => {
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    history.scrollRestoration = 'manual';
-    scrollTo(0, 0);
-    const lenis = reduce ? null : new Lenis({ autoRaf: true, lerp: 0.1 });
-    const read = () => {
-      const max = document.documentElement.scrollHeight - innerHeight;
-      if (scrollY > 4) live.current.scrolled = true;
-      if (max > 0 && !live.current.pinned) live.current.target = scrollToStop(scrollY / max);
+    live.current.winter = initialSeason() === 'winter' ? 1 : 0;
+    const onSeason = (e: Event) => { live.current.winter = (e as CustomEvent<Season>).detail === 'winter' ? 1 : 0; };
+    const fine = matchMedia('(pointer: fine)').matches;
+    const onMove = (e: PointerEvent) => {
+      if (!fine) return;
+      live.current.mx = (e.clientX / innerWidth) * 2 - 1;
+      live.current.my = (e.clientY / innerHeight) * 2 - 1;
     };
-    addEventListener('scroll', read, { passive: true });
-    addEventListener('resize', read);
-    read();
-    return () => {
-      removeEventListener('scroll', read);
-      removeEventListener('resize', read);
-      lenis?.destroy();
-    };
+    addEventListener(SEASON_EVENT, onSeason);
+    addEventListener('pointermove', onMove, { passive: true });
+    return () => { removeEventListener(SEASON_EVENT, onSeason); removeEventListener('pointermove', onMove); };
   }, []);
 
   return (
@@ -213,14 +254,14 @@ export default function Stage() {
           <span className={styles.loadLine} style={{ transform: `scaleX(${loaded})` }} />
         </div>
       )}
-      <div className={styles.altimeter} aria-hidden>
-        <span ref={(e) => { overlay.current.stop = e; }} className={styles.stopName}>Lake</span>
+      <div className={styles.altimeter} data-tone="light" aria-hidden>
+        <span className={styles.stopName}>Elevation</span>
         <span className={styles.alt}>
           <span ref={(e) => { overlay.current.alt = e; }}>2{'\u2009'}539</span>
           <span className={styles.unit}> m</span>
         </span>
       </div>
-      <div ref={(e) => { overlay.current.hint = e; }} className={styles.hint} aria-hidden>
+      <div ref={(e) => { overlay.current.hint = e; }} className={styles.hint} data-tone="light" aria-hidden>
         Scroll to climb
       </div>
     </>

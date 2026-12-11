@@ -1,0 +1,7 @@
+/* Page-level rules for /journey only (scoped with :has so they don't outlive a client-side navigation away).
+   Paper behind the document, so overscroll and the URL bar never reveal the site's grey body. */
+html:has(main[data-journey]),
+body:has(main[data-journey]) {
+  background: #e3e0d6;
+  overscroll-behavior-y: none;
+}

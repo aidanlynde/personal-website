@@ -36,7 +36,7 @@ export const TERRAIN_FRAG = /* glsl */ `
 precision highp float;
 in vec3 vW; in vec3 vN; in vec3 vViewN; in float vDepth;
 uniform sampler2D uMask; uniform vec4 uRect;
-uniform vec3 uSun; uniform float uLakeAbs, uContour, uClip, uMaskKind, uHatch, uSnowLine, uLinePx;
+uniform vec3 uSun; uniform float uLakeAbs, uContour, uClip, uMaskKind, uHatch, uSnowLine, uLinePx, uWinter;
 ${NOISE}
 ${OUT}
 
@@ -85,7 +85,7 @@ void main(){
     else if (light > 0.2) P = vec4(0.0, 0.45, 1.0, 0.0);
     else P = vec4(0.0, 0.0, 1.0, light < 0.12 && ao < 0.65 ? hatch(vW, n, dist) * uHatch * 0.45 : 0.0);
     // dry August grass: orange tufts in the lit meadow near the camera
-    if (light > 0.52 && slope < 0.45 && alt < 2800.0) {
+    if (light > 0.52 && slope < 0.45 && alt < 2800.0 && uWinter < 0.5) {
       float tuft = step(0.7, fbm(vW.xz * vec2(7.0, 1.6))) * (1.0 - smoothstep(20.0, 90.0, dist));
       P.y = max(P.y, tuft * 0.9);
     }
@@ -99,6 +99,12 @@ void main(){
     if (light > 0.5) P = vec4(0.0, 0.0, 0.3 * (1.0 - high), 0.3 * (1.0 - high));
     else if (light > 0.28) P = vec4(0.0, 0.0, mix(0.6, 0.45, high), 0.25);
     else P = vec4(0.0, 0.0, 1.0, 0.2);
+  }
+
+  // winter: forest shows through the snow as dark stands; groomed pistes and the valley stay clean white
+  if (uWinter > 0.5 && snow > 0.5 && extra > 0.45 && plane < 1.5) {
+    float stand = step(0.42, fbm(vW.xz * 0.09));
+    P = light > 0.4 ? vec4(0.0, 0.55 * stand, 0.35 * stand, 0.12 * stand) : vec4(0.0, 0.8, 0.85, 0.45);
   }
 
   // Swiss-map contours: 100 m thin, 500 m heavy; faded where they would crowd
@@ -126,11 +132,10 @@ void main(){
   vec4 v = uInvProj * vec4(vNdc, 1.0, 1.0);
   vec3 d = normalize((uCamWorld * vec4(normalize(v.xyz / v.w), 0.0)).xyz);
   float el = degrees(asin(clamp(d.y, -1.0, 1.0)));
-  vec4 P;
+  // a soft haze at the horizon and a light slate wash that deepens gently upward; no hard bands, which the
+  // perspective would bend into arcs across the top of the frame
+  vec4 P = vec4(0.0, 0.0, 0.3 * smoothstep(4.0, 40.0, el), 0.0);
   if (el < 3.0) P = vec4(0.0, 0.0, 0.12, 0.12);
-  else if (el < 12.0) P = vec4(0.0);
-  else if (el < 26.0) P = vec4(0.0, 0.0, 0.45, 0.0);
-  else P = vec4(0.0, 0.0, 1.0, 0.0);
   oPlates = P;
   oGeo = vec4(0.5, 0.5, 1.0, -60000.0);   // within half-float range
 }`;
@@ -201,13 +206,190 @@ void main(){
 export const TREE_FRAG = /* glsl */ `
 precision highp float;
 in vec3 vN; in float vDepth; in vec3 vViewN; in vec3 vW;
-uniform vec3 uSun; uniform float uClip;
+uniform vec3 uSun; uniform float uClip, uWinter;
 ${OUT}
 void main(){
   if (uClip > 0.5 && vW.y < 0.0) discard;
   float lam = dot(normalize(vN), uSun);
   oPlates = lam > 0.35 ? vec4(0.0, 1.0, 0.5, 0.0) : vec4(0.0, 1.0, 1.0, 0.6);
+  // winter: snow lies on the sunlit side of each tree
+  if (uWinter > 0.5 && lam > 0.2) oPlates = vec4(0.0, 0.0, 0.18, 0.0);
   writeGeo(vViewN, vDepth);
+}`;
+
+// ---------------------------------------------------------------- the village
+// Instanced walls, roofs and spires. aSize is each instance's size in metres, so facade patterns (floors,
+// windows, balconies, slate courses) keep a real scale whatever the building's proportions.
+export const BUILDING_VERT = /* glsl */ `
+in vec3 aSize; in float aKind;
+out vec3 vN; out float vDepth; out vec3 vViewN; out vec3 vW; out vec3 vM; out vec3 vON; flat out float vKind;
+void main(){
+  vM = vec3(position.x * aSize.x, position.y * aSize.y, position.z * aSize.z);
+  vON = normal; vKind = aKind;
+  vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  vW = w.xyz;
+  // inverse-transpose of rotation * scale: rotate (n / scale)
+  vN = normalize(mat3(modelMatrix * instanceMatrix) * (normal / (aSize * aSize)));
+  vViewN = mat3(viewMatrix) * vN;
+  vec4 v = viewMatrix * w; vDepth = -v.z;
+  gl_Position = projectionMatrix * v;
+}`;
+
+export const BUILDING_FRAG = /* glsl */ `
+precision highp float;
+in vec3 vN; in float vDepth; in vec3 vViewN; in vec3 vW; in vec3 vM; in vec3 vON; flat in float vKind;
+uniform vec3 uSun; uniform float uClip, uRoof, uWinter;
+${OUT}
+float band(float c, float a, float b){ return step(a, c) * step(c, b); }
+float stripes(float c, float w){ float d = abs(fract(c) - 0.5); float f = fwidth(c); return 1.0 - smoothstep(w - f, w + f, 0.5 - d); }
+void main(){
+  if (uClip > 0.5 && vW.y < 0.0) discard;
+  vec3 n = normalize(vN);
+  float lam = dot(n, uSun);
+  // wrap lighting: walls turned partly away from the sun still read as lit; only the backs go to shade
+  bool lit = lam > -0.45;
+  bool roof = uRoof > 1.5 || (uRoof > 0.5 && abs(vON.y) > 0.2);
+  vec4 P;
+  if (roof) {
+    // slate (or snow) in courses running along the ridge
+    float course = stripes(vM.y / 0.55, 0.1) * (1.0 - smoothstep(60.0, 220.0, vDepth));
+    bool roofLit = lam > 0.15;
+    if (uWinter > 0.5) P = roofLit ? vec4(0.0) : vec4(0.0, 0.0, 0.35, 0.04);
+    else P = roofLit ? vec4(0.0, 0.0, 0.2, 0.16) : vec4(0.0, 0.0, 0.55, 0.34);
+    P.w = max(P.w, course * (uWinter > 0.5 ? 0.15 : 0.4));
+  } else {
+    // facade coordinate along the wall, in metres
+    float u = abs(vON.x) > 0.5 ? vM.z : vM.x;
+    float y = vM.y;
+    bool gable = uRoof > 0.5;                  // the roof prism's end triangles: timber on chalets
+    bool timber = vKind < 0.5 && (gable || y > 3.2);
+    vec4 plaster = lit ? vec4(0.0) : vec4(0.0, 0.0, 0.26, 0.0);
+    vec4 wood = lit ? vec4(0.0, 0.16, 0.16, 0.14) : vec4(0.0, 0.3, 0.45, 0.26);
+    P = timber ? wood : plaster;
+    float far = smoothstep(90.0, 260.0, vDepth);
+    if (vKind < 0.5 && !gable) {
+      // windows: one per 3.2 m bay, per floor; balconies on the timber floors
+      float fy = y < 3.2 ? y / 3.2 : (y - 3.2) / 2.8;
+      float bay = fract(u / 3.2 + 0.5);
+      float win = band(bay, 0.36, 0.64) * band(fract(fy), 0.32, 0.78);
+      float balcony = y > 3.2 ? band(fract(fy), 0.0, 0.12) : 0.0;
+      P.w = max(P.w, win * 0.7 * (1.0 - far));
+      P.w = max(P.w, balcony * 0.6 * (1.0 - far * 0.6));
+      if (timber) P.w = max(P.w, stripes(y / 0.35, 0.06) * 0.18 * (1.0 - far));   // plank lines
+    } else if (vKind < 1.5 && !gable) {
+      // plastered stone: tall windows in a regular grid
+      float bay = fract(u / 3.6 + 0.5), fl = fract(y / 3.3);
+      float win = band(bay, 0.38, 0.62) * band(fl, 0.3, 0.8);
+      P.w = max(P.w, win * 0.65 * (1.0 - far));
+    } else if (vKind > 1.5) {
+      // tower: a clock face and louvres near the top
+      float top = band(y, 20.5, 24.5) * band(fract(u / 7.0 + 0.5), 0.3, 0.7);
+      P.w = max(P.w, top * 0.85);
+    }
+  }
+  oPlates = P;
+  writeGeo(vViewN, vDepth);
+}`;
+
+// ---------------------------------------------------------------- seasonal life (life.ts)
+// Snow is drawn straight onto the finished print (its own pass, no plates), so flakes never get ink outlines.
+export const SNOW_VERT = /* glsl */ `
+uniform float uTime, uPx;
+out float vSeed; out float vNear;
+void main(){
+  vec3 box = vec3(150.0, 90.0, 150.0);
+  vec3 drift = vec3(uTime * 0.8 + sin(uTime * 0.35 + position.y * 23.0) * 1.8, -uTime * 1.7, uTime * 0.3);
+  vec3 p = cameraPosition + mod(position * box + drift - cameraPosition, box) - box * 0.5;
+  vec4 v = viewMatrix * vec4(p, 1.0);
+  float d = max(-v.z, 0.5);
+  vSeed = position.x; vNear = 1.0 - smoothstep(40.0, 75.0, d);
+  gl_Position = projectionMatrix * v;
+  gl_PointSize = clamp(300.0 / d, 1.2, 7.0) * uPx;
+}`;
+
+export const SNOW_FRAG = /* glsl */ `
+precision highp float;
+in float vSeed; in float vNear;
+uniform float uWinter;
+out highp vec4 oColor;
+void main(){
+  if (vSeed > uWinter * 0.999 || vNear <= 0.0) discard;
+  vec2 c = gl_PointCoord - 0.5;
+  if (dot(c, c) > 0.25) discard;
+  oColor = vec4(0.94, 0.93, 0.89, 0.9 * vNear);
+}`;
+
+export const TRACK_VERT = /* glsl */ `
+in float aT;
+out float vT; out float vDepth; out vec3 vViewN; out vec3 vW;
+void main(){
+  vT = aT; vW = position;
+  vViewN = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0);
+  vec4 v = viewMatrix * vec4(position, 1.0); vDepth = -v.z;
+  gl_Position = projectionMatrix * v;
+}`;
+
+export const TRACK_FRAG = /* glsl */ `
+precision highp float;
+in float vT; in float vDepth; in vec3 vViewN; in vec3 vW;
+uniform float uHead, uWinter, uClip;
+${OUT}
+void main(){
+  if (uClip > 0.5 || uWinter < 0.5 || vT > uHead) discard;
+  float age = (uHead - vT) / 0.7;
+  if (age > 1.0) discard;
+  float k = (1.0 - age * age) * (1.0 - smoothstep(600.0, 1600.0, vDepth));
+  oPlates = vec4(0.0, 0.0, 0.5 * k, 0.85 * k);
+  writeGeo(vViewN, vDepth);
+}`;
+
+export const LIFE_VERT = /* glsl */ `
+in vec3 aPos; in float aFlip; in float aKind;
+uniform vec3 uRight, uUp;
+out vec2 vUv; out float vDepth; flat out float vKind; out vec3 vW;
+void main(){
+  vec2 size = aKind < 0.5 ? vec2(3.0) : vec2(11.0, 8.0);   // a touch over life size, to read at distance
+  vUv = vec2(aFlip < 0.0 ? 1.0 - uv.x : uv.x, uv.y);
+  vKind = aKind;
+  vec3 w = aPos + uRight * position.x * size.x + uUp * position.y * size.y;
+  vW = w;
+  vec4 v = viewMatrix * vec4(w, 1.0); vDepth = -v.z;
+  gl_Position = projectionMatrix * v;
+}`;
+
+export const LIFE_FRAG = /* glsl */ `
+precision highp float;
+in vec2 vUv; in float vDepth; flat in float vKind; in vec3 vW;
+uniform float uWinter, uClip;
+${OUT}
+float seg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+void main(){
+  if (uClip > 0.5) discard;
+  vec2 p = vUv;
+  float ink = 0.0, line = 0.0;
+  if (vKind < 0.5) {
+    if (uWinter < 0.5) discard;
+    // a skier in a low tuck, poles back
+    float d = length(p - vec2(0.57, 0.84)) - 0.075;
+    d = min(d, seg(p, vec2(0.52, 0.72), vec2(0.40, 0.47)) - 0.075);
+    d = min(d, seg(p, vec2(0.40, 0.47), vec2(0.56, 0.32)) - 0.065);
+    d = min(d, seg(p, vec2(0.56, 0.32), vec2(0.45, 0.12)) - 0.055);
+    d = min(d, seg(p, vec2(0.50, 0.66), vec2(0.66, 0.52)) - 0.045);
+    d = min(d, seg(p, vec2(0.10, 0.10), vec2(0.93, 0.06)) - 0.022);
+    d = min(d, seg(p, vec2(0.62, 0.53), vec2(0.30, 0.11)) - 0.014);
+    ink = step(d, 0.0);
+  } else {
+    if (uWinter > 0.5) discard;
+    // a paraglider: the canopy's arc, its lines, the pilot
+    float e = length((p - vec2(0.5, 0.22)) / vec2(0.47, 0.68));
+    ink = step(abs(e - 1.0), 0.075) * step(0.6, p.y);
+    line = max(step(seg(p, vec2(0.1, 0.66), vec2(0.5, 0.1)), 0.006), step(seg(p, vec2(0.9, 0.66), vec2(0.5, 0.1)), 0.006));
+    line = max(line, max(step(seg(p, vec2(0.3, 0.84), vec2(0.5, 0.1)), 0.005), step(seg(p, vec2(0.7, 0.84), vec2(0.5, 0.1)), 0.005)));
+    ink = max(ink, step(length(p - vec2(0.5, 0.08)), 0.04));
+  }
+  if (ink < 0.5 && line < 0.5) discard;
+  oPlates = ink > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(0.0, 0.0, 0.0, 0.6);
+  writeGeo(vec3(0.0, 0.0, 1.0), vDepth);
 }`;
 
 // ---------------------------------------------------------------- the lake
@@ -223,12 +405,21 @@ export const WATER_FRAG = /* glsl */ `
 precision highp float;
 in vec3 vW; in float vDepth;
 uniform sampler2D uMask; uniform vec4 uRect; uniform sampler2D uRefl; uniform mat4 uReflVP;
-uniform vec3 uSun; uniform float uTime;
+uniform vec3 uSun; uniform float uTime, uWinter;
 ${NOISE}
 ${OUT}
 void main(){
   float lake = texture(uMask, (vW.xz - uRect.xy) / uRect.zw).b;
   if (lake < 0.5) discard;
+  if (uWinter > 0.5) {
+    // frozen and snowed over: paper, a faint slate where wind has scoured the ice, a few long cracks
+    float scour = smoothstep(0.55, 0.7, fbm(vW.xz * vec2(0.02, 0.06)));
+    float crack = 1.0 - smoothstep(0.0, 0.012, abs(fbm(vW.xz * 0.03 + 4.0) - 0.5));
+    float dist = length(cameraPosition - vW);
+    oPlates = vec4(0.0, 0.0, 0.14 + 0.2 * scour, max(0.04, crack * 0.55 * (1.0 - smoothstep(60.0, 400.0, dist))));
+    writeGeo(vec3(0.0, 1.0, 0.0), vDepth);
+    return;
+  }
   vec3 V = normalize(cameraPosition - vW);
   float dist = length(cameraPosition - vW);
   // wind ripples: long horizontal swells, finer toward the camera

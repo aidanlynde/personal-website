@@ -37,6 +37,11 @@ export class JourneyCamera {
   private sShore: number;
   private sBase: number;
   private sRidge: number;
+  /** the village (arc lengths); the camera drops to rooftop height between them */
+  readonly sTown0: number;
+  readonly sTown1: number;
+  /** the Hörnli hut, once the world has placed it (falls back to the trail at the Base stop) */
+  hut: Vec3 | null = null;
 
   constructor(route: Route, private terrain: Terrain, private reduceMotion = false) {
     const c = route.camera;
@@ -57,6 +62,21 @@ export class JourneyCamera {
     this.sShore = this.stopF[1] * this.LEN;
     this.sBase = this.stopF[2] * this.LEN;
     this.sRidge = this.stopF[3] * this.LEN;
+    const town = route.trail.town ?? [0.5, 0.5];
+    this.sTown0 = town[0] * this.LEN;
+    this.sTown1 = town[1] * this.LEN;
+  }
+
+  /** 0 away from the hut, 1 at the Base stop: the establishing shot. */
+  hutK(s: number) {
+    const b = this.sBase;
+    return sm(b - 520, b - 120, s) * (1 - sm(b + 40, b + 280, s));
+  }
+
+  /** 0 outside the village, 1 inside it, eased over the descent and the climb out. */
+  townK(s: number) {
+    if (this.sTown1 <= this.sTown0) return 0;
+    return sm(this.sTown0 - 650, this.sTown0 + 60, s) * (1 - sm(this.sTown1 - 80, this.sTown1 + 600, s));
   }
 
   trailAt(s: number): Vec3 {
@@ -80,6 +100,8 @@ export class JourneyCamera {
     let h = lerp(1.8, 180, sm(sShore * 0.7, cross0, s));
     h = lerp(h, 8, sm(cross1, sBase, s));
     h = lerp(h, 8, sm(sRidge, LEN, s));
+    // low over the roofs of Zermatt
+    h = lerp(h, 48, this.townK(s));
     return h;
   }
 
@@ -87,6 +109,13 @@ export class JourneyCamera {
   arcAt(p: number) {
     const k = clamp(p, 0, 1) * 4, i = Math.min(3, Math.floor(k)), f0 = k - i, f = lerp(f0, sm(0, 1, f0), 0.35);
     return lerp(this.stopF[i], this.stopF[i + 1], f) * this.LEN;
+  }
+
+  /** Progress at an arc length (inverse of arcAt, which is monotonic). */
+  pAt(s: number) {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (this.arcAt(m) < s) lo = m; else hi = m; }
+    return (lo + hi) / 2;
   }
 
   /** Altitude above sea level of the trail at progress p (what the elevation counter shows). */
@@ -116,7 +145,8 @@ export class JourneyCamera {
     const p0 = this.trailSmooth(0, 3);
     pos = V.add(pos, V.mul(V.sub(C0, [p0[0], p0[1] + this.eyeH(0), p0[2]]), blend0));
 
-    const la = lerp(25, 450, sm(sShore, sShore + 600, s)) * lerp(1, 0.25, sm(sBase - 300, sBase, s));
+    const tk = this.townK(s);
+    const la = lerp(lerp(25, 450, sm(sShore, sShore + 600, s)) * lerp(1, 0.25, sm(sBase - 300, sBase, s)), 110, tk);
     const ahead = V.sub(this.trailSmooth(s + la, la * 0.5), this.trailSmooth(Math.max(0, s - la * 0.3), la * 0.5));
     let tan = V.norm(ahead);
     tan[1] *= lerp(0.3, 0.6, sm(sBase, sRidge, s));
@@ -138,6 +168,17 @@ export class JourneyCamera {
         const tgt = V.lerp(this.trailAt(s + 60), this.trailAt(s + 250), 0.5);
         dir = V.norm(V.lerp(dir, V.norm(V.sub(tgt, pos)), rk2));
       }
+    }
+    // the hut: pull back down the ridge and a little to the side, the hut low in frame and the peak above it
+    const hk = this.hutK(s);
+    if (hk > 0) {
+      const H = this.hut ?? this.trailAt(sBase);
+      const away = V.norm([H[0] - SUMMIT[0], 0, H[2] - SUMMIT[2]]), side: Vec3 = [-away[2], 0, away[0]];
+      const vp = V.add(V.add(H, V.mul(away, 290)), V.mul(side, 70));
+      vp[1] = Math.max(H[1] + 48, g0(vp[0], vp[2]) + 20);
+      const e = hk * hk * (3 - 2 * hk);
+      pos = V.lerp(pos, vp, e);
+      dir = V.norm(V.lerp(dir, V.norm(V.sub(V.lerp(H, SUMMIT, 0.085), pos)), e));
     }
     dir = capPitch(dir, lerp(0.3, 0.05, sm(0.9, 0.97, p)));
     const turn = sm(0.93, 1.0, p);

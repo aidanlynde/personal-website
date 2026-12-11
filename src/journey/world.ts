@@ -5,6 +5,8 @@ import { JourneyCamera, V } from './camera';
 import { Terrain, sm } from './terrain';
 import { INKS, VARIANTS, type VariantKey } from './palette';
 import * as S from './shaders';
+import { hutBuildings, rerouteThroughTown, townBuildings, type Building } from './town';
+import { Life } from './life';
 
 export type Tier = 'high' | 'low';
 
@@ -37,6 +39,27 @@ const rectOf = (r: { minX: number; maxX: number; minZ: number; maxZ: number }) =
 const mat = (vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform>, extra: Partial<THREE.ShaderMaterialParameters> = {}) =>
   new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms, ...extra });
 
+// Unit shapes for the village, flat-shaded. Walls: a box standing on y = 0. Roof: a prism with its ridge along z,
+// apex at y = 1. Spire: a four-sided pyramid.
+function unitShapes() {
+  const flat = (g: THREE.BufferGeometry) => { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; };
+  const fit = (g: THREE.BufferGeometry) => {
+    g.computeBoundingBox();
+    const b = g.boundingBox!;
+    g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+    g.scale(1 / (b.max.x - b.min.x), 1 / (b.max.y - b.min.y), 1 / (b.max.z - b.min.z));
+    return g;
+  };
+  const walls = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const prism = new THREE.CylinderGeometry(1, 1, 1, 3, 1);
+  prism.rotateX(Math.PI / 2); prism.rotateZ(Math.PI);
+  const roof = flat(fit(prism));
+  const cone = new THREE.ConeGeometry(1, 1, 4, 1);
+  cone.rotateY(Math.PI / 4);
+  const spire = flat(fit(cone));
+  return { walls, roof, spire };
+}
+
 export class World {
   scene = new THREE.Scene();
   printScene = new THREE.Scene();
@@ -61,6 +84,16 @@ export class World {
   private water: THREE.Mesh;
   private sun: THREE.Vector3;
   private tileMeshes: Partial<Record<TileName, THREE.Mesh>> = {};
+  /** 0 summer .. 1 winter (eased by the stage) */
+  winter = 0;
+  /** 0 while travelling .. 1 when the camera has settled; drives the breathing sway */
+  idle = 0;
+  /** small look-around offsets (radians), added to the journey camera */
+  lookYaw = 0;
+  lookPitch = 0;
+  life: Life;
+  private winterMats: THREE.ShaderMaterial[] = [];
+  private shapes = unitShapes();
   /** print-run intro: how far each plate (light, mid, shade, key) has printed, 0..1 */
   plates = new THREE.Vector4(1, 1, 1, 1);
 
@@ -86,12 +119,15 @@ export class World {
     wg.rotateX(-Math.PI / 2); wg.translate((nr.minX + nr.maxX) / 2, 0, (nr.minZ + nr.maxZ) / 2);
     this.waterMat = mat(S.WATER_VERT, S.WATER_FRAG, {
       uMask: { value: nearMask }, uRect: { value: rectOf(nr) }, uRefl: { value: null },
-      uReflVP: { value: new THREE.Matrix4() }, uSun: { value: sun }, uTime: { value: 0 },
+      uReflVP: { value: new THREE.Matrix4() }, uSun: { value: sun }, uTime: { value: 0 }, uWinter: { value: 0 },
     });
+    this.winterMats.push(this.waterMat);
     this.water = new THREE.Mesh(wg, this.waterMat);
     this.water.frustumCulled = false; this.water.renderOrder = 3;
     this.scene.add(this.water);
 
+    // the trail goes through Zermatt (rerouted at runtime; see town.ts) before the camera reads it
+    rerouteThroughTown(route, this.terrain);
     this.jc = new JourneyCamera(route, this.terrain, reduceMotion);
 
     // clouds: the photo's own cloud silhouettes, placed along the photo rays (prototype), plus a lower deck
@@ -155,7 +191,8 @@ export class World {
     // trees: instanced ink triangles where the orthophoto shows forest
     if (route.trees.length) {
       const cone = new THREE.ConeGeometry(0.22, 1, 7, 1); cone.translate(0, 0.5, 0);
-      const tm = mat(S.TREE_VERT, S.TREE_FRAG, { uSun: { value: sun }, uClip: { value: 0 } });
+      const tm = mat(S.TREE_VERT, S.TREE_FRAG, { uSun: { value: sun }, uClip: { value: 0 }, uWinter: { value: 0 } });
+      this.winterMats.push(tm);
       const inst = new THREE.InstancedMesh(cone, tm, route.trees.length);
       const o = new THREE.Object3D();
       route.trees.forEach(([x, , z, h], i) => {
@@ -165,6 +202,18 @@ export class World {
       inst.frustumCulled = false; inst.renderOrder = 4;
       this.scene.add(inst); this.clipMats.push(tm); this.disposables.push(cone, tm);
     }
+
+    // the village, then the seasonal life (skiers, gliders, snowfall)
+    this.addBuildings(townBuildings(route, this.terrain, tier));
+    {
+      // where the camera stops for the cards on the way down to Zermatt and up toward the hut
+      const { sTown0, sTown1 } = this.jc, sBase = this.jc.stopF[2] * this.jc.LEN;
+      const holds = [sTown0 - 1440, sTown0 - 1380, sTown0 - 500, ...[0.3, 0.55, 0.8].map((f) => sTown1 + (sBase - sTown1) * f + 25)];
+      const views = holds.map((sh) => { const c = this.jc.at(this.jc.pAt(sh), 0, 1.6); return { pos: c.pos, dir: c.dir }; });
+      this.life = new Life(this.scene, route, this.terrain, tier, views);
+    }
+    this.clipMats.push(...this.life.clipMats);
+    this.disposables.push(this.life, this.shapes.walls, this.shapes.roof, this.shapes.spire);
 
     // print pass
     this.printMat = mat(S.PRINT_VERT, S.PRINT_FRAG, {
@@ -180,6 +229,40 @@ export class World {
     this.disposables.push(this.printMat);
   }
 
+  /** Walls, roofs and (for towers) spires for a set of buildings, as three instanced meshes. */
+  private addBuildings(bs: Building[]) {
+    if (!bs.length) return;
+    const parts: { geo: THREE.BufferGeometry; roof: number; items: { m: THREE.Matrix4; size: [number, number, number]; kind: number }[] }[] = [
+      { geo: this.shapes.walls, roof: 0, items: [] }, { geo: this.shapes.roof, roof: 1, items: [] }, { geo: this.shapes.spire, roof: 2, items: [] },
+    ];
+    const o = new THREE.Object3D();
+    const put = (i: number, b: Building, y: number, size: [number, number, number]) => {
+      o.position.set(b.x, y, b.z); o.rotation.set(0, b.rot, 0); o.scale.set(...size); o.updateMatrix();
+      parts[i].items.push({ m: o.matrix.clone(), size, kind: b.kind });
+    };
+    for (const b of bs) {
+      // sunk 4 m so none float where the coarse mesh dips below the data
+      put(0, b, b.y - 4, [b.w, b.h + 4, b.d]);
+      if (b.kind === 2) put(2, b, b.y + b.h, [b.w * 1.05, b.roof, b.d * 1.05]);
+      else put(1, b, b.y + b.h - 0.4, [b.w * 1.16, b.roof, b.d * 1.1]);   // eaves past the walls
+    }
+    for (const part of parts) {
+      if (!part.items.length) continue;
+      const g = part.geo.clone();
+      const n = part.items.length;
+      const size = new Float32Array(n * 3), kind = new Float32Array(n);
+      part.items.forEach((it, i) => { size.set(it.size, i * 3); kind[i] = it.kind; });
+      g.setAttribute('aSize', new THREE.InstancedBufferAttribute(size, 3));
+      g.setAttribute('aKind', new THREE.InstancedBufferAttribute(kind, 1));
+      const m = mat(S.BUILDING_VERT, S.BUILDING_FRAG, { uSun: { value: this.sun }, uClip: { value: 0 }, uRoof: { value: part.roof }, uWinter: { value: 0 } });
+      const inst = new THREE.InstancedMesh(g, m, n);
+      part.items.forEach((it, i) => inst.setMatrixAt(i, it.m));
+      inst.frustumCulled = false; inst.renderOrder = 4;
+      this.scene.add(inst);
+      this.clipMats.push(m); this.winterMats.push(m); this.disposables.push(g, m);
+    }
+  }
+
   /** Builds (or rebuilds) one terrain tile's mesh; returns its mask texture. */
   private addTile(n: TileName, data: TileData, maskTex?: THREE.Texture) {
     const kind = { near: 0, horn: 1, far: 2, outer: 3 }[n];
@@ -193,7 +276,7 @@ export class World {
     const m = mat(S.TERRAIN_VERT, S.TERRAIN_FRAG, {
       uMask: { value: tex }, uRect: { value: rectOf(info) }, uSun: { value: this.sun },
       uLakeAbs: { value: this.assets.route.lakeAbs }, uContour: { value: 0.15 }, uClip: { value: 0 },
-      uMaskKind: { value: kind }, uHatch: { value: 1 }, uSnowLine: { value: 3050 }, uLinePx: { value: 1 },
+      uMaskKind: { value: kind }, uHatch: { value: 1 }, uSnowLine: { value: 3050 }, uLinePx: { value: 1 }, uWinter: { value: 0 },
     });
     const mesh = new THREE.Mesh(g, m);
     mesh.frustumCulled = false;
@@ -217,6 +300,10 @@ export class World {
       this.terrain.tiles.outer = outer.tile;
       this.addTile('outer', outer);
     }
+    // the hut, now that the ground under it is exact; the camera frames its establishing shot on it
+    const hut = hutBuildings(this.assets.route, this.terrain);
+    this.addBuildings(hut);
+    this.jc.hut = [hut[0].x, hut[0].y + 6, hut[0].z];
   }
 
   private targets(w: number, h: number) {
@@ -242,6 +329,15 @@ export class World {
     this.targets(w, h);
     const v = VARIANTS[this.variant];
     const st = this.jc.at(this.progress, time, w / h);
+    // look-around: small yaw and pitch on top of the journey camera
+    if (this.lookYaw || this.lookPitch) {
+      st.dir = V.norm(V.add(V.add(st.dir, V.mul(st.right, this.lookYaw)), V.mul(st.up, this.lookPitch)));
+    }
+    // seasons: snow comes down the mountain to the valley floor
+    const wn = this.winter, wOn = wn > 0.5 ? 1 : 0;
+    for (const m of this.terrainMats) { m.uniforms.uSnowLine.value = 3050 - 1700 * wn; m.uniforms.uWinter.value = wOn; }
+    for (const m of this.winterMats) m.uniforms.uWinter.value = wOn;
+    this.life.update(time, wn, dpr, st.right, st.up);
     // contours come forward on the ridge (and everywhere in variant C)
     const ridge = sm(0.6, 0.75, this.progress) * (1 - 0.6 * sm(0.8, 1.0, this.progress));
     const contour = Math.max(v.contour, 0.12 + 0.75 * ridge);
@@ -264,7 +360,7 @@ export class World {
     this.figure.visible = V.len(V.sub(st.pos, this.figureFeet)) < 600;
 
     // 1. reflection (mirror about the lake surface), only while the lake is in view
-    const lakeOn = st.pos[1] < 400 && st.s < 2500;
+    const lakeOn = st.pos[1] < 400 && st.s < 2500 && wOn === 0;
     this.water.visible = lakeOn;
     if (lakeOn && this.reflRt) {
       const mp: Vec3 = [st.pos[0], -st.pos[1], st.pos[2]], md: Vec3 = [st.dir[0], -st.dir[1], st.dir[2]], mu: Vec3 = [st.up[0], -st.up[1], st.up[2]];
@@ -290,6 +386,13 @@ export class World {
     pm.uRes.value.set(w, h); pm.uTime.value = time; pm.uPx.value = dpr;
     pm.uDrift.value = this.reduceMotion ? 0 : 1 + 0.35 * Math.sin(time * 0.21);
     gl.setRenderTarget(null); gl.render(this.printScene, this.ortho);
+    // 4. snowfall, straight onto the print
+    if (wn > 0.01) {
+      const ac = gl.autoClear;
+      gl.autoClear = false;
+      gl.render(this.life.snowScene, this.cam);
+      gl.autoClear = ac;
+    }
     return st;
   }
 

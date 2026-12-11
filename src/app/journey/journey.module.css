@@ -11,6 +11,8 @@
 }
 .summary {
   position: absolute;
+  top: 0;
+  margin: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -27,8 +29,4 @@
   text-transform: uppercase;
   color: #15171b;
   opacity: 0.7;
-}
-.track {
-  /* the scroll length of the journey; the canvas is fixed behind it */
-  height: 900svh;
 }
