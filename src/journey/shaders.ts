@@ -18,7 +18,8 @@ float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++){ s += a *
 const OUT = /* glsl */ `
 layout(location = 0) out highp vec4 oPlates;
 layout(location = 1) out highp vec4 oGeo;
-void writeGeo(vec3 viewN, float viewDepth){ oGeo = vec4(normalize(viewN) * 0.5 + 0.5, viewDepth); }
+// depth is clamped inside half-float range (the outer terrain reaches ~70 km); its sign marks soft materials
+void writeGeo(vec3 viewN, float viewDepth){ oGeo = vec4(normalize(viewN) * 0.5 + 0.5, clamp(viewDepth, -60000.0, 59000.0)); }
 `;
 
 // ---------------------------------------------------------------- terrain
@@ -104,6 +105,7 @@ void main(){
   float c = alt / 100.0;
   float k = max(hairline(c, 0.8 * uLinePx) * 0.7, hairline(alt / 500.0, 1.8 * uLinePx));
   k *= 1.0 - smoothstep(0.1, 0.3, fwidth(c));                         // fade where lines would crowd
+  k *= 1.0 - smoothstep(5000.0, 12000.0, vDepth);                       // and on the distant ranges
   P.w = max(P.w, k * uContour);
 
   oPlates = P;
@@ -154,8 +156,12 @@ ${OUT}
 void main(){
   if (uClip > 0.5 && vW.y < 0.0) discard;
   vec4 t = texture(uTex, vec2(vUv.x, 1.0 - vUv.y));
-  vec2 eb = smoothstep(vec2(0.0), vec2(0.16), vUv) * smoothstep(vec2(0.0), vec2(0.16), 1.0 - vUv);
-  float cov = t.a * eb.x * eb.y * 1.25 + (vnoise(vUv * 14.0) - 0.5) * 0.12;   // torn-paper edge
+  // the photo crops cut through cloud mass, so the sprite's own border is warped and its corners rounded:
+  // a straight fade along the crop line would print as a ruled edge
+  vec2 q = vUv + (vec2(vnoise(vUv * 3.0 + 3.1), vnoise(vUv * 3.0 + 7.7)) - 0.5) * 0.22;
+  vec2 eb = smoothstep(vec2(0.02), vec2(0.24), q) * smoothstep(vec2(0.02), vec2(0.24), 1.0 - q);
+  float round = 1.0 - smoothstep(0.78, 1.02, length((q - 0.5) * 2.0) * 0.82);
+  float cov = t.a * eb.x * eb.y * round * 1.35 + (vnoise(vUv * 14.0) - 0.5) * 0.12;   // torn-paper edge
   if (cov < 0.5) discard;
   // up close a cut-paper cloud would read as a flat sheet: it dissolves as the camera passes through
   float near = smoothstep(1800.0, 3200.0, length(vW - cameraPosition));
@@ -263,14 +269,20 @@ uniform vec2 uRes; uniform float uTime, uDrift, uPx;
 uniform vec3 uPaper; uniform vec3 uInkY, uInkO, uInkB, uInkK;
 uniform vec2 uReg[4];
 uniform float uTwoInk;
+uniform vec4 uPlates;   // print-run intro: how far each plate has printed, 0..1
 layout(location = 0) out highp vec4 oColor;
 ${NOISE}
 
 float plate(int i, vec2 uv){
+  float vis = i == 0 ? uPlates.x : i == 1 ? uPlates.y : i == 2 ? uPlates.z : uPlates.w;
+  if (vis <= 0.0) return 0.0;
+  // during the print run each stone slides into register from its own side
+  vec2 dir = i == 0 ? vec2(-1.0, 0.2) : i == 1 ? vec2(0.2, 1.0) : i == 2 ? vec2(1.0, -0.2) : vec2(-0.2, -1.0);
+  float slide = pow(1.0 - vis, 3.0) * 90.0;
   // each stone sits slightly off register and its ink spreads irregularly at the edges
   vec2 wob = (vec2(vnoise(uv * 9.0 + float(i) * 3.7), vnoise(uv * 9.0 + float(i) * 5.1 + 2.0)) - 0.5) * 2.2 * uPx / uRes;
-  vec4 p = texture(tPlates, uv + uReg[i] * uDrift / uRes + wob);
-  return i == 0 ? p.x : i == 1 ? p.y : i == 2 ? p.z : p.w;
+  vec4 p = texture(tPlates, uv + (uReg[i] * uDrift + dir * slide) * uPx / uRes + wob);
+  return (i == 0 ? p.x : i == 1 ? p.y : i == 2 ? p.z : p.w) * smoothstep(0.0, 0.4, vis);
 }
 
 // crayon on stone: tone is ink coverage against a screen-fixed grain, crisp where coverage is solid
@@ -307,7 +319,7 @@ void main(){
   float o = crayon(plate(1, vUv), px, 7.9);
   float b = crayon(plate(2, vUv), px, 4.2);
   float k = crayon(plate(3, vUv), px, 9.6);
-  k = max(k, edges(vUv + uReg[3] * uDrift / uRes) * 0.92);
+  k = max(k, edges(vUv + uReg[3] * uDrift * uPx / uRes) * 0.92 * smoothstep(0.6, 1.0, uPlates.w));
 
   vec3 inkY = uInkY, inkO = uInkO, inkB = uInkB, inkK = uInkK;
   if (uTwoInk > 0.5) { inkY = mix(vec3(1.0), uInkO, 0.45); inkK = uInkB * uInkO; }   // two stones: slate + pine

@@ -33,6 +33,10 @@ COP_TILES = ['N45_00_E007_00', 'N46_00_E007_00']
 H_OFF, H_SCALE = 1800.0, 16.0           # height packing
 TREELINE_ABS = 2300.0                   # larch / stone pine upper limit around Zermatt
 N_TREES = 420
+# outer ring: coarse real terrain out to the horizon seen from the summit (Copernicus GLO-90), under the far tile
+OUTER = {'minX': -50000, 'maxX': 50000, 'minZ': -65000, 'maxZ': 35000, 'w': 450, 'h': 450}
+OUTER_PACK = {'offset': 3800.0, 'scale': 8.0}   # lowlands down to Lago Maggiore need more range than the main packing
+EARTH_K = (1 - 0.13) / (2 * 6371000.0)          # curvature drop d^2 * K, with standard refraction
 
 t_start = time.time()
 def log(*a):
@@ -86,6 +90,31 @@ def copernicus():
         files.append(rasterio.open(f))
     A, tf = merge(files); [f.close() for f in files]
     return A[0].astype(np.float32), ~tf
+
+
+def outer_tile():
+    """Coarse heights for the outer ring, bent by the earth's curvature as seen from the route."""
+    import rasterio
+    from rasterio.merge import merge
+    from pyproj import Transformer
+    X, Z = grid(OUTER, OUTER['w'], OUTER['h']); E, N = to_lv95(X, Z)
+    lon, lat = Transformer.from_crs(2056, 4326, always_xy=True).transform(E, N)
+    files = []
+    for la in range(int(np.floor(lat.min())), int(np.floor(lat.max())) + 1):
+        for lo in range(int(np.floor(lon.min())), int(np.floor(lon.max())) + 1):
+            t = f'Copernicus_DSM_COG_30_N{la:02d}_00_E{lo:03d}_00_DEM'
+            f = os.path.join(CACHE, t + '.tif')
+            if not os.path.exists(f):
+                url = f'https://copernicus-dem-90m.s3.amazonaws.com/{t}/{t}.tif'
+                log('download', url); urllib.request.urlretrieve(url, f)
+            files.append(rasterio.open(f))
+    A, tf = merge(files); [f.close() for f in files]
+    c, r = (~tf) * (lon, lat)
+    H = bilinear(A[0].astype(np.float32), c - 0.5, r - 0.5) - LAKE_ABS
+    # curvature measured from the middle of the route (between the lake and the summit)
+    cx, cz = TJ['summit'][0] / 2, TJ['summit'][2] / 2
+    H = H - EARTH_K * ((X - cx) ** 2 + (Z - cz) ** 2)
+    return H.astype(np.float32)
 
 
 def swiss_tiles():
@@ -158,9 +187,9 @@ def resize_f(A, w, h):
     return np.asarray(Image.fromarray(A).resize((w, h), Image.BILINEAR), np.float32)
 
 
-def save_height(name, H):
-    assert H.min() > -H_OFF and H.max() < 65535 / H_SCALE - H_OFF, (name, H.min(), H.max())
-    e = np.round((H + H_OFF) * H_SCALE).astype(np.uint32)
+def save_height(name, H, off=H_OFF, scale=H_SCALE):
+    assert H.min() > -off and H.max() < 65535 / scale - off, (name, H.min(), H.max())
+    e = np.round((H + off) * scale).astype(np.uint32)
     rgb = np.dstack([(e >> 8) & 255, e & 255, np.zeros_like(e)]).astype(np.uint8)
     p = os.path.join(OUT, f'h_{name}.png'); Image.fromarray(rgb, 'RGB').save(p, optimize=True)
     return os.path.getsize(p)
@@ -266,8 +295,11 @@ def main():
     H = {'near': raw['near'],
          'horn': fix_tile('horn', raw['horn'], cop, inv, tiles),
          'far': fix_tile('far', raw['far'], cop, inv, tiles)}
-    info = TJ['tiles']
+    info = dict(TJ['tiles'])
     T = Terrain([(n, info[n], H[n]) for n in ('near', 'horn', 'far')])
+    H['outer'] = outer_tile(); info['outer'] = OUTER
+    log(f'outer: {H["outer"].min():.0f}..{H["outer"].max():.0f} m')
+    T_out = Terrain([(n, info[n], H[n]) for n in ('near', 'horn', 'far', 'outer')])
 
     sizes = {}
     # runtime heights per tier
@@ -277,6 +309,7 @@ def main():
     for n, vs in variants.items():
         for key, w, h in vs:
             sizes[f'h_{key}.png'] = save_height(key, H[n] if H[n].shape == (h, w) else resize_f(H[n], w, h))
+    sizes['h_outer.png'] = save_height('outer', H['outer'], OUTER_PACK['offset'], OUTER_PACK['scale'])
 
     # masks (one resolution per tile; shared by tiers)
     mres = {'near': (1024, 1024, 2, 160, 6000), 'horn': (750, 900, 4, 400, 6000), 'far': (1024, 1195, 25, 2500, 9000)}
@@ -292,6 +325,10 @@ def main():
         if n == 'far':
             trees = scatter_trees(T, forest, info[n], TR)
         sizes[f'm_{n}.png'] = save_mask(n, ao, sh, forest, lake)
+    Xo, Zo = grid(OUTER, OUTER['w'], OUTER['h'])
+    log('outer: shadow'); sh = bake_shadow(T_out, Xo, Zo, H['outer'], 25000)
+    log('outer: ao');     ao = bake_ao(T_out, Xo, Zo, H['outer'], 300, 6000)
+    sizes['m_outer.png'] = save_mask('outer', ao, sh, np.zeros_like(ao), np.zeros_like(ao))
 
     clouds = cloud_plates(); fig = figure_plate()
     for f in os.listdir(OUT):
@@ -302,7 +339,8 @@ def main():
         'camera': TJ['camera'] | {'convention': None},
         'georef': G, 'sunDir': SUN.round(5).tolist(), 'summit': TJ['summit'],
         'lakeAbs': LAKE_ABS, 'heightPacking': {'offset': H_OFF, 'scale': H_SCALE},
-        'tiles': info, 'tileFiles': {k: [v[0][0]] + [x[0] for x in v[1:]] for k, v in variants.items()},
+        'tiles': info, 'tileFiles': {k: [v[0][0]] + [x[0] for x in v[1:]] for k, v in variants.items()} | {'outer': ['outer']},
+        'tilePacking': {'outer': OUTER_PACK},
         'trail': {'points': [[round(c, 2) for c in p] for p in TR['points']], 'stops': TR['stops'],
                   'stopNames': TR['stopNames'], 'stopIndex': TR['stopIndex'], 'aidan': TR['aidan']},
         'clouds': clouds, 'figureSize': fig, 'trees': trees,

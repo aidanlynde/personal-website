@@ -40,6 +40,8 @@ try {
     page.on('console', (m) => m.type() === 'error' && console.error('[console]', m.text()));
     await page.goto(`${URL_BASE}?t=${time}&tier=${args.tier ?? 'high'}&dpr=${s.dpr}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__journey && (window.__journey.ready || window.__journey.error), null, { timeout: 300_000 });
+    // stage 2 (the peak tile and the outer ring) streams in after ready; wait for it so every frame is final
+    await page.waitForFunction(() => window.__journey.hornReady || window.__journey.error, null, { timeout: 300_000 });
     const err = await page.evaluate(() => window.__journey.error);
     if (err) throw new Error(err);
     for (const v of variants) {

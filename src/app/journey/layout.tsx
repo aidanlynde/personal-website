@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: '#EFE6D2' };
+export const viewport: Viewport = { themeColor: '#E3E0D6' };
 
 export default function JourneyLayout({ children }: { children: React.ReactNode }) {
   return children;

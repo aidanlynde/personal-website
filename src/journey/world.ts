@@ -1,6 +1,6 @@
 // Builds the scene from the baked assets and renders one frame: reflection -> scene (plates) -> print.
 import * as THREE from 'three';
-import type { Assets, TileName, Vec3 } from './data';
+import type { Assets, TileData, TileName, Vec3 } from './data';
 import { JourneyCamera, V } from './camera';
 import { Terrain, sm } from './terrain';
 import { INKS, VARIANTS, type VariantKey } from './palette';
@@ -9,8 +9,8 @@ import * as S from './shaders';
 export type Tier = 'high' | 'low';
 
 const MESH_RES: Record<Tier, Record<TileName, number>> = {
-  high: { near: 384, horn: 640, far: 600 },
-  low: { near: 256, horn: 384, far: 420 },
+  high: { near: 384, horn: 640, far: 600, outer: 320 },
+  low: { near: 256, horn: 384, far: 420, outer: 220 },
 };
 
 function dataTexture(bm: ImageBitmap) {
@@ -59,30 +59,18 @@ export class World {
   private figureFeet: Vec3;
   private disposables: { dispose(): void }[] = [];
   private water: THREE.Mesh;
+  private sun: THREE.Vector3;
+  private tileMeshes: Partial<Record<TileName, THREE.Mesh>> = {};
+  /** print-run intro: how far each plate (light, mid, shade, key) has printed, 0..1 */
+  plates = new THREE.Vector4(1, 1, 1, 1);
 
-  constructor(private assets: Assets, tier: Tier, private reduceMotion: boolean) {
-    const { route, tiles, masks } = assets;
-    this.terrain = new Terrain(tiles);
-    const sun = new THREE.Vector3(...route.sunDir).normalize();
-    const maskTex = {} as Record<TileName, THREE.Texture>;
-    (['near', 'horn', 'far'] as TileName[]).forEach((n, i) => {
-      const r = MESH_RES[tier][n], info = route.tiles[n];
-      const nz = Math.round(r * Math.min(1, (info.maxZ - info.minZ) / (info.maxX - info.minX)) * (n === 'far' ? 1 : 1));
-      const nx = Math.round(nz * (info.maxX - info.minX) / (info.maxZ - info.minZ));
-      const g = this.terrain.geometry(n, Math.max(nx, 2), Math.max(nz, 2));
-      maskTex[n] = dataTexture(masks[n]);
-      const m = mat(S.TERRAIN_VERT, S.TERRAIN_FRAG, {
-        uMask: { value: maskTex[n] }, uRect: { value: rectOf(info) }, uSun: { value: sun },
-        uLakeAbs: { value: route.lakeAbs }, uContour: { value: 0.15 }, uClip: { value: 0 },
-        uMaskKind: { value: i }, uHatch: { value: 1 }, uSnowLine: { value: 3050 }, uLinePx: { value: 1 },
-      });
-      const mesh = new THREE.Mesh(g, m);
-      mesh.frustumCulled = false;
-      mesh.renderOrder = i;
-      this.scene.add(mesh);
-      this.terrainMats.push(m); this.clipMats.push(m);
-      this.disposables.push(g, m, maskTex[n]);
-    });
+  constructor(private assets: Assets, private tier: Tier, private reduceMotion: boolean) {
+    const { route } = assets;
+    this.terrain = new Terrain({ near: assets.near.tile, far: assets.far.tile });
+    this.sun = new THREE.Vector3(...route.sunDir).normalize();
+    const sun = this.sun;
+    const nearMask = this.addTile('near', assets.near);
+    this.addTile('far', assets.far);
 
     // sky: drawn first, behind everything
     this.skyMat = mat(S.SKY_VERT, S.SKY_FRAG, { uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() } },
@@ -97,7 +85,7 @@ export class World {
     const wg = new THREE.PlaneGeometry(nr.maxX - nr.minX, nr.maxZ - nr.minZ);
     wg.rotateX(-Math.PI / 2); wg.translate((nr.minX + nr.maxX) / 2, 0, (nr.minZ + nr.maxZ) / 2);
     this.waterMat = mat(S.WATER_VERT, S.WATER_FRAG, {
-      uMask: { value: maskTex.near }, uRect: { value: rectOf(nr) }, uRefl: { value: null },
+      uMask: { value: nearMask }, uRect: { value: rectOf(nr) }, uRefl: { value: null },
       uReflVP: { value: new THREE.Matrix4() }, uSun: { value: sun }, uTime: { value: 0 },
     });
     this.water = new THREE.Mesh(wg, this.waterMat);
@@ -181,7 +169,7 @@ export class World {
     // print pass
     this.printMat = mat(S.PRINT_VERT, S.PRINT_FRAG, {
       tPlates: { value: null }, tGeo: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 },
-      uDrift: { value: 1 }, uPx: { value: 1 }, uTwoInk: { value: 0 },
+      uDrift: { value: 1 }, uPx: { value: 1 }, uTwoInk: { value: 0 }, uPlates: { value: this.plates },
       uPaper: { value: ink(INKS.paper) }, uInkY: { value: ink(INKS.light) },
       uInkO: { value: ink(INKS.mid) }, uInkB: { value: ink(INKS.blue) }, uInkK: { value: ink(INKS.black) },
       uReg: { value: [new THREE.Vector2(0.9, -0.4), new THREE.Vector2(-0.7, 0.6), new THREE.Vector2(0.35, 0.55), new THREE.Vector2(0, 0)] },
@@ -190,6 +178,45 @@ export class World {
     pq.frustumCulled = false;
     this.printScene.add(pq);
     this.disposables.push(this.printMat);
+  }
+
+  /** Builds (or rebuilds) one terrain tile's mesh; returns its mask texture. */
+  private addTile(n: TileName, data: TileData, maskTex?: THREE.Texture) {
+    const kind = { near: 0, horn: 1, far: 2, outer: 3 }[n];
+    const info = this.assets.route.tiles[n], r = MESH_RES[this.tier][n];
+    const nz = Math.max(2, Math.round(r * Math.min(1, (info.maxZ - info.minZ) / (info.maxX - info.minX))));
+    const nx = Math.max(2, Math.round((nz * (info.maxX - info.minX)) / (info.maxZ - info.minZ)));
+    const g = this.terrain.geometry(n, nx, nz);
+    const old = this.tileMeshes[n];
+    if (old) { old.geometry.dispose(); old.geometry = g; this.disposables.push(g); return maskTex!; }
+    const tex = maskTex ?? dataTexture(data.mask);
+    const m = mat(S.TERRAIN_VERT, S.TERRAIN_FRAG, {
+      uMask: { value: tex }, uRect: { value: rectOf(info) }, uSun: { value: this.sun },
+      uLakeAbs: { value: this.assets.route.lakeAbs }, uContour: { value: 0.15 }, uClip: { value: 0 },
+      uMaskKind: { value: kind }, uHatch: { value: 1 }, uSnowLine: { value: 3050 }, uLinePx: { value: 1 },
+    });
+    const mesh = new THREE.Mesh(g, m);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = kind;
+    this.scene.add(mesh);
+    this.tileMeshes[n] = mesh;
+    this.terrainMats.push(m); this.clipMats.push(m);
+    this.disposables.push(g, m, tex);
+    return tex;
+  }
+
+  /** Stage 2, once it has streamed in: the peak at full resolution (the far tile is rebuilt to sit under it)
+   *  and the coarse outer ring out to the horizon. */
+  addStage2(horn: TileData, outer: TileData | null) {
+    if (this.terrain.tiles.horn) return;
+    this.terrain.tiles.horn = horn.tile;
+    this.addTile('horn', horn);
+    const farMat = this.tileMeshes.far!.material as THREE.ShaderMaterial;
+    this.addTile('far', this.assets.far, farMat.uniforms.uMask.value);
+    if (outer) {
+      this.terrain.tiles.outer = outer.tile;
+      this.addTile('outer', outer);
+    }
   }
 
   private targets(w: number, h: number) {

@@ -5,6 +5,7 @@ export default function JourneyPage() {
   return (
     <main className={styles.root}>
       <JourneyClient />
+      <div className={styles.track} aria-hidden />
       <p className={styles.summary}>
         A scroll journey over real swisstopo terrain, printed like a Swiss stone lithograph: from a lake at 2538 m,
         past the 3259 m hut and up a ridge to a 4478 m summit.

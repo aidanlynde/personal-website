@@ -22,28 +22,35 @@ const inRect = (t: HeightTile, x: number, z: number, m = 0) =>
 
 export type MeshInfo = { nx: number; nz: number; hh: Float32Array; dx: number; dz: number };
 
+export type Tiles = { near: HeightTile; far: HeightTile; horn?: HeightTile; outer?: HeightTile };
+
 export class Terrain {
-  meshes = {} as Record<TileName, MeshInfo>;
-  constructor(public tiles: Record<TileName, HeightTile>) {}
+  meshes: Partial<Record<TileName, MeshInfo>> = {};
+  /** near and far arrive first; the horn tile (the peak at full resolution) is added when it has streamed in */
+  constructor(public tiles: Tiles) {}
 
   heightAt(x: number, z: number) {
     const { near, horn, far } = this.tiles;
     if (inRect(near, x, z, 2)) return sampleTile(near, x, z);
-    if (inRect(horn, x, z, 4)) return sampleTile(horn, x, z);
+    if (horn && inRect(horn, x, z, 4)) return sampleTile(horn, x, z);
     if (inRect(far, x, z)) return sampleTile(far, x, z);
     return 0;
   }
 
   /** Builds one tile's geometry: far drops 30 m under the detail tiles; detail tiles blend into far over 60 m. */
   geometry(n: TileName, nx: number, nz: number): THREE.BufferGeometry {
-    const t = this.tiles[n], I = t.info;
+    const t = this.tiles[n]!, I = t.info;
     const pos = new Float32Array(nx * nz * 3), nrm = new Float32Array(nx * nz * 3), hh = new Float32Array(nx * nz);
     const { near, horn, far } = this.tiles;
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const x = lerp(I.minX, I.maxX, i / (nx - 1)), z = lerp(I.minZ, I.maxZ, j / (nz - 1));
       let y = sampleTile(t, x, z);
-      if (n === 'far') {
-        for (const o of [near, horn]) if (inRect(o, x, z, 2 * t.sx)) y -= 30;
+      if (n === 'outer') {
+        // hidden under the far tile, rising to meet its edge
+        const ed = Math.min(x - far.info.minX, far.info.maxX - x, z - far.info.minZ, far.info.maxZ - z);
+        if (ed > -t.sx) y = Math.min(y, sampleTile(far, x, z)) - 40 - 160 * sm(0, 1500, ed);
+      } else if (n === 'far') {
+        for (const o of [near, horn]) if (o && inRect(o, x, z, 2 * t.sx)) y -= 30;
       } else {
         const ed = Math.min(x - I.minX, I.maxX - x, z - I.minZ, I.maxZ - z);
         if (ed < 60) y = lerp(sampleTile(far, x, z), y, sm(0, 60, ed));
@@ -77,7 +84,7 @@ export class Terrain {
   }
 
   meshHeight(n: TileName, x: number, z: number) {
-    const t = this.tiles[n], m = this.meshes[n];
+    const t = this.tiles[n]!, m = this.meshes[n]!;
     const fx = clamp((x - t.info.minX) / m.dx, 0, m.nx - 1.001), fz = clamp((z - t.info.minZ) / m.dz, 0, m.nz - 1.001);
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, H = m.hh, w = m.nx;
     return u + v < 1
@@ -89,7 +96,10 @@ export class Terrain {
   /** Highest of the data and the rendered meshes, so the camera never dips into a triangle. */
   groundAt(x: number, z: number) {
     let g = this.heightAt(x, z);
-    for (const n of ['near', 'horn'] as TileName[]) if (this.meshes[n] && inRect(this.tiles[n], x, z)) g = Math.max(g, this.meshHeight(n, x, z));
+    for (const n of ['near', 'horn'] as TileName[]) {
+      const t = this.tiles[n];
+      if (t && this.meshes[n] && inRect(t, x, z)) g = Math.max(g, this.meshHeight(n, x, z));
+    }
     return Math.max(g, inRect(this.tiles.near, x, z) ? 0 : -1e9);
   }
 }
