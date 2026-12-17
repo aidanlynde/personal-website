@@ -84,6 +84,13 @@ void main(){
     else if (light > 0.36) P = vec4(0.0, 0.85, 0.0, 0.0);
     else if (light > 0.2) P = vec4(0.0, 0.45, 1.0, 0.0);
     else P = vec4(0.0, 0.0, 1.0, light < 0.12 && ao < 0.65 ? hatch(vW, n, dist) * uHatch * 0.45 : 0.0);
+    // above the grass line, bare rock and scree: lit faces print as pale stone (a slate wash), never as meadow
+    float rock = max(smoothstep(2950.0, 3150.0, alt), smoothstep(2650.0, 2850.0, alt) * smoothstep(0.3, 0.45, slope));
+    if (rock > 0.5 && forest < 0.5 && light > 0.2) {
+      if (light > 0.52) P = vec4(0.0, 0.0, 0.22, 0.06);
+      else if (light > 0.36) P = vec4(0.0, 0.0, 0.5, 0.08);
+      else P = vec4(0.0, 0.0, 0.78, 0.12);
+    }
     // dry August grass: orange tufts in the lit meadow near the camera
     if (light > 0.52 && slope < 0.45 && alt < 2800.0 && uWinter < 0.5) {
       float tuft = step(0.7, fbm(vW.xz * vec2(7.0, 1.6))) * (1.0 - smoothstep(20.0, 90.0, dist));

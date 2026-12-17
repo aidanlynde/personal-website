@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Assets, TileData, TileName, Vec3 } from './data';
 import { JourneyCamera, V } from './camera';
-import { Terrain, sm } from './terrain';
+import { Terrain, sm, type PlayHeights } from './terrain';
 import { INKS, VARIANTS, type VariantKey } from './palette';
 import * as S from './shaders';
 import { hutBuildings, rerouteThroughTown, townBuildings, type Building } from './town';
@@ -10,8 +10,20 @@ import { Life, type Places } from './life';
 import { applyOsmTrail, buildingGeometry, footMaterial, lineGeometry, lineMaterial, Movers, Path, poi, type OsmBuilding } from './osm';
 import { CHAPTERS } from './chapters';
 import { MARKS } from './progress';
+import type { GameFrame } from '../game/Game';
+import { blendViews } from '../game/view';
+import type { CamView } from '../game/types';
 
 export type Tier = 'high' | 'low';
+
+/** Explore mode: footprints and ink lines in one 512 m square, seated on the play terrain (see cutSeats) */
+type Bucket = {
+  x: number; z: number;
+  feet: Map<THREE.ShaderMaterial, { bs: OsmBuilding[]; mesh: THREE.Mesh | null }>;
+  /** line segments: x0, z0, x1, z1, ink, lift, dash0, dash1 */
+  segs: number[];
+  lines: THREE.LineSegments | null;
+};
 
 const MESH_RES: Record<Tier, Record<TileName, number>> = {
   high: { near: 384, horn: 640, far: 600, outer: 320 },
@@ -86,6 +98,10 @@ export class World {
   private disposables: { dispose(): void }[] = [];
   private water: THREE.Mesh;
   private sun: THREE.Vector3;
+  /** the sun direction (unit), for materials added from outside (the game's avatar) */
+  get sunDir() { return this.sun; }
+  /** Explore mode's own objects (the player's figure, markers): drawn into the plates with the scene */
+  gameLayer = new THREE.Group();
   private tileMeshes: Partial<Record<TileName, THREE.Mesh>> = {};
   /** 0 summer .. 1 winter (eased by the stage) */
   winter = 0;
@@ -130,6 +146,7 @@ export class World {
     this.water = new THREE.Mesh(wg, this.waterMat);
     this.water.frustumCulled = false; this.water.renderOrder = 3;
     this.scene.add(this.water);
+    this.scene.add(this.gameLayer);
 
     // the trail goes through Zermatt (rerouted at runtime; see town.ts) before the camera reads it
     // with OpenStreetMap data the walk follows the real paths (osm.ts); otherwise the prototype trail is rerouted
@@ -214,6 +231,7 @@ export class World {
       });
       inst.frustumCulled = false; inst.renderOrder = 4;
       this.scene.add(inst); this.clipMats.push(tm); this.disposables.push(cone, tm);
+      this.treeMesh = inst;
     }
 
     // the village, then the seasonal life (skiers, gliders, snowfall)
@@ -227,6 +245,7 @@ export class World {
       const lines = new THREE.LineSegments(lineGeometry(osm, this.terrain, route.trail.points), lm);
       lines.frustumCulled = false; lines.renderOrder = 7;
       this.scene.add(lines);
+      this.lineMesh = lines;
       this.clipMats.push(lm); this.winterMats.push(lm); this.disposables.push(lines.geometry, lm);
       this.movers = new Movers(osm, this.terrain, S);
       this.scene.add(this.movers.points);
@@ -276,12 +295,15 @@ export class World {
   /** Buildings from their real outlines (osm.ts), as one mesh. */
   private addFootprints(bs: OsmBuilding[]) {
     if (!bs.length) return;
-    const g = buildingGeometry(bs, this.terrain);
     const m = footMaterial(S, this.sun);
+    this.clipMats.push(m); this.winterMats.push(m); this.disposables.push(m);
+    if (this.seat) { this.cutFeet(bs, m, true); return; }   // Explore's play terrain is already in
+    const g = buildingGeometry(bs, this.terrain);
     const mesh = new THREE.Mesh(g, m);
     mesh.frustumCulled = false; mesh.renderOrder = 4;
     this.scene.add(mesh);
-    this.clipMats.push(m); this.winterMats.push(m); this.disposables.push(g, m);
+    this.feet.push({ bs, m, mesh });
+    this.disposables.push(g);
   }
 
   /** Walls, roofs and (for towers) spires for a set of buildings, as three instanced meshes. */
@@ -343,6 +365,181 @@ export class World {
     return tex;
   }
 
+  /** A material for more terrain (Explore mode's play chunks): the tiles' own shader, sharing their live uniforms
+   *  (seasons, contours, hatching, the reflection clip), with its own mask (R AO, G sun, B forest) over its own rect. */
+  terrainMaterial(mask: THREE.Texture, rect: THREE.Vector4) {
+    const far = this.tileMeshes.far!.material as THREE.ShaderMaterial;
+    return mat(S.TERRAIN_VERT, S.TERRAIN_FRAG, { ...far.uniforms, uMask: { value: mask }, uRect: { value: rect }, uMaskKind: { value: 2 } });
+  }
+
+  /** Explore mode's play terrain, before it attaches: the far tile's re-fit and the cut of what stands on the ground
+   *  into buckets, done a few milliseconds a frame (step(ms) until it returns true) so attaching takes one quick frame. */
+  preparePlay(play: PlayHeights, rect: { minX: number; maxX: number; minZ: number; maxZ: number }) {
+    const far = this.tileMeshes.far, fit = this.terrain.refitter('far', rect, play);
+    let cut = !!this.seat;
+    const step = (ms: number) => {
+      if (fit && !fit.step(ms)) return false;
+      if (!cut) { this.cutSeats(rect); cut = true; return false; }
+      return true;
+    };
+    this.prepared = { play, step, apply: () => { if (fit && far) fit.apply(far.geometry); } };
+    return step;
+  }
+  private prepared: { play: PlayHeights; step: (ms: number) => boolean; apply: () => void } | null = null;
+
+  /** Explore mode's play terrain (game/terrain/PlayTerrain): its heights become the ground, its meshes join the scene
+   *  and the far tile sinks under its rect (prepared by preparePlay, else here and now). null takes it away again. */
+  attachPlay(play: PlayHeights | null, rect: { minX: number; maxX: number; minZ: number; maxZ: number }, object: THREE.Object3D) {
+    this.terrain.play = play;
+    if (play) this.scene.add(object); else this.scene.remove(object);
+    const far = this.tileMeshes.far;
+    if (play && this.prepared?.play === play) this.prepared.apply();
+    else if (far) this.terrain.refitter('far', rect, play)?.apply(far.geometry);
+    this.prepared = null;
+    if (play && !this.seat) this.cutSeats(rect);
+    // the far tile still meets the play terrain's edge (both at the far heights there); where they overlap, play wins
+    if (far) {
+      const m = far.material as THREE.ShaderMaterial;
+      m.polygonOffset = !!play; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4;
+    }
+  }
+
+  // ---------------------------------------------------------------- Explore: what stands on the ground follows it
+  // Footprints, the ink lines (footpaths, the route, rails, the river) and the trees were seated on the tiles' ground.
+  // When the play terrain attaches they are re-cut into 512 m buckets on its chunk grid and seated on it a few
+  // milliseconds a frame (nearest first); the old meshes stay up until every bucket is ready, then swap in one frame.
+  // A bucket is seated again when finer heights arrive under it (groundChanged), so nothing floats or sinks.
+  private feet: { bs: OsmBuilding[]; m: THREE.ShaderMaterial; mesh: THREE.Mesh }[] = [];
+  private lineMesh: THREE.LineSegments | null = null;
+  private treeMesh: THREE.InstancedMesh | null = null;
+  private seat: { x0: number; z0: number; size: number; buckets: Map<string, Bucket>; pending: Set<Bucket> | null; group: THREE.Group } | null = null;
+
+  private bucket(x: number, z: number) {
+    const S = this.seat!, i = Math.floor((x - S.x0) / S.size), j = Math.floor((z - S.z0) / S.size), key = `${i},${j}`;
+    let b = S.buckets.get(key);
+    if (!b) S.buckets.set(key, b = { x: S.x0 + i * S.size, z: S.z0 + j * S.size, feet: new Map(), segs: [], lines: null });
+    return b;
+  }
+
+  private cutFeet(bs: OsmBuilding[], m: THREE.ShaderMaterial, seatNow: boolean) {
+    const touched = new Set<Bucket>();
+    for (const b of bs) {
+      const k = this.bucket(b.p[0][0], b.p[0][1]);
+      let f = k.feet.get(m);
+      if (!f) k.feet.set(m, f = { bs: [], mesh: null });
+      f.bs.push(b);
+      touched.add(k);
+    }
+    for (const k of touched) if (seatNow && !this.seat!.pending) this.seatBucket(k); else this.seat!.pending?.add(k);
+  }
+
+  private cutSeats(rect: { minX: number; minZ: number }) {
+    this.seat = { x0: rect.minX, z0: rect.minZ, size: 512, buckets: new Map(), pending: null, group: new THREE.Group() };
+    for (const f of this.feet) this.cutFeet(f.bs, f.m, false);
+    const osm = this.assets.osm;
+    if (osm && this.lineMesh) {
+      // lines as short segments (so the drape follows 4 m relief), each in the bucket of its middle; the dash keeps
+      // its distance along the whole line. The same inks and lifts as osm.ts lineGeometry.
+      const add = (line: Vec3[], w: number, lift: number, dashed = false) => {
+        let d = 0;
+        for (let i = 0; i < line.length - 1; i++) {
+          const a = line[i], b = line[i + 1], l = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.ceil(l / 6));
+          for (let k = 0; k < n; k++) {
+            const x0 = a[0] + ((b[0] - a[0]) * k) / n, z0 = a[2] + ((b[2] - a[2]) * k) / n;
+            const x1 = a[0] + ((b[0] - a[0]) * (k + 1)) / n, z1 = a[2] + ((b[2] - a[2]) * (k + 1)) / n;
+            this.bucket((x0 + x1) / 2, (z0 + z1) / 2).segs.push(x0, z0, x1, z1, w, lift, dashed ? d + (l * k) / n : -1, dashed ? d + (l * (k + 1)) / n : -1);
+          }
+          d += l;
+        }
+      };
+      for (const p of osm.paths) add(p, 0.35, 1.2);
+      add(this.assets.route.trail.points, 1, 1.6, true);
+      for (const r of osm.rail) add(r.line, 0.75, 0.8);
+      for (const r of osm.water.rivers) add(r.line, 0.6, 0.5);
+    }
+    this.seat.pending = new Set(this.seat.buckets.values());
+  }
+
+  /** Seats pending buckets, nearest to (x, z) first, for about `ms` milliseconds; swaps them in once all are done. */
+  seatStep(ms: number, x: number, z: number) {
+    const S = this.seat;
+    if (!S?.pending) return;
+    const t0 = performance.now(), half = S.size / 2;
+    while (S.pending.size && performance.now() - t0 < ms) {
+      let best: Bucket | null = null, bd = Infinity;
+      for (const k of S.pending) { const d = Math.hypot(k.x + half - x, k.z + half - z); if (d < bd) { bd = d; best = k; } }
+      S.pending.delete(best!);
+      this.seatBucket(best!);
+    }
+    if (S.pending.size) return;
+    S.pending = null;
+    for (const f of this.feet) { this.scene.remove(f.mesh); f.mesh.geometry.dispose(); }
+    this.feet = [];
+    const osm = this.assets.osm, old = this.lineMesh;
+    if (osm && old) {
+      // the lifts (cables in the air, pylons) stay one mesh, on the new ground
+      old.geometry.dispose();
+      old.geometry = lineGeometry({ ...osm, paths: [], rail: [], water: { ...osm.water, rivers: [] } }, this.terrain, []);
+      this.disposables.push(old.geometry);
+    }
+    this.scene.add(S.group);
+    this.seatTrees(-Infinity, Infinity, -Infinity, Infinity);
+  }
+
+  private seatBucket(k: Bucket) {
+    for (const [m, f] of k.feet) {
+      const g = buildingGeometry(f.bs, this.terrain);
+      g.computeBoundingSphere();
+      if (f.mesh) { f.mesh.geometry.dispose(); f.mesh.geometry = g; continue; }
+      f.mesh = new THREE.Mesh(g, m);
+      f.mesh.renderOrder = 4;
+      this.seat!.group.add(f.mesh);
+    }
+    if (k.segs.length && this.lineMesh) {
+      const sg = k.segs, n = sg.length / 8, pos = new Float32Array(n * 6), ink = new Float32Array(n * 2), dash = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) {
+        const o = i * 8;
+        pos[i * 6] = sg[o]; pos[i * 6 + 1] = this.terrain.groundAt(sg[o], sg[o + 1]) + sg[o + 5]; pos[i * 6 + 2] = sg[o + 1];
+        pos[i * 6 + 3] = sg[o + 2]; pos[i * 6 + 4] = this.terrain.groundAt(sg[o + 2], sg[o + 3]) + sg[o + 5]; pos[i * 6 + 5] = sg[o + 3];
+        ink[i * 2] = ink[i * 2 + 1] = sg[o + 4]; dash[i * 2] = sg[o + 6]; dash[i * 2 + 1] = sg[o + 7];
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('aInk', new THREE.BufferAttribute(ink, 1));
+      g.setAttribute('aDash', new THREE.BufferAttribute(dash, 1));
+      g.computeBoundingSphere();
+      if (k.lines) { k.lines.geometry.dispose(); k.lines.geometry = g; }
+      else {
+        k.lines = new THREE.LineSegments(g, this.lineMesh.material);
+        k.lines.renderOrder = 7;
+        this.seat!.group.add(k.lines);
+      }
+    }
+  }
+
+  private seatTrees(x0: number, x1: number, z0: number, z1: number) {
+    const inst = this.treeMesh;
+    if (!inst) return;
+    const o = new THREE.Object3D();
+    let any = false;
+    this.assets.route.trees.forEach(([x, , z, h], i) => {
+      if (x < x0 || x > x1 || z < z0 || z > z1) return;
+      o.position.set(x, this.terrain.groundAt(x, z) - 1.5, z); o.scale.set(h, h, h); o.rotation.y = i * 2.39; o.updateMatrix();
+      inst.setMatrixAt(i, o.matrix);
+      any = true;
+    });
+    if (any) inst.instanceMatrix.needsUpdate = true;
+  }
+
+  /** The play terrain has finer heights inside r: seat what stands there again. */
+  groundChanged(r: { minX: number; maxX: number; minZ: number; maxZ: number }) {
+    const S = this.seat;
+    if (!S) return;
+    for (const k of S.buckets.values())
+      if (k.x < r.maxX && k.x + S.size > r.minX && k.z < r.maxZ && k.z + S.size > r.minZ && !S.pending?.has(k)) this.seatBucket(k);
+    if (!S.pending) this.seatTrees(r.minX, r.maxX, r.minZ, r.maxZ);
+  }
+
   /** Stage 2, once it has streamed in: the peak at full resolution (the far tile is rebuilt to sit under it)
    *  and the coarse outer ring out to the horizon. */
   addStage2(horn: TileData, outer: TileData | null) {
@@ -387,10 +584,10 @@ export class World {
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
   }
 
-  render(gl: THREE.WebGLRenderer, w: number, h: number, dpr: number, time: number) {
+  render(gl: THREE.WebGLRenderer, w: number, h: number, dpr: number, time: number, game?: GameFrame | null) {
     this.targets(w, h);
     const v = VARIANTS[this.variant];
-    const st = this.jc.at(this.progress, time, w / h);
+    let st = this.jc.at(this.progress, time, w / h);
     // the head turns like a walker's, not a gimbal's: the heading eases after the path's corners (~0.4 s), so a
     // sharp bend in the real footpath never whips the view. Big jumps (a cut, a pinned test view) snap.
     {
@@ -424,6 +621,23 @@ export class World {
       f = rot(f, r, pitch); u = rot(u, r, pitch);
       st.dir = V.norm(f); st.right = V.norm(r); st.up = V.norm(u);
     }
+    // Explore mode: the game camera takes over from the journey camera in one continuous move (k 0..1), on an arc
+    const gk = game ? game.k : 0;
+    if (game && gk > 0) {
+      const f = st.frustum, A = w / h, e = gk * gk * (3 - 2 * gk);
+      const tour: CamView = { pos: st.pos, dir: st.dir, up: st.up, fovY: 2 * Math.atan((f.t - f.b) / (2 * f.near)), near: f.near, far: f.far };
+      const b = gk >= 1 ? game.view : blendViews(tour, game.view, gk, game.lift);
+      const near = gk >= 1 ? game.view.near : f.near + (game.view.near - f.near) * e;
+      const ty = Math.tan(game.view.fovY / 2), mix = (a: number, c: number) => a + (c - a) * e;
+      const r = V.norm(V.cross(b.dir, [0, 1, 0])), u = V.cross(r, b.dir);
+      st = {
+        ...st, pos: b.pos, dir: b.dir, up: u, right: r,
+        frustum: {
+          l: mix(f.l / f.near, -ty * A) * near, r: mix(f.r / f.near, ty * A) * near,
+          b: mix(f.b / f.near, -ty) * near, t: mix(f.t / f.near, ty) * near, near, far: Math.max(f.far, game.view.far),
+        },
+      };
+    }
     // seasons: snow comes down the mountain to the valley floor
     const wn = this.winter, wOn = wn > 0.5 ? 1 : 0;
     for (const m of this.terrainMats) { m.uniforms.uSnowLine.value = 3050 - 1700 * wn; m.uniforms.uWinter.value = wOn; }
@@ -449,10 +663,12 @@ export class World {
     }
     const fm = this.figure.material as THREE.ShaderMaterial;
     fm.uniforms.uRight.value.set(st.right[0], 0, st.right[2]).normalize();
-    this.figure.visible = V.len(V.sub(st.pos, this.figureFeet)) < 600;
+    // the cut-out figure at the lake is Aidan; in Explore mode the player is
+    const figureOn = gk === 0 && V.len(V.sub(st.pos, this.figureFeet)) < 600;
+    this.figure.visible = figureOn;
 
     // 1. reflection (mirror about the lake surface), only while the lake is in view
-    const lakeOn = st.pos[1] < 400 && st.s < 2500 && wOn === 0;
+    const lakeOn = st.pos[1] < 400 && (gk > 0 ? Math.hypot(st.pos[0], st.pos[2]) < 1600 : st.s < 2500) && wOn === 0;
     this.water.visible = lakeOn;
     if (lakeOn && this.reflRt) {
       const mp: Vec3 = [st.pos[0], -st.pos[1], st.pos[2]], md: Vec3 = [st.dir[0], -st.dir[1], st.dir[2]], mu: Vec3 = [st.up[0], -st.up[1], st.up[2]];
@@ -462,7 +678,7 @@ export class World {
       this.figure.visible = false; this.water.visible = false;
       gl.setRenderTarget(this.reflRt); gl.clear(); gl.render(this.scene, this.reflCam);
       for (const m of this.clipMats) m.uniforms.uClip.value = 0;
-      this.water.visible = true; this.figure.visible = V.len(V.sub(st.pos, this.figureFeet)) < 600;
+      this.water.visible = true; this.figure.visible = figureOn;
       this.waterMat.uniforms.uRefl.value = this.reflRt.textures[0];
       this.waterMat.uniforms.uReflVP.value.multiplyMatrices(this.reflCam.projectionMatrix, this.reflCam.matrixWorldInverse);
     }
@@ -497,5 +713,9 @@ export class World {
   dispose() {
     this.rt?.dispose(); this.reflRt?.dispose();
     for (const d of this.disposables) d.dispose();
+    for (const k of this.seat?.buckets.values() ?? []) {
+      for (const f of k.feet.values()) f.mesh?.geometry.dispose();
+      k.lines?.geometry.dispose();
+    }
   }
 }

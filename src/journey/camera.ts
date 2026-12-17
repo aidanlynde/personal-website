@@ -70,52 +70,136 @@ export class JourneyCamera {
     this.F = this.buildFlight();
   }
 
-  /** The drone line: the trail with its bends ironed out, sampled every FSTEP metres of trail. */
+  /** The drone line: one clean spline over the route, sampled every FSTEP metres of trail (x, y, z). */
   private F: Float32Array;
+  /** which side of the ridge the follow camera keeps to (-1..1), eased so it never flips back and forth */
+  private side = new Float32Array(2);
   private static FSTEP = 4;
 
   /** How widely the trail is smoothed (Gaussian sigma, metres) at each point of the route. */
   private sigmaAt(s: number) {
     const { sShore, sBase, sRidge, LEN } = this;
-    let w = lerp(30, 260, sm(0, sShore + 600, s));
-    w = lerp(w, 120, this.townK(s));
-    w = lerp(w, 80, sm(sBase - 700, sBase - 120, s));
-    w = lerp(w, 55, sm(sRidge, LEN, s));
+    let w = lerp(30, 280, sm(0, sShore + 600, s));
+    w = lerp(w, 130, this.townK(s));
+    w = lerp(w, 120, sm(sBase - 700, sBase - 120, s));
+    w = lerp(w, 110, sm(sRidge, LEN, s));
     return w;
   }
 
+  /**
+   * A drone flies a line, not a footpath. The trail is smoothed, then only sparse waypoints along it are kept (a few
+   * hundred metres apart in the open, closer in the village and on the ridge) and one centripetal Catmull-Rom spline
+   * is flown through them, so switchbacks and wiggles in the path can't make the camera weave. Trail distance maps
+   * onto the spline by projecting each trail point onto it (forward only, eased), so the pace still follows the walk.
+   */
   private buildFlight(): Float32Array {
     const D = JourneyCamera.FSTEP, N = Math.ceil(this.LEN / D) + 1;
     const raw = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) { const q = this.trailAt(i * D); raw.set(q, i * 3); }
-    const blur = (src: Float32Array, comps: number[], sig: (i: number) => number) => {
+    const blur = (src: Float32Array, comps: number[], sig: (i: number) => number, stride = 3) => {
       const out = src.slice();
       for (let i = 0; i < N; i++) {
         const sg = Math.max(0.5, sig(i) / D), R = Math.ceil(sg * 3);
-        if (R < 1) continue;
         const acc = [0, 0, 0]; let wsum = 0;
         for (let k = -R; k <= R; k++) {
           const j = clamp(i + k, 0, N - 1), w = Math.exp(-(k * k) / (2 * sg * sg));
-          for (const c of comps) acc[c] += src[j * 3 + c] * w;
+          for (const c of comps) acc[c] += src[j * stride + c] * w;
           wsum += w;
         }
-        for (const c of comps) out[i * 3 + c] = acc[c] / wsum;
+        for (const c of comps) out[i * stride + c] = acc[c] / wsum;
       }
       return out;
     };
-    // two passes for a curvature that changes gently as well as a heading that does
     const sig = (i: number) => this.sigmaAt(i * D) * 0.72;
-    let F = blur(blur(raw, [0, 2], sig), [0, 2], sig);
-    // height: never below the trail or the ground under the new line, then eased so the drone doesn't bob
+    const F1 = blur(blur(raw, [0, 2], sig), [0, 2], sig);
+
+    // sparse waypoints along the smoothed route
+    const ax: number[] = [F1[0]], az: number[] = [F1[2]];
+    for (let i = 1; i < N; i++) {
+      const x = F1[i * 3], z = F1[i * 3 + 2], gap = clamp(this.sigmaAt(i * D) * 1.7, 24, 480);
+      const d = Math.hypot(x - ax[ax.length - 1], z - az[az.length - 1]);
+      if (i === N - 1) {
+        if (d < gap * 0.4 && ax.length > 1) { ax[ax.length - 1] = x; az[az.length - 1] = z; } else { ax.push(x); az.push(z); }
+      } else if (d >= gap) { ax.push(x); az.push(z); }
+    }
+    // centripetal Catmull-Rom through them, sampled every ~3 m
+    const A = ax.length, px: number[] = [], pz: number[] = [];
+    const at = (k: number): [number, number] => {
+      if (k < 0) return [2 * ax[0] - ax[1], 2 * az[0] - az[1]];
+      if (k >= A) return [2 * ax[A - 1] - ax[A - 2], 2 * az[A - 1] - az[A - 2]];
+      return [ax[k], az[k]];
+    };
+    for (let k = 0; k < A - 1; k++) {
+      const P0 = at(k - 1), P1 = at(k), P2 = at(k + 1), P3 = at(k + 2);
+      const td = (a: [number, number], b: [number, number]) => Math.max(1e-3, Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1])));
+      const t0 = 0, t1 = t0 + td(P0, P1), t2 = t1 + td(P1, P2), t3 = t2 + td(P2, P3);
+      const M = Math.max(2, Math.ceil(Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) / 3));
+      for (let m = 0; m < M; m++) {
+        const t = lerp(t1, t2, m / M);
+        const L = (a: [number, number], b: [number, number], ta: number, tb: number): [number, number] => {
+          const u = (t - ta) / (tb - ta);
+          return [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
+        };
+        const A1 = L(P0, P1, t0, t1), A2 = L(P1, P2, t1, t2), A3 = L(P2, P3, t2, t3);
+        const B1 = L(A1, A2, t0, t2), B2 = L(A2, A3, t1, t3), C = L(B1, B2, t1, t2);
+        px.push(C[0]); pz.push(C[1]);
+      }
+    }
+    px.push(ax[A - 1]); pz.push(az[A - 1]);
+    const NP = px.length, Cl = new Float64Array(NP);
+    for (let k = 1; k < NP; k++) Cl[k] = Cl[k - 1] + Math.hypot(px[k] - px[k - 1], pz[k] - pz[k - 1]);
+
+    // trail distance -> distance along the spline: project forward only, ease out hesitations, never go back
+    const u = new Float32Array(N * 3);
+    let j = 0;
+    for (let i = 0; i < N; i++) {
+      const x = F1[i * 3], z = F1[i * 3 + 2];
+      let best = j, bd = Infinity;
+      for (let k = j; k < Math.min(NP - 1, j + 80); k++) {
+        const ex = px[k + 1] - px[k], ez = pz[k + 1] - pz[k], l2 = ex * ex + ez * ez || 1e-9;
+        const t = clamp(((x - px[k]) * ex + (z - pz[k]) * ez) / l2, 0, 1);
+        const d = (px[k] + ex * t - x) ** 2 + (pz[k] + ez * t - z) ** 2;
+        if (d < bd) { bd = d; best = k; u[i * 3] = Cl[k] + t * Math.sqrt(l2); }
+      }
+      j = best;
+      if (i === 0) u[0] = 0;
+      if (i === N - 1) u[i * 3] = Cl[NP - 1];
+    }
+    const us = blur(u, [0], (i) => this.sigmaAt(i * D) * 0.6);
+    let run = 0;
+    const F = new Float32Array(N * 3);
+    for (let i = 0, k = 0; i < N; i++) {
+      run = clamp(Math.max(run, us[i * 3]), 0, Cl[NP - 1]);
+      if (i === 0) run = 0;
+      while (k < NP - 2 && Cl[k + 1] < run) k++;
+      const t = clamp((run - Cl[k]) / Math.max(1e-6, Cl[k + 1] - Cl[k]), 0, 1);
+      F[i * 3] = lerp(px[k], px[k + 1], t); F[i * 3 + 2] = lerp(pz[k], pz[k + 1], t);
+    }
+
+    // height: never below the trail or the ground under the line, then eased so the drone doesn't bob
     const h = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) {
       const x = F[i * 3], z = F[i * 3 + 2];
       h[i * 3 + 1] = Math.max(raw[i * 3 + 1], this.terrain.groundAt(x, z));
     }
-    const hs = blur(blur(h, [1], (i) => this.sigmaAt(i * D) * 0.5), [1], (i) => this.sigmaAt(i * D) * 0.5);
+    const hs = blur(blur(h, [1], (i) => this.sigmaAt(i * D) * 0.6), [1], (i) => this.sigmaAt(i * D) * 0.6);
     for (let i = 0; i < N; i++) F[i * 3 + 1] = Math.max(hs[i * 3 + 1], h[i * 3 + 1] - 6);
-    F = blur(F, [1], (i) => Math.min(60, this.sigmaAt(i * D) * 0.3));
-    return F;
+    const Fy = blur(F, [1], (i) => Math.min(80, this.sigmaAt(i * D) * 0.35));
+
+    // the ridge camera's side: toward the open (lower) side of the crest, decided over a long stretch
+    const sd = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const i0 = Math.max(0, i - 15), i1 = Math.min(N - 1, i + 15);
+      const tx = Fy[i1 * 3] - Fy[i0 * 3], tz = Fy[i1 * 3 + 2] - Fy[i0 * 3 + 2], tl = Math.hypot(tx, tz) || 1;
+      const lx = -tz / tl, lz = tx / tl, x = Fy[i * 3], z = Fy[i * 3 + 2];
+      let gl = 0, gr = 0;
+      for (const d of [25, 50, 80]) { gl += this.terrain.groundAt(x + lx * d, z + lz * d); gr += this.terrain.groundAt(x - lx * d, z - lz * d); }
+      sd[i * 3] = clamp((gr - gl) / 60, -1, 1);
+    }
+    const sdS = blur(blur(sd, [0], () => 180), [0], () => 180);
+    this.side = new Float32Array(N);
+    for (let i = 0; i < N; i++) this.side[i] = sdS[i * 3];
+    return Fy;
   }
 
   /** A point on the drone line at trail arc length s. */
@@ -123,6 +207,12 @@ export class JourneyCamera {
     const D = JourneyCamera.FSTEP, N = this.F.length / 3;
     const u = clamp(s, 0, this.LEN) / D, i = Math.min(N - 2, Math.floor(u)), t = u - i, F = this.F;
     return [lerp(F[i * 3], F[i * 3 + 3], t), lerp(F[i * 3 + 1], F[i * 3 + 4], t), lerp(F[i * 3 + 2], F[i * 3 + 5], t)];
+  }
+
+  private sideAt(s: number) {
+    const D = JourneyCamera.FSTEP, N = this.side.length;
+    const u = clamp(s, 0, this.LEN) / D, i = Math.min(N - 2, Math.floor(u)), t = u - i;
+    return lerp(this.side[i], this.side[i + 1], t);
   }
 
   /** 0 away from the hut, 1 at the Base stop: the establishing shot. */
@@ -188,9 +278,7 @@ export class JourneyCamera {
       // follow camera: ~60 m behind the climber on the crest, 30-40 m above, nudged to the open side
       const hk = this.flightAt(s), th = V.sub(this.flightAt(s + 60), this.flightAt(s - 60));
       const tl = Math.hypot(th[0], th[2]) || 1, L: Vec3 = [-th[2] / tl, 0, th[0] / tl];
-      let gl = 0, gr = 0;
-      for (const d of [25, 50, 80]) { gl += g0(pos[0] + L[0] * d, pos[2] + L[2] * d); gr += g0(pos[0] - L[0] * d, pos[2] - L[2] * d); }
-      pos = V.add(pos, V.mul(L, 14 * clamp((gr - gl) / 60, -1, 1) * ridgeK));
+      pos = V.add(pos, V.mul(L, 14 * this.sideAt(s) * ridgeK));
       // near the top, stand further off the crest so the face never fills the frame
       pos[1] = lerp(pos[1], Math.max(hk[1] + 32 + 40 * upK, g0(pos[0], pos[2]) + 25 + 20 * upK), ridgeK);
       // the summit pyramid is steep: step out from the face (horizontally away from the top) so the ridge line

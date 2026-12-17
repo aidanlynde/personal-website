@@ -72,3 +72,9 @@
 .hint[data-tone='dark'] {
   color: #e3e0d6;
 }
+/* phones: the credit line wraps to two lines at the bottom, so the hint sits above it */
+@media (max-width: 640px) {
+  .hint {
+    bottom: max(46px, calc(env(safe-area-inset-bottom) + 34px));
+  }
+}

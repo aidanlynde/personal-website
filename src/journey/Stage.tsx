@@ -11,6 +11,8 @@ import { buildTimeline, cruiseAt, type Timeline } from './progress';
 import { CHAPTERS } from './chapters';
 import { initialSeason, scrollUnit, SEASON_EVENT, type Season } from './Overlay';
 import styles from './stage.module.css';
+import { Game } from '../game/Game';
+import { live as gameLive } from '../game/store';
 
 type Hook = {
   ready: boolean; error: string | null; progress: number; variant: VariantKey; hornReady: boolean;
@@ -18,6 +20,8 @@ type Hook = {
   manual: boolean;
   setProgress(p: number): void; setS(m: number): void; setVariant(v: VariantKey): void; setTime(t: number | null): void;
   setIntro(v: number | null): void; map(u: number): number; frame(): Promise<void>; info(): unknown;
+  /** Explore mode (tests and agents drive it through this) */
+  game: Game | null;
 };
 declare global { interface Window { __journey?: Hook } }
 
@@ -57,6 +61,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
 }) {
   const gl = useThree((s) => s.gl);
   const world = useRef<World | null>(null);
+  const game = useRef<Game | null>(null);
   const fixedTime = useRef<number | null>(null);
   const introFixed = useRef<number | null>(null);
   const waiters = useRef<(() => void)[]>([]);
@@ -93,8 +98,21 @@ function Scene({ assets, tier, hook, live, overlay }: {
       anchors: { shore: w.jc.stopF[1] * w.jc.LEN, town0: w.jc.sTown0, town1: w.jc.sTown1, base: w.jc.stopF[2] * w.jc.LEN, ridge: w.jc.stopF[3] * w.jc.LEN, end: w.jc.LEN },
     });
     w.winter = live.current.winter;
+    // Explore mode: leaving puts the journey back on the trail nearest the player, scrolled to match
+    const g = new Game(w, assets);
+    game.current = g;
+    hook.game = g;
+    g.onLeave = (s) => {
+      const L = live.current;
+      L.sCam = s; L.vel = 0; L.pinned = false;
+      w.progress = L.target = w.jc.pAt(s);
+      let lo = 0, hi = tl.max;
+      for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (tl.s(m) < s) lo = m; else hi = m; }
+      L.x = lo;
+      dispatchEvent(new CustomEvent('journey:scrollTo', { detail: (lo / 100) * scrollUnit() }));
+    };
     hook.ready = true;
-    return () => { hook.ready = false; world.current = null; w.dispose(); };
+    return () => { hook.ready = false; world.current = null; game.current = null; hook.game = null; g.dispose(); w.dispose(); };
   }, [assets, tier, hook, gl, live]);
 
   useFrame((state) => {
@@ -105,8 +123,10 @@ function Scene({ assets, tier, hook, live, overlay }: {
     last.current = now;
     const L = live.current;
     // the scroll position (the overlay owns Lenis; reading scrollY each frame keeps this side independent of it)
+    const g = game.current;
+    const exploring = !!g && g.mode !== 'tour';
     if (scrollY > 4) L.scrolled = true;
-    L.x = (Math.max(0, scrollY) / scrollUnit()) * 100;
+    if (!exploring) L.x = (Math.max(0, scrollY) / scrollUnit()) * 100;
     if (L.horn && !hook.hornReady) { w.addStage2(L.horn.horn, L.horn.outer); hook.hornReady = true; }
 
     // print-run intro: the plates print light -> mid -> shade -> key, each waiting on real loading progress of the
@@ -137,7 +157,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
     // from wherever the camera is
     if (!Number.isFinite(L.sCam)) L.sCam = Number.isFinite(w.progress) ? w.jc.arcAt(w.progress) : 0;
     if (!Number.isFinite(L.vel)) L.vel = 0;
-    if (!L.pinned) {
+    if (!L.pinned && !exploring) {
       const sTo = L.tl ? L.tl.s(L.x) : w.jc.arcAt(L.target);
       gap = Math.abs(sTo - L.sCam);
       // the camera never falls far behind the scroll: the cap grows with the gap, so any jump closes in about a second
@@ -194,20 +214,21 @@ function Scene({ assets, tier, hook, live, overlay }: {
     w.lookPitch += (pitchTo - w.lookPitch) * ease;
     w.winter += (L.winter - w.winter) * (1 - Math.exp(-dt * 1.1));
     // the overlay marks when a card is being read (html[data-jread]); the print softens behind it
-    const reading = document.documentElement.dataset.jread === '1' ? 1 : 0;
+    const reading = exploring ? 0 : document.documentElement.dataset.jread === '1' ? 1 : 0;
     w.blur += (reading - w.blur) * (1 - Math.exp(-dt * 2.2));
 
     const c = state.gl.domElement;
     const time = fixedTime.current ?? (now - t0.current) / 1000;
-    w.render(state.gl, c.width, c.height, state.viewport.dpr, time);
+    const gf = g ? g.update(dt, time, () => w.jc.at(w.progress, time, c.width / c.height)) : null;
+    w.render(state.gl, c.width, c.height, state.viewport.dpr, time, gf);
 
     const o = overlay.current;
     if (o.alt) {
-      const t = fmtAlt(w.jc.altitudeAt(w.progress));
+      const t = fmtAlt(gf && gf.k > 0.5 ? gameLive.alt : w.jc.altitudeAt(w.progress));
       if (o.alt.textContent !== t) o.alt.textContent = t;
     }
     if (o.hint) {
-      const op = w.plates.w > 0.98 && L.x < 3 ? '1' : '0';
+      const op = w.plates.w > 0.98 && L.x < 3 && !exploring ? '1' : '0';
       if (o.hint.style.opacity !== op) o.hint.style.opacity = op;
     }
 
@@ -236,6 +257,7 @@ export default function Stage() {
   const [hook] = useState<Hook>(() => ({
     ready: false, error: null, progress: 0, variant: 'A', hornReady: false, manual: false,
     setProgress() {}, setS() {}, setVariant() {}, setTime() {}, setIntro() {}, map: () => 0, frame: async () => {}, info: () => null,
+    game: null,
   }));
   const live = useRef<Live>({ target: 0, stage2: 0, horn: null, scrolled: false, pinned: false, x: 0, tl: null, sCam: 0, vel: 0, mx: 0, my: 0, winter: 0, sync: 1,
     look: { yaw: 0, pitch: 0, vYaw: 0, vPitch: 0, dragging: false, lastX: 0 } });
