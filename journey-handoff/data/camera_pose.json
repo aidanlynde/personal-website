@@ -1,0 +1,55 @@
+{
+  "description": "Calibrated pose of the camera that took reference/photo_stellisee.jpg (iPhone, portrait). Solved by matching the swissALTI3D skyline to the photo skyline (median error 1.45 px) and the lake outline (IoU 0.85). Use it for frame 0 of the journey.",
+  "crs": "EPSG:2056 (LV95), heights in metres above sea level (LN02/LHN95 as delivered by swissALTI3D)",
+  "position": {
+    "E": 2628100.0,
+    "N": 1095875.0,
+    "elevation_m": 2540.725,
+    "eye_height_above_ground_m": 2.0,
+    "wgs84_approx": {
+      "lat": 46.01384,
+      "lon": 7.801436,
+      "note": "swisstopo approximate LV95->WGS84 formulas (~1 m); use pyproj for exact"
+    }
+  },
+  "lake_surface_elevation_m": 2537.8,
+  "orientation": {
+    "yaw_deg_clockwise_from_grid_north": 237.0337,
+    "pitch_deg_positive_up": 0.0281,
+    "roll_deg": -0.333,
+    "note": "Yaw is measured clockwise from LV95 grid north (237 deg = looking WSW toward the Matterhorn). Roll is about the viewing axis; with the image as seen, negative roll = horizon tilted so the right side is slightly lower."
+  },
+  "intrinsics": {
+    "vertical_fov_deg": 66.5513,
+    "aspect_w_over_h": 0.75,
+    "orientation": "portrait",
+    "image_size_px": [
+      1932,
+      2576
+    ],
+    "principal_point": "image centre"
+  },
+  "anchors_in_photo_uv_from_top_left": {
+    "matterhorn_summit": [
+      0.7184,
+      0.3736
+    ],
+    "lake_far_shore_v": 0.51
+  },
+  "matterhorn_summit_lv95": {
+    "E": 2617045.0,
+    "N": 1091675.0,
+    "elevation_m": 4478.4
+  },
+  "capture_time": {
+    "local": "2026-07-30T15:28:00+02:00",
+    "utc": "2026-07-30T13:28:00Z"
+  },
+  "sun": {
+    "elevation_deg": 53.91,
+    "azimuth_deg_true_north": 229.53,
+    "azimuth_deg_lv95_grid_north": 229.27,
+    "relative_to_view_deg": -7.8,
+    "note": "NOAA solar position algorithm, geometric (no refraction; negligible at this elevation). Recompute with pvlib or Blender's Sun Position add-on to confirm. Positive relative angle = sun to the right of the view direction."
+  }
+}
