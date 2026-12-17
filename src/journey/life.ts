@@ -7,6 +7,18 @@ import * as THREE from 'three';
 import type { Route, Vec3 } from './data';
 import type { Terrain } from './terrain';
 import * as S from './shaders';
+import { Path as Line } from './osm';
+
+/** Where the everyday life of the route happens (from the real trail and OpenStreetMap; see world.ts). */
+export type Places = {
+  trail: Line;
+  /** metres along the trail */
+  town: [number, number]; schwarzsee: number; hut: number; summit: number;
+  heliport?: Vec3; helipad?: Vec3;
+};
+
+// sprite kinds (LIFE_FRAG): 0 skier, 1 paraglider, 2 hiker, 3 climber, 4 horse carriage, 5 e-taxi, 6 sheep, 7 helicopter
+type Walker = { line: Line; s0: number; s1: number; speed: number; t0: number; kind: number; side: number; loop: boolean };
 
 const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -27,10 +39,13 @@ export class Life {
   private skiers: Path[] = [];
   private tracks: { line: THREE.Line; mat: THREE.ShaderMaterial }[] = [];
   private gliders: { c: Vec3; r: number; w: number; ph: number }[] = [];
+  private walkers: Walker[] = [];
+  private sheep: Vec3[] = [];
+  private heli: { a: Vec3; b: Vec3 } | null = null;
 
   /** views: where the camera stops to let you read (position and look direction); skiers are placed in front of
    *  each, so there's always someone on the slope while a card is up. */
-  constructor(scene: THREE.Scene, private route: Route, private terrain: Terrain, tier: 'high' | 'low', views: { pos: Vec3; dir: Vec3 }[]) {
+  constructor(scene: THREE.Scene, private route: Route, private terrain: Terrain, tier: 'high' | 'low', views: { pos: Vec3; dir: Vec3 }[], places?: Places) {
     // ---- snowfall: a box of flakes that wraps around the camera
     const N = tier === 'high' ? 2600 : 1200;
     const sp = new Float32Array(N * 3);
@@ -92,13 +107,43 @@ export class Life {
     });
 
     // ---- paragliders over the valley, circling in thermals
-    const gl: [number, number][] = [[2600, -3200], [1700, -2600], [2300, -4700], [1500, -3900]];
+    // over Zermatt, off Sunnegga and Rothorn above the 5-Seenweg, and around Furi and Schwarzsee
+    const gl: [number, number][] = [[2600, -3200], [1700, -2600], [2300, -4700], [1500, -3900], [1200, -1400], [600, -2100],
+      [2100, -5600], [1300, -6400], [2500, -6900]];
     gl.forEach(([x, z], k) => {
       this.gliders.push({ c: [x, terrain.heightAt(x, z) + 320 + k * 90, z], r: 90 + k * 25, w: (k % 2 ? -1 : 1) * (0.07 + k * 0.012), ph: k * 1.7 });
     });
 
-    // ---- one instanced billboard set for skiers (kind 0) and gliders (kind 1)
-    const count = this.skiers.length + this.gliders.length;
+    // ---- on the paths: hikers on the 5-Seenweg and the switchbacks, roped pairs on the ridge, carriages and
+    // taxis up and down the Bahnhofstrasse, sheep at Schwarzsee, the helicopter between the village and the hut
+    if (places) {
+      const P = places, L = P.trail;
+      const walk = (s0: number, s1: number, speed: number, kind: number, n: number, side: number, loop = false, seed = 0) => {
+        for (let k = 0; k < n; k++) this.walkers.push({ line: L, s0, s1, speed, kind, side: side * (k % 2 ? -1 : 1), loop, t0: hash(seed + k * 3.1) * 4000 });
+      };
+      walk(300, 5800, 1.3, 2, 8, 1.4, false, 1);                                     // the 5-Seenweg
+      walk(P.schwarzsee, P.hut - 30, 0.9, 2, 7, 1.2, false, 2);                       // up the Hörnli switchbacks
+      for (let k = 0; k < 4; k++) {                                                    // roped pairs on the Hörnligrat
+        const s0 = P.hut + 160 + k * 480;
+        this.walkers.push({ line: L, s0, s1: Math.min(P.summit - 40, s0 + 420), speed: 0.25, kind: 3, side: 0, loop: false, t0: k * 97 });
+        this.walkers.push({ line: L, s0: s0 - 9, s1: Math.min(P.summit - 49, s0 + 411), speed: 0.25, kind: 3, side: 0.6, loop: false, t0: k * 97 });
+      }
+      walk(P.town[0], P.town[1], 2.4, 4, 3, 2.6, false, 3);                            // horse carriages
+      walk(P.town[0], P.town[1], 5.5, 5, 5, 2.4, false, 4);                            // electric taxis
+      walk(P.town[0], P.town[1], 1.2, 2, 6, 3.2, false, 5);                            // people in the street
+      // a flock grazing above Schwarzsee
+      const c = L.at(P.schwarzsee + 380), t = L.at(P.schwarzsee + 420);
+      const tx = t[0] - c[0], tz = t[2] - c[2], tl = Math.hypot(tx, tz) || 1;
+      for (let k = 0; k < 14; k++) {
+        const a = 26 + hash(k * 7.7) * 50, b = (hash(k * 3.3) - 0.5) * 70;
+        const x = c[0] - (tz / tl) * a + (tx / tl) * b, z = c[2] + (tx / tl) * a + (tz / tl) * b;
+        this.sheep.push([x, terrain.heightAt(x, z) + 0.1, z]);
+      }
+      if (P.heliport && P.helipad) this.heli = { a: P.heliport, b: P.helipad };
+    }
+
+    // ---- one instanced billboard set for everything that moves
+    const count = this.skiers.length + this.gliders.length + this.walkers.length + this.sheep.length + (this.heli ? 1 : 0);
     const quad = new THREE.PlaneGeometry(1, 1);
     quad.translate(0, 0.5, 0);
     const ig = new THREE.InstancedBufferGeometry();
@@ -108,7 +153,13 @@ export class Life {
     this.aPos = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
     this.aFlip = new THREE.InstancedBufferAttribute(new Float32Array(count), 1);
     const kind = new Float32Array(count);
-    for (let i = this.skiers.length; i < count; i++) kind[i] = 1;
+    {
+      let i = this.skiers.length;
+      for (let k = 0; k < this.gliders.length; k++) kind[i++] = 1;
+      for (const w of this.walkers) kind[i++] = w.kind;
+      for (let k = 0; k < this.sheep.length; k++) kind[i++] = 6;
+      if (this.heli) kind[i++] = 7;
+    }
     this.aPos.setUsage(THREE.DynamicDrawUsage);
     this.aFlip.setUsage(THREE.DynamicDrawUsage);
     ig.setAttribute('aPos', this.aPos);
@@ -158,6 +209,36 @@ export class Life {
       P[i * 3 + 2] = g.c[2] + Math.sin(a) * g.r;
       F[i] = 1;
     });
+    let i = o + this.gliders.length;
+    const ground = (x: number, z: number) => this.terrain.groundAt(x, z);
+    for (const w of this.walkers) {
+      // walk the stretch up and back (or round), on the ground a step to the side of the line
+      const span = w.s1 - w.s0, T = span / w.speed, t = ((time + w.t0) % (2 * T)) / T;
+      const fwd = w.loop || t < 1, f = w.loop ? t / 2 : t < 1 ? t : 2 - t;
+      const s = w.s0 + span * f, a = w.line.at(s), b = w.line.at(s + (fwd ? 2 : -2));
+      const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1;
+      const x = a[0] - (dz / l) * w.side, z = a[2] + (dx / l) * w.side;
+      P[i * 3] = x; P[i * 3 + 1] = Math.max(a[1], ground(x, z)) - 0.15; P[i * 3 + 2] = z;
+      F[i] = dx * right[0] + dz * right[2] < 0 ? -1 : 1;
+      i++;
+    }
+    for (const sh of this.sheep) {
+      P[i * 3] = sh[0]; P[i * 3 + 1] = winter > 0.5 ? -1e5 : sh[1]; P[i * 3 + 2] = sh[2];
+      F[i] = (i * 7) % 3 ? 1 : -1;
+      i++;
+    }
+    if (this.heli) {
+      // a rescue run: up from the heliport to the hut's pad, a pause, and back, every few minutes
+      const { a, b } = this.heli, T = 70, cyc = (time % 300) / T;
+      const leg = cyc < 1 ? cyc : cyc < 1.4 ? 1 : cyc < 2.4 ? 2.4 - cyc : 0;
+      const e = leg * leg * (3 - 2 * leg);
+      const x = a[0] + (b[0] - a[0]) * e, z = a[2] + (b[2] - a[2]) * e;
+      const hop = Math.sin(Math.PI * e) * 260 + 30;
+      P[i * 3] = x; P[i * 3 + 1] = Math.max(a[1] + (b[1] - a[1]) * e + hop * (cyc < 2.4 ? 1 : 0), ground(x, z) + 30); P[i * 3 + 2] = z;
+      if (cyc > 2.4) P[i * 3 + 1] = -1e5;
+      F[i] = ((b[0] - a[0]) * right[0] + (b[2] - a[2]) * right[2]) * (cyc < 1.2 ? 1 : -1) < 0 ? 1 : -1;
+      i++;
+    }
     this.aPos.needsUpdate = true;
     this.aFlip.needsUpdate = true;
   }

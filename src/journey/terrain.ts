@@ -100,6 +100,9 @@ export class Terrain {
       const t = this.tiles[n];
       if (t && this.meshes[n] && inRect(t, x, z)) g = Math.max(g, this.meshHeight(n, x, z));
     }
-    return Math.max(g, inRect(this.tiles.near, x, z) ? 0 : -1e9);
+    // the lake surface is the floor over the lake, and only there: the DEM holds a lake flat at its water level, so
+    // terrain within a few metres of it is the lake; the slopes below the outlet are not (clamping the whole
+    // near tile to the lake level held the camera hundreds of metres up, then dropped it at the tile's edge)
+    return inRect(this.tiles.near, x, z) && g > -3 ? Math.max(g, 0) : g;
   }
 }

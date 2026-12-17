@@ -5,6 +5,7 @@
 
 export type Rect = { minX: number; maxX: number; minZ: number; maxZ: number; w: number; h: number };
 export type TileName = 'near' | 'horn' | 'far' | 'outer';
+import type { Osm } from './osm';
 export type Vec3 = [number, number, number];
 
 export type Route = {
@@ -36,6 +37,8 @@ export type Assets = {
   far: TileData;
   clouds: ImageBitmap[];
   figure: ImageBitmap;
+  /** real places from OpenStreetMap (osm.ts); absent if the file failed to load */
+  osm: Osm | null;
 };
 
 const BASE = '/journey/';
@@ -106,7 +109,15 @@ export async function loadRoute(): Promise<Route> {
   return r.json();
 }
 
+export async function loadOsm(): Promise<Osm | null> {
+  try {
+    const r = await fetch(BASE + 'osm.json');
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
 export async function loadStage1(route: Route, low: boolean, onProgress: (f: number) => void): Promise<Assets> {
+  const osmP = loadOsm();
   const files = [
     heightFile(route, 'near', low), 'm_near.png', heightFile(route, 'far', low), 'm_far.png',
     ...route.clouds.map((c) => c.file), 'figure.png',
@@ -118,6 +129,7 @@ export async function loadStage1(route: Route, low: boolean, onProgress: (f: num
     far: { tile: tileFrom(route, 'far', bms[2]), mask: bms[3] },
     clouds: bms.slice(4, 4 + route.clouds.length),
     figure: bms[4 + route.clouds.length],
+    osm: await osmP,
   };
 }
 

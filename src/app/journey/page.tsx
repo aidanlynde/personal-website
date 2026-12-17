@@ -11,7 +11,7 @@ export default function JourneyPage() {
         A scroll journey over real swisstopo terrain, printed like a Swiss stone lithograph: from a lake at 2538 m,
         down through Zermatt, past the 3260 m Hörnli hut and up the ridge to the 4478 m summit.
       </p>
-      <footer className={styles.credit}>Terrain © swisstopo · Copernicus DEM © DLR/Airbus, ESA</footer>
+      <footer className={styles.credit}>Terrain © swisstopo · Copernicus DEM © DLR/Airbus, ESA · Paths, buildings and lifts © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></footer>
     </main>
   );
 }

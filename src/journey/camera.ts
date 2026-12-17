@@ -42,6 +42,8 @@ export class JourneyCamera {
   readonly sTown1: number;
   /** the Hörnli hut, once the world has placed it (falls back to the trail at the Base stop) */
   hut: Vec3 | null = null;
+  /** St. Mauritius, Zermatt's church: the descent from Findeln looks out over the village toward it */
+  church: Vec3 | null = null;
 
   constructor(route: Route, private terrain: Terrain, private reduceMotion = false) {
     const c = route.camera;
@@ -65,6 +67,62 @@ export class JourneyCamera {
     const town = route.trail.town ?? [0.5, 0.5];
     this.sTown0 = town[0] * this.LEN;
     this.sTown1 = town[1] * this.LEN;
+    this.F = this.buildFlight();
+  }
+
+  /** The drone line: the trail with its bends ironed out, sampled every FSTEP metres of trail. */
+  private F: Float32Array;
+  private static FSTEP = 4;
+
+  /** How widely the trail is smoothed (Gaussian sigma, metres) at each point of the route. */
+  private sigmaAt(s: number) {
+    const { sShore, sBase, sRidge, LEN } = this;
+    let w = lerp(30, 260, sm(0, sShore + 600, s));
+    w = lerp(w, 120, this.townK(s));
+    w = lerp(w, 80, sm(sBase - 700, sBase - 120, s));
+    w = lerp(w, 55, sm(sRidge, LEN, s));
+    return w;
+  }
+
+  private buildFlight(): Float32Array {
+    const D = JourneyCamera.FSTEP, N = Math.ceil(this.LEN / D) + 1;
+    const raw = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { const q = this.trailAt(i * D); raw.set(q, i * 3); }
+    const blur = (src: Float32Array, comps: number[], sig: (i: number) => number) => {
+      const out = src.slice();
+      for (let i = 0; i < N; i++) {
+        const sg = Math.max(0.5, sig(i) / D), R = Math.ceil(sg * 3);
+        if (R < 1) continue;
+        const acc = [0, 0, 0]; let wsum = 0;
+        for (let k = -R; k <= R; k++) {
+          const j = clamp(i + k, 0, N - 1), w = Math.exp(-(k * k) / (2 * sg * sg));
+          for (const c of comps) acc[c] += src[j * 3 + c] * w;
+          wsum += w;
+        }
+        for (const c of comps) out[i * 3 + c] = acc[c] / wsum;
+      }
+      return out;
+    };
+    // two passes for a curvature that changes gently as well as a heading that does
+    const sig = (i: number) => this.sigmaAt(i * D) * 0.72;
+    let F = blur(blur(raw, [0, 2], sig), [0, 2], sig);
+    // height: never below the trail or the ground under the new line, then eased so the drone doesn't bob
+    const h = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const x = F[i * 3], z = F[i * 3 + 2];
+      h[i * 3 + 1] = Math.max(raw[i * 3 + 1], this.terrain.groundAt(x, z));
+    }
+    const hs = blur(blur(h, [1], (i) => this.sigmaAt(i * D) * 0.5), [1], (i) => this.sigmaAt(i * D) * 0.5);
+    for (let i = 0; i < N; i++) F[i * 3 + 1] = Math.max(hs[i * 3 + 1], h[i * 3 + 1] - 6);
+    F = blur(F, [1], (i) => Math.min(60, this.sigmaAt(i * D) * 0.3));
+    return F;
+  }
+
+  /** A point on the drone line at trail arc length s. */
+  flightAt(s: number): Vec3 {
+    const D = JourneyCamera.FSTEP, N = this.F.length / 3;
+    const u = clamp(s, 0, this.LEN) / D, i = Math.min(N - 2, Math.floor(u)), t = u - i, F = this.F;
+    return [lerp(F[i * 3], F[i * 3 + 3], t), lerp(F[i * 3 + 1], F[i * 3 + 4], t), lerp(F[i * 3 + 2], F[i * 3 + 5], t)];
   }
 
   /** 0 away from the hut, 1 at the Base stop: the establishing shot. */
@@ -87,17 +145,12 @@ export class JourneyCamera {
     return V.lerp(this.pts[lo], this.pts[hi], t);
   }
 
-  private trailSmooth(s: number, w: number): Vec3 {
-    let a: Vec3 = [0, 0, 0];
-    const K = 7;
-    for (let k = -K; k <= K; k++) a = V.add(a, this.trailAt(s + (w * k) / K));
-    return V.mul(a, 1 / (2 * K + 1));
-  }
-
   private eyeH(s: number) {
     const { sShore, sBase, sRidge, LEN } = this;
     const cross0 = sShore + 0.08 * (sBase - sShore), cross1 = sBase - 0.12 * (sBase - sShore);
-    let h = lerp(1.8, 180, sm(sShore * 0.7, cross0, s));
+    // walking height at the lake, then rising gently as the ground falls away below the outlet: high enough to
+    // read the valley, low enough to feel the ground
+    let h = lerp(1.8, 95, sm(150, cross0 + 900, s));
     h = lerp(h, 8, sm(cross1, sBase, s));
     h = lerp(h, 8, sm(sRidge, LEN, s));
     // low over the roofs of Zermatt
@@ -127,27 +180,35 @@ export class JourneyCamera {
     const { sShore, sBase, sRidge, LEN, C0, F0, SUMMIT, PITCH } = this;
     const g0 = (x: number, z: number) => this.terrain.groundAt(x, z);
     const s = this.arcAt(p);
-    const smW = s < 30 ? 3 : lerp(3, 60, sm(sShore, sShore + 400, s)) * lerp(1, 0.4, sm(sBase - 200, sBase + 200, s));
     const ridgeK = sm(sBase - 150, sBase + 250, s) * (1 - sm(0.93, 1.0, p));
     const upK = sm(sRidge, LEN, s);
-    let pos = this.trailSmooth(s - 60 * ridgeK, smW);
+    let pos = this.flightAt(s - (60 + 70 * sm(sRidge, LEN, s)) * ridgeK);
     pos[1] += this.eyeH(s);
     if (ridgeK > 0) {
       // follow camera: ~60 m behind the climber on the crest, 30-40 m above, nudged to the open side
-      const hk = this.trailSmooth(s, smW), th = V.sub(this.trailAt(s + 30), this.trailAt(s - 30));
+      const hk = this.flightAt(s), th = V.sub(this.flightAt(s + 60), this.flightAt(s - 60));
       const tl = Math.hypot(th[0], th[2]) || 1, L: Vec3 = [-th[2] / tl, 0, th[0] / tl];
       let gl = 0, gr = 0;
       for (const d of [25, 50, 80]) { gl += g0(pos[0] + L[0] * d, pos[2] + L[2] * d); gr += g0(pos[0] - L[0] * d, pos[2] - L[2] * d); }
       pos = V.add(pos, V.mul(L, 14 * clamp((gr - gl) / 60, -1, 1) * ridgeK));
-      pos[1] = lerp(pos[1], Math.max(hk[1] + 32 + 8 * upK, g0(pos[0], pos[2]) + 25), ridgeK);
+      // near the top, stand further off the crest so the face never fills the frame
+      pos[1] = lerp(pos[1], Math.max(hk[1] + 32 + 40 * upK, g0(pos[0], pos[2]) + 25 + 20 * upK), ridgeK);
+      // the summit pyramid is steep: step out from the face (horizontally away from the top) so the ridge line
+      // and the sky stay in the frame
+      const out = sm(sRidge - 200, LEN - 250, s) * ridgeK;
+      if (out > 0) {
+        const aw = V.norm([pos[0] - SUMMIT[0], 0, pos[2] - SUMMIT[2]]);
+        pos = V.add(pos, V.mul(aw, 230 * out));
+        pos[1] += 70 * out;
+      }
     }
     const blend0 = 1 - sm(0, 30, s);
-    const p0 = this.trailSmooth(0, 3);
+    const p0 = this.flightAt(0);
     pos = V.add(pos, V.mul(V.sub(C0, [p0[0], p0[1] + this.eyeH(0), p0[2]]), blend0));
 
     const tk = this.townK(s);
-    const la = lerp(lerp(25, 450, sm(sShore, sShore + 600, s)) * lerp(1, 0.25, sm(sBase - 300, sBase, s)), 110, tk);
-    const ahead = V.sub(this.trailSmooth(s + la, la * 0.5), this.trailSmooth(Math.max(0, s - la * 0.3), la * 0.5));
+    const la = Math.max(lerp(60, 320, sm(30, sShore + 260, s)), lerp(lerp(25, 450, sm(sShore, sShore + 600, s)) * lerp(1, 0.25, sm(sBase - 300, sBase, s)), 170, tk));
+    const ahead = V.sub(this.flightAt(s + la), this.flightAt(Math.max(0, s - la * 0.6)));
     let tan = V.norm(ahead);
     tan[1] *= lerp(0.3, 0.6, sm(sBase, sRidge, s));
     tan = V.norm(tan);
@@ -162,10 +223,20 @@ export class JourneyCamera {
       return [(d[0] / hz) * Math.cos(pit), Math.sin(pit), (d[2] / hz) * Math.cos(pit)];
     };
     dir = capPitch(dir, Math.max(PITCH + 0.01, lerp(0.16, 0.42, onRidge)));
+    // coming down off the slope above Zermatt, look out over the roofs to the church, the way you see the village
+    // from the path, then turn back down the street as you reach the first houses
+    if (this.church) {
+      const k = sm(this.sTown0 - 1900, this.sTown0 - 1100, s) * (1 - sm(this.sTown0 - 520, this.sTown0 + 200, s));
+      if (k > 0) {
+        const c = this.church, toC = V.norm(V.sub(c, pos));
+        const look = capPitch(toC, -0.12);
+        dir = V.norm(V.lerp(dir, look, 0.85 * k * k * (3 - 2 * k)));
+      }
+    }
     {
       const rk2 = sm(sBase - 150, sBase + 250, s) * (1 - sm(0.93, 1.0, p));
       if (rk2 > 0) {
-        const tgt = V.lerp(this.trailAt(s + 60), this.trailAt(s + 250), 0.5);
+        const tgt = this.flightAt(s + 160);
         dir = V.norm(V.lerp(dir, V.norm(V.sub(tgt, pos)), rk2));
       }
     }
@@ -181,10 +252,14 @@ export class JourneyCamera {
       dir = V.norm(V.lerp(dir, V.norm(V.sub(V.lerp(H, SUMMIT, 0.085), pos)), e));
     }
     dir = capPitch(dir, lerp(0.3, 0.05, sm(0.9, 0.97, p)));
-    const turn = sm(0.93, 1.0, p);
+    const turn = sm(LEN - 700, LEN, s);
     if (turn > 0) {
+      // swing round by angle, not by blending vectors: an even pan instead of one that bunches up mid-turn
       const yaw = Math.atan2(C0[2] - SUMMIT[2], C0[0] - SUMMIT[0]) + (this.reduceMotion ? 0 : Math.sin(time * 0.05) * 0.35 * turn);
-      dir = V.norm(V.lerp(dir, V.norm([Math.cos(yaw), -0.2, Math.sin(yaw)]), turn));
+      const y0 = Math.atan2(dir[2], dir[0]), p0 = Math.asin(clamp(dir[1], -1, 1)), p1 = Math.asin(-0.2 / Math.hypot(1, 0.2));
+      let dy = yaw - y0; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      const yy = y0 + dy * turn, pp = lerp(p0, p1, turn);
+      dir = [Math.cos(yy) * Math.cos(pp), Math.sin(pp), Math.sin(yy) * Math.cos(pp)];
     }
     let g = -1e9;
     for (const [ox, oz] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) g = Math.max(g, g0(pos[0] + ox, pos[2] + oz));

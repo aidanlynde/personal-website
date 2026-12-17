@@ -1,110 +1,152 @@
-// The single progress value that drives everything. The page alternates travel and reading: each chapter (see
-// chapters.ts) is a `gap` of empty scroll where the camera flies, then a panel that pins for `read` of scroll
-// while the camera all but holds. Arrival and departure points become knots, and a monotone cubic through them
-// maps scroll to camera progress: the camera eases out of every stop and into the next, with no stop-start
-// pulsing and no jump in speed. All scroll units are viewport-height percent.
+// The single progress value that drives everything: scroll -> distance along the trail.
+// The walk never stops. Between chapters the camera moves at a cruising pace set by the ground it covers (slow
+// at the lake where the eye is at walking height, the pace of the Zermatt flythrough elsewhere, a little quicker
+// on the long open stretches where it is higher up); while a chapter's panel is up it keeps walking at reading
+// pace. Every change of speed is smoothed over most of a screen of scroll, so there is no stop-start pulsing.
+// The gap of scroll between chapters is derived from the distance between them, so the pace stays even when a
+// chapter moves. All scroll units are viewport-height percent (vh).
 import type { JourneyCamera } from './camera';
 
-export type Anchor = 'lake' | 'shore' | 'town' | 'townOut' | 'base' | 'ridge' | 'summit';
+/** Landmarks along the trail in metres: the OpenStreetMap route (osm.json trailMarks; world.ts warns if the
+ *  loaded trail disagrees). Chapters are placed relative to these. */
+export const MARKS = {
+  shore: 236, findeln: 5859, town0: 9216, church: 9783, town1: 10685, furi: 13012, schwarzsee: 16137, hirli: 17585,
+  base: 20387, ridge: 21471, end: 22817,
+};
 
-/** A camera position: an anchor on the trail plus metres along it (negative = before it), or a fraction of the
- *  way between two anchors. */
-export type CamAt = { at: Anchor; m?: number } | { between: [Anchor, Anchor]; f: number };
+/** Cruising pace in metres of trail per vh of scroll, by distance along the trail (linear between points). */
+const CRUISE: [number, number][] = [
+  [0, 0.55], // at the lake, eye at walking height: a stroll
+  [MARKS.shore, 0.8],
+  [1000, 1.8], // lifting off over the outlet
+  [2200, 3.4], // the 5-Seenweg past Grindjisee and Grünsee: the village's pace
+  [MARKS.findeln, 3.6],
+  [MARKS.town0 - 1900, 3.5],
+  [MARKS.town0 - 900, 3.0], // looking out over the village on the way down
+  [MARKS.town0, 3.1], // the village: the reference pace
+  [MARKS.town1, 3.3],
+  [MARKS.town1 + 800, 4.4], // up the valley to Furi and under the lifts to Schwarzsee
+  [MARKS.schwarzsee - 400, 4.2],
+  [MARKS.schwarzsee + 300, 3.4], // the lake and its chapel
+  [MARKS.hirli, 3.8], // the switchbacks up the Hörnli ridge
+  [MARKS.base - 900, 3.4],
+  [MARKS.base, 2.6], // the hut
+  [MARKS.ridge, 2.4], // up the ridge, close to the rock
+  [MARKS.end, 1.8],
+];
+
+export function cruiseAt(s: number) {
+  if (s <= CRUISE[0][0]) return CRUISE[0][1];
+  for (let i = 1; i < CRUISE.length; i++) {
+    const [s1, v1] = CRUISE[i];
+    if (s <= s1) { const [s0, v0] = CRUISE[i - 1]; return v0 + ((v1 - v0) * (s - s0)) / Math.max(1e-6, s1 - s0); }
+  }
+  return CRUISE[CRUISE.length - 1][1];
+}
+
+/** vh of scroll to walk from s0 to s1 at cruising pace */
+function travelVh(s0: number, s1: number) {
+  let t = 0;
+  const step = 5;
+  for (let s = s0; s < s1; s += step) t += Math.min(step, s1 - s) / cruiseAt(s + step / 2);
+  return t;
+}
 
 export type ChapterSpec = {
   id: string;
-  /** empty scroll before the panel arrives, while the camera travels */
-  gap: number;
-  /** scroll the panel stays pinned for */
+  /** metres along the trail where the panel pins */
+  at: number;
+  /** scroll the panel stays pinned for (vh) */
   read: number;
-  /** where the camera is when the panel pins */
-  cam: CamAt;
-  /** where it is when the panel releases: `end`, or `drift` metres on from `cam` (default: a slow 15 m) */
-  end?: CamAt;
-  drift?: number;
+  /** metres walked while it is pinned (reading pace; 0 holds the view) */
+  walk: number;
 };
 
 export type Timeline = {
   /** scroll offset in viewport-height percent (scrollY / innerHeight * 100) -> camera progress p */
   p(x: number): number;
+  /** distance along the trail at a scroll offset */
+  s(x: number): number;
   /** total scroll length in the same units (document height minus one viewport) */
   max: number;
   /** each chapter's start offset in the document, in the same units */
   starts: number[];
 };
 
-function anchorS(jc: JourneyCamera, a: Anchor) {
-  const f = jc.stopF, L = jc.LEN;
-  switch (a) {
-    case 'lake': return 0;
-    case 'shore': return f[1] * L;
-    case 'town': return jc.sTown0;
-    case 'townOut': return jc.sTown1;
-    case 'base': return f[2] * L;
-    case 'ridge': return f[3] * L;
-    case 'summit': return L;
-  }
-}
-
-function camP(jc: JourneyCamera, c: CamAt) {
-  if ('between' in c) {
-    const a = anchorS(jc, c.between[0]), b = anchorS(jc, c.between[1]);
-    return jc.pAt(a + (b - a) * c.f);
-  }
-  if (c.at === 'summit' && !c.m) return 1;
-  if (c.at === 'lake' && !c.m) return 0;
-  return jc.pAt(Math.min(jc.LEN, Math.max(0, anchorS(jc, c.at) + (c.m ?? 0))));
-}
-
-/** Fritsch-Carlson monotone cubic Hermite through (xs, ys). */
-function monotone(xs: number[], ys: number[]) {
-  const n = xs.length;
-  if (n < 2) return () => ys[0] ?? 0;
-  const d: number[] = [], m: number[] = new Array(n).fill(0);
-  for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / Math.max(1e-9, xs[i + 1] - xs[i]));
-  m[0] = d[0]; m[n - 1] = d[n - 2];
-  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
-  for (let i = 0; i < n - 1; i++) {
-    if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; }
-    const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
-    if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
-  }
-  return (x: number) => {
-    if (x <= xs[0]) return ys[0];
-    if (x >= xs[n - 1]) return ys[n - 1];
-    let i = 0;
-    while (x > xs[i + 1]) i++;
-    const h = xs[i + 1] - xs[i], t = (x - xs[i]) / h, t2 = t * t, t3 = t2 * t;
-    return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * m[i + 1];
-  };
-}
-
 /** Chapter layout in scroll units, independent of the camera (the overlay needs it before the world loads).
- *  A chapter's section is its gap (a spacer) followed by read + 100 (the pinned panel); starts are where each
- *  panel pins. */
+ *  A chapter's section is its gap (a spacer) followed by read + 100 (the pinned panel and its exit); starts are
+ *  where each panel pins. Gaps come from the distance to walk at cruising pace. */
 export function layout(chapters: ChapterSpec[]) {
-  const starts: number[] = [];
-  let acc = 0;
-  for (const c of chapters) { acc += c.gap; starts.push(acc); acc += c.read + 100; }
-  return { starts, max: acc - 100 };
+  const starts: number[] = [], gaps: number[] = [];
+  let acc = 0, prevEnd = 0;
+  chapters.forEach((c, i) => {
+    // the walk from the previous panel's release to this one's pin spans its 100 vh exit plus this gap
+    const gap = i === 0 ? 0 : Math.max(90, Math.round(travelVh(prevEnd, c.at) - 100));
+    gaps.push(gap);
+    acc += gap; starts.push(acc); acc += c.read + 100;
+    prevEnd = c.at + c.walk;
+  });
+  return { starts, gaps, max: acc - 100 };
 }
 
 export function buildTimeline(chapters: ChapterSpec[], jc: JourneyCamera): Timeline {
   const { starts, max } = layout(chapters);
-  const xs: number[] = [], ys: number[] = [];
-  const knot = (x: number, p: number) => {
-    x = Math.min(max, x);
-    if (xs.length && x <= xs[xs.length - 1]) { ys[ys.length - 1] = Math.max(ys[ys.length - 1], p); return; }
-    xs.push(x); ys.push(p);
+  const N = Math.ceil(max) + 1;
+  const S = new Float64Array(N);
+  const LEN = jc.LEN;
+  // 1. the raw walk, a value per vh: reading pace inside each panel, cruising pace (shaped by cruiseAt) between
+  const fill = (x0: number, x1: number, s0: number, s1: number, cruise: boolean) => {
+    const a = Math.max(0, Math.round(x0)), b = Math.min(N - 1, Math.round(x1));
+    if (b <= a) return;
+    if (!cruise || s1 <= s0) { for (let x = a; x <= b; x++) S[x] = s0 + ((s1 - s0) * (x - a)) / (b - a); return; }
+    // time-at-cruise from s0 to each point, normalised, then inverted onto the grid
+    const ss: number[] = [s0], ts: number[] = [0];
+    for (let s = s0; s < s1;) { const ds = Math.min(4, s1 - s); ts.push(ts[ts.length - 1] + ds / cruiseAt(s + ds / 2)); s += ds; ss.push(s); }
+    const T = ts[ts.length - 1];
+    let j = 0;
+    for (let x = a; x <= b; x++) {
+      const t = (T * (x - a)) / (b - a);
+      while (j < ts.length - 2 && ts[j + 1] < t) j++;
+      const f = (t - ts[j]) / Math.max(1e-9, ts[j + 1] - ts[j]);
+      S[x] = ss[j] + (ss[j + 1] - ss[j]) * Math.min(1, Math.max(0, f));
+    }
   };
-  if (starts[0] > 0) knot(0, 0);
+  let px = 0, ps = 0;
   chapters.forEach((c, i) => {
-    const a = camP(jc, c.cam);
-    const b = c.end ? camP(jc, c.end) : jc.pAt(Math.min(jc.LEN, jc.arcAt(a) + (c.drift ?? 15)));
-    knot(starts[i], a);
-    knot(starts[i] + c.read, b);
+    const at = Math.min(LEN, c.at), end = Math.min(LEN, c.at + c.walk);
+    if (i > 0) fill(px, starts[i], ps, at, true);
+    fill(starts[i], starts[i] + c.read, at, end, false);
+    px = starts[i] + c.read; ps = end;
   });
-  // never run backwards, even if two anchors are listed out of order
-  for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i], ys[i - 1]);
-  return { p: monotone(xs, ys), max, starts };
+  if (px < N - 1) fill(px, N - 1, ps, ps, false);
+
+  // 2. smooth the speed (three box passes ~ a gaussian over most of a screen of scroll), then integrate again,
+  //    rescaled so the walk still ends where it should
+  let v = new Float64Array(N);
+  for (let x = 1; x < N; x++) v[x] = S[x] - S[x - 1];
+  const R = 34;
+  for (let pass = 0; pass < 3; pass++) {
+    const o = new Float64Array(N);
+    const src = v;
+    const at = (k: number) => src[Math.min(N - 1, Math.max(1, k))];
+    let acc = 0;
+    for (let k = -R; k <= R; k++) acc += at(1 + k);
+    for (let x = 1; x < N; x++) { o[x] = acc / (2 * R + 1); acc += at(x + R + 1) - at(x - R); }
+    v = o;
+  }
+  const total = S[N - 1] - S[0];
+  let sum = 0;
+  for (let x = 1; x < N; x++) sum += v[x];
+  const k = sum > 0 ? total / sum : 1;
+  const out = new Float64Array(N);
+  out[0] = S[0];
+  for (let x = 1; x < N; x++) out[x] = Math.min(LEN, out[x - 1] + v[x] * k);
+
+  const sAt = (x: number) => {
+    if (x <= 0) return out[0];
+    if (x >= N - 1) return out[N - 1];
+    const i = Math.floor(x), f = x - i;
+    return out[i] + (out[i + 1] - out[i]) * f;
+  };
+  return { s: sAt, p: (x: number) => jc.pAt(sAt(x)), max, starts };
 }

@@ -5,3 +5,18 @@ body:has(main[data-journey]) {
   background: #e3e0d6;
   overscroll-behavior-y: none;
 }
+
+/* drag to look: the scene is grabbable; cards keep normal cursors */
+main[data-journey] {
+  cursor: grab;
+  /* vertical swipes scroll; sideways ones are free for looking around */
+  touch-action: pan-y;
+}
+main[data-journey] article {
+  cursor: auto;
+}
+html[data-jdrag='1'],
+html[data-jdrag='1'] * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}

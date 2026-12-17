@@ -348,7 +348,9 @@ in vec3 aPos; in float aFlip; in float aKind;
 uniform vec3 uRight, uUp;
 out vec2 vUv; out float vDepth; flat out float vKind; out vec3 vW;
 void main(){
-  vec2 size = aKind < 0.5 ? vec2(3.0) : vec2(11.0, 8.0);   // a touch over life size, to read at distance
+  // a touch over life size, to read at distance
+  vec2 size = aKind < 0.5 ? vec2(3.0) : aKind < 1.5 ? vec2(11.0, 8.0) : aKind < 2.5 ? vec2(2.6) : aKind < 3.5 ? vec2(2.4)
+            : aKind < 4.5 ? vec2(7.0, 3.6) : aKind < 5.5 ? vec2(4.6, 2.8) : aKind < 6.5 ? vec2(2.2, 1.6) : vec2(15.0, 6.0);
   vUv = vec2(aFlip < 0.0 ? 1.0 - uv.x : uv.x, uv.y);
   vKind = aKind;
   vec3 w = aPos + uRight * position.x * size.x + uUp * position.y * size.y;
@@ -378,6 +380,66 @@ void main(){
     d = min(d, seg(p, vec2(0.10, 0.10), vec2(0.93, 0.06)) - 0.022);
     d = min(d, seg(p, vec2(0.62, 0.53), vec2(0.30, 0.11)) - 0.014);
     ink = step(d, 0.0);
+  } else if (vKind > 1.5) {
+    if (vKind < 2.5) {
+      if (uWinter > 0.5) discard;
+      // a hiker with a pack and poles, mid-stride
+      float d = length(p - vec2(0.5, 0.88)) - 0.07;
+      d = min(d, seg(p, vec2(0.5, 0.78), vec2(0.5, 0.46)) - 0.07);
+      d = min(d, length((p - vec2(0.36, 0.66)) / vec2(0.09, 0.13)) - 1.0);
+      d = min(d, seg(p, vec2(0.5, 0.46), vec2(0.62, 0.05)) - 0.05);
+      d = min(d, seg(p, vec2(0.5, 0.46), vec2(0.38, 0.05)) - 0.05);
+      ink = step(d, 0.0);
+      line = step(seg(p, vec2(0.58, 0.66), vec2(0.76, 0.02)), 0.014);
+    } else if (vKind < 3.5) {
+      if (uWinter > 0.5) discard;
+      // a climber on the rock, reaching up; the rope trails below
+      float d = length(p - vec2(0.48, 0.8)) - 0.08;
+      d = min(d, seg(p, vec2(0.48, 0.7), vec2(0.45, 0.42)) - 0.07);
+      d = min(d, seg(p, vec2(0.48, 0.66), vec2(0.7, 0.96)) - 0.04);
+      d = min(d, seg(p, vec2(0.46, 0.64), vec2(0.24, 0.5)) - 0.04);
+      d = min(d, seg(p, vec2(0.45, 0.42), vec2(0.66, 0.24)) - 0.05);
+      d = min(d, seg(p, vec2(0.45, 0.42), vec2(0.3, 0.05)) - 0.05);
+      ink = step(d, 0.0);
+      line = step(seg(p, vec2(0.45, 0.42), vec2(0.15, 0.0)), 0.012);
+    } else if (vKind < 4.5) {
+      // a horse carriage: the horse in front, the coach with its roof and two wheels
+      float d = length((p - vec2(0.2, 0.56)) / vec2(0.14, 0.1)) - 1.0;                 // horse's body
+      d = min(d, seg(p, vec2(0.3, 0.6), vec2(0.38, 0.86)) - 0.035);                     // neck
+      d = min(d, seg(p, vec2(0.36, 0.86), vec2(0.42, 0.8)) - 0.035);                    // head
+      d = min(d, min(seg(p, vec2(0.12, 0.5), vec2(0.1, 0.05)), seg(p, vec2(0.28, 0.5), vec2(0.3, 0.05))) - 0.025);
+      d = min(d, max(abs(p.x - 0.7) - 0.24, abs(p.y - 0.62) - 0.22));                    // coach
+      ink = step(d, 0.0);
+      float wh = min(abs(length((p - vec2(0.56, 0.2)) / vec2(1.0, 1.95)) - 0.08), abs(length((p - vec2(0.86, 0.2)) / vec2(1.0, 1.95)) - 0.08));
+      line = step(wh, 0.02);
+      // windows stay paper
+      if (abs(p.x - 0.7) < 0.17 && abs(p.y - 0.7) < 0.08 && fract(p.x * 6.0) > 0.25) ink = 0.0;
+    } else if (vKind < 5.5) {
+      // one of Zermatt's little electric taxis: a box on small wheels, a window band
+      float d = max(abs(p.x - 0.5) - 0.44, abs(p.y - 0.55) - 0.33);
+      ink = step(d, 0.0) * 0.0;
+      line = step(abs(d), 0.04);
+      line = max(line, step(abs(p.y - 0.68), 0.06) * step(abs(p.x - 0.5), 0.38));
+      ink = max(ink, step(length((p - vec2(0.24, 0.16)) / vec2(1.0, 1.6)), 0.09));
+      ink = max(ink, step(length((p - vec2(0.76, 0.16)) / vec2(1.0, 1.6)), 0.09));
+    } else if (vKind < 6.5) {
+      if (uWinter > 0.5) discard;
+      // a Valais blacknose sheep: a white fleece outlined, black face and legs
+      float body = length((p - vec2(0.45, 0.55)) / vec2(0.34, 0.27)) - 1.0;
+      line = step(abs(body), 0.12);
+      float d = length((p - vec2(0.84, 0.62)) / vec2(0.11, 0.15)) - 1.0;
+      d = min(d, min(seg(p, vec2(0.28, 0.35), vec2(0.28, 0.02)), seg(p, vec2(0.62, 0.35), vec2(0.62, 0.02))) - 0.045);
+      ink = step(d, 0.0);
+    } else {
+      // the Air Zermatt helicopter: cabin, tail boom, rotor
+      float d = length((p - vec2(0.36, 0.42)) / vec2(0.2, 0.2)) - 1.0;
+      d = min(d, seg(p, vec2(0.5, 0.46), vec2(0.94, 0.52)) - 0.04);
+      d = min(d, seg(p, vec2(0.92, 0.48), vec2(0.96, 0.7)) - 0.03);
+      d = min(d, seg(p, vec2(0.36, 0.62), vec2(0.36, 0.74)) - 0.02);
+      ink = step(d, 0.0);
+      line = step(abs(p.y - 0.76), 0.02) * step(abs(p.x - 0.38), 0.36);
+      line = max(line, step(abs(p.y - 0.13), 0.02) * step(abs(p.x - 0.36), 0.22));
+    }
   } else {
     if (uWinter > 0.5) discard;
     // a paraglider: the canopy's arc, its lines, the pilot
@@ -461,6 +523,7 @@ uniform vec3 uPaper; uniform vec3 uInkY, uInkO, uInkB, uInkK;
 uniform vec2 uReg[4];
 uniform float uTwoInk;
 uniform vec4 uPlates;   // print-run intro: how far each plate has printed, 0..1
+uniform float uBlur;    // reading: the image softens (radius in px) while the paper grain stays sharp
 layout(location = 0) out highp vec4 oColor;
 ${NOISE}
 
@@ -472,7 +535,18 @@ float plate(int i, vec2 uv){
   float slide = pow(1.0 - vis, 3.0) * 90.0;
   // each stone sits slightly off register and its ink spreads irregularly at the edges
   vec2 wob = (vec2(vnoise(uv * 9.0 + float(i) * 3.7), vnoise(uv * 9.0 + float(i) * 5.1 + 2.0)) - 0.5) * 2.2 * uPx / uRes;
-  vec4 p = texture(tPlates, uv + (uReg[i] * uDrift + dir * slide) * uPx / uRes + wob);
+  vec2 at = uv + (uReg[i] * uDrift + dir * slide) * uPx / uRes + wob;
+  vec4 p = texture(tPlates, at);
+  if (uBlur > 0.05) {
+    // a soft disc: the centre and two rings of taps
+    vec2 r = uBlur * uPx / uRes;
+    vec4 acc = p;
+    for (int k = 0; k < 10; k++) {
+      float a = float(k) * 2.39996, d = k < 4 ? 0.45 : 1.0;
+      acc += texture(tPlates, at + vec2(cos(a), sin(a)) * r * d);
+    }
+    p = acc / 11.0;
+  }
   return (i == 0 ? p.x : i == 1 ? p.y : i == 2 ? p.z : p.w) * smoothstep(0.0, 0.4, vis);
 }
 
@@ -510,7 +584,7 @@ void main(){
   float o = crayon(plate(1, vUv), px, 7.9);
   float b = crayon(plate(2, vUv), px, 4.2);
   float k = crayon(plate(3, vUv), px, 9.6);
-  k = max(k, edges(vUv + uReg[3] * uDrift * uPx / uRes) * 0.92 * smoothstep(0.6, 1.0, uPlates.w));
+  k = max(k, edges(vUv + uReg[3] * uDrift * uPx / uRes) * 0.92 * smoothstep(0.6, 1.0, uPlates.w) * (1.0 - smoothstep(0.0, 3.0, uBlur)));
 
   vec3 inkY = uInkY, inkO = uInkO, inkB = uInkB, inkK = uInkK;
   if (uTwoInk > 0.5) { inkY = mix(vec3(1.0), uInkO, 0.45); inkK = uInkB * uInkO; }   // two stones: slate + pine
@@ -525,4 +599,159 @@ void main(){
   c *= 1.0 - (fib - 0.5) * 0.06;
   c *= 1.0 - (h21(px + fract(uTime * 0.0)) - 0.5) * 0.035;
   oColor = vec4(c, 1.0);
+}`;
+
+// ---------------------------------------------------------------- real buildings (osm.ts footprints)
+// aFac = (metres along the wall, metres above the highest ground under the building); aRoof: 0 wall, 1 roof, 2 gable
+// kinds: 0 chalet, 1 plastered stone (hotels, church nave), 2 tower, 3 granary on stilts, 4 station, 5 the hut
+export const FOOT_VERT = /* glsl */ `
+in vec3 aFac; in float aKind; in float aRoof;
+out vec3 vN; out float vDepth; out vec3 vViewN; out vec3 vW; out vec3 vF; flat out float vKind; flat out float vRoof;
+void main(){
+  vF = aFac; vKind = aKind; vRoof = aRoof; vN = normal;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vW = w.xyz;
+  vViewN = mat3(viewMatrix) * normal;
+  vec4 v = viewMatrix * w; vDepth = -v.z;
+  gl_Position = projectionMatrix * v;
+}`;
+
+export const FOOT_FRAG = /* glsl */ `
+precision highp float;
+in vec3 vN; in float vDepth; in vec3 vViewN; in vec3 vW; in vec3 vF; flat in float vKind; flat in float vRoof;
+uniform vec3 uSun; uniform float uClip, uWinter;
+${OUT}
+float band(float c, float a, float b){ return step(a, c) * step(c, b); }
+float stripes(float c, float w){ float d = abs(fract(c) - 0.5); float f = fwidth(c); return 1.0 - smoothstep(w - f, w + f, 0.5 - d); }
+void main(){
+  if (uClip > 0.5 && vW.y < 0.0) discard;
+  vec3 n = normalize(vN);
+  float lam = dot(n, uSun);
+  bool lit = lam > -0.45;
+  float far = smoothstep(90.0, 300.0, vDepth);
+  vec4 P;
+  if (vRoof > 0.5 && vRoof < 1.5) {
+    bool flatRoof = n.y > 0.97;
+    bool roofLit = lam > 0.15;
+    if (uWinter > 0.5) P = roofLit ? vec4(0.0) : vec4(0.0, 0.0, 0.35, 0.04);
+    else if (vKind > 1.5 && vKind < 2.5) P = vec4(0.0, 0.0, 0.25, 0.75);          // the spire: dark slate
+    else P = roofLit ? vec4(0.0, 0.0, 0.2, 0.16) : vec4(0.0, 0.0, 0.55, 0.34);    // Valais gneiss slabs
+    if (!flatRoof) {
+      // slabs laid in courses up the slope
+      float course = stripes(vF.y / 0.6, 0.1) * (1.0 - smoothstep(60.0, 220.0, vDepth));
+      P.w = max(P.w, course * (uWinter > 0.5 ? 0.15 : 0.4));
+    } else if (uWinter < 0.5) P = vec4(0.0, 0.0, 0.3, 0.1);
+  } else {
+    float u = vF.x, y = vF.y;
+    bool gable = vRoof > 1.5;
+    vec4 plaster = lit ? vec4(0.0) : vec4(0.0, 0.0, 0.26, 0.0);
+    vec4 wood = lit ? vec4(0.0, 0.42, 0.22, 0.3) : vec4(0.0, 0.5, 0.5, 0.46);     // larch, burnt dark by the sun
+    vec4 dark = lit ? vec4(0.0, 0.28, 0.3, 0.42) : vec4(0.0, 0.38, 0.5, 0.55);
+    if (vKind < 0.5) {
+      // chalet: a whitewashed stone ground floor, larch above, a window per bay, balconies on the timber floors
+      bool timber = gable || y > 3.0;
+      P = timber ? wood : plaster;
+      if (!gable) {
+        float fy = y < 3.0 ? y / 3.0 : (y - 3.0) / 2.7;
+        float win = band(fract(u / 3.1 + 0.5), 0.36, 0.64) * band(fract(fy), 0.3, 0.76);
+        float balcony = y > 3.0 ? band(fract(fy), 0.0, 0.13) : 0.0;
+        P.w = max(P.w, win * 0.72 * (1.0 - far));
+        P.w = max(P.w, balcony * 0.6 * (1.0 - far * 0.6));
+        if (timber) P.w = max(P.w, stripes(y / 0.32, 0.06) * 0.18 * (1.0 - far));
+      } else P.w = max(P.w, stripes(u / 0.3, 0.06) * 0.2 * (1.0 - far));
+    } else if (vKind < 1.5) {
+      // hotels and the nave: plaster, tall windows in a grid, shutters dark at the sides
+      P = plaster;
+      if (!gable) {
+        float bx = fract(u / 3.6 + 0.5), fl = fract(y / 3.3);
+        float win = band(bx, 0.38, 0.62) * band(fl, 0.28, 0.8);
+        float shut = (band(bx, 0.3, 0.37) + band(bx, 0.63, 0.7)) * band(fl, 0.28, 0.8);
+        P.w = max(P.w, win * 0.62 * (1.0 - far));
+        P.z = max(P.z, shut * 0.45 * (1.0 - far));
+      }
+    } else if (vKind < 2.5) {
+      // the bell tower: plaster, the clock face and louvres up top
+      P = plaster;
+      float top = band(y, 22.0, 27.0) * band(fract(u / 6.8 + 0.5), 0.3, 0.7);
+      P.w = max(P.w, top * 0.85);
+    } else if (vKind < 3.5) {
+      // a Mazot: blackened larch on stone stilts (the gap under it is the dark band at the bottom)
+      P = gable ? dark : (y < 1.3 ? vec4(0.0, 0.0, 0.7, 0.85) : dark);
+      if (y < 1.3 && y > 0.6) P = plaster;                      // the round stone discs
+      P.w = max(P.w, stripes(y / 0.28, 0.08) * 0.3 * (1.0 - far));
+    } else if (vKind < 4.5) {
+      // stations: long glazing bands
+      P = plaster;
+      P.w = max(P.w, band(fract(y / 4.0), 0.25, 0.75) * 0.5 * (1.0 - far));
+    } else {
+      // the Hörnli hut: a stone plinth, three storeys of grey timber cladding, small square windows
+      P = y < 3.2 ? (lit ? vec4(0.0, 0.0, 0.18, 0.08) : vec4(0.0, 0.0, 0.45, 0.2)) : wood;
+      float win = band(fract(u / 2.6 + 0.5), 0.4, 0.62) * band(fract(y / 2.9), 0.35, 0.68) * step(3.2, y);
+      P.w = max(P.w, win * 0.8 * (1.0 - far * 0.5));
+      P.w = max(P.w, stripes(u / 0.4, 0.05) * 0.15 * (1.0 - far) * step(3.2, y));
+    }
+  }
+  oPlates = P;
+  writeGeo(vViewN, vDepth);
+}`;
+
+// ---------------------------------------------------------------- ink lines and dots (paths, cables, rail, cabins)
+// Drawn with MAX blending: they only ever add key ink to the plates, and their geo output (-60000 depth, zero
+// normal) leaves the scene's geometry buffer as it is, so they get no outline of their own.
+export const LINE_VERT = /* glsl */ `
+in float aInk; in float aDash;
+out float vInk; out float vDash; out float vDepth; out float vY;
+void main(){
+  vInk = aInk; vDash = aDash;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vY = w.y;
+  vec4 v = viewMatrix * w; vDepth = -v.z;
+  gl_Position = projectionMatrix * v;
+  gl_Position.z -= 0.0004 * gl_Position.w;     // a hair toward the eye so the ground never swallows them
+}`;
+
+export const LINE_FRAG = /* glsl */ `
+precision highp float;
+in float vInk; in float vDash; in float vDepth; in float vY;
+uniform float uClip, uWinter;
+${OUT}
+void main(){
+  if (uClip > 0.5 && vY < 0.0) discard;
+  float k = vInk;
+  // footpaths fade with distance and go under the snow in winter; cables and rails carry further
+  float reach = k < 0.5 ? 1800.0 : 7000.0;
+  k *= 1.0 - smoothstep(reach * 0.4, reach, vDepth);
+  if (vInk < 0.5) k *= 1.0 - 0.75 * uWinter;
+  if (vDash >= 0.0) { k *= step(fract(vDash / 9.0), 0.62); k *= 0.75; }
+  if (k < 0.02) discard;
+  oPlates = vec4(0.0, 0.0, k * 0.3, k);
+  oGeo = vec4(0.0, 0.0, 0.0, -60000.0);
+}`;
+
+export const DOT_VERT = /* glsl */ `
+in float aSize;
+uniform float uPx, uFocal;
+out float vDepth; out float vY;
+void main(){
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vY = w.y;
+  vec4 v = viewMatrix * w; vDepth = -v.z;
+  gl_Position = projectionMatrix * v;
+  gl_Position.z -= 0.0006 * gl_Position.w;
+  gl_PointSize = clamp(aSize * uFocal / max(vDepth, 1.0), 1.6 * uPx, 14.0 * uPx);
+}`;
+
+export const DOT_FRAG = /* glsl */ `
+precision highp float;
+in float vDepth; in float vY;
+uniform float uClip;
+${OUT}
+void main(){
+  if (uClip > 0.5 && vY < 0.0) discard;
+  vec2 c = gl_PointCoord - 0.5;
+  // a cabin: a rounded box, a touch wider than tall
+  if (abs(c.x) > 0.48 || abs(c.y) > 0.4) discard;
+  float k = 1.0 - smoothstep(4000.0, 9000.0, vDepth);
+  oPlates = vec4(0.0, 0.0, 0.5, k * 0.95);
+  oGeo = vec4(0.0, 0.0, 0.0, -60000.0);
 }`;

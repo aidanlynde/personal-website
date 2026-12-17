@@ -49,10 +49,8 @@
 .season {
   display: flex;
   padding: 2px;
-  background: rgba(227, 224, 214, 0.9);
+  background: rgba(227, 224, 214, 0.94);
   border: 1px solid var(--hair);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 .season button {
   padding: 5px 9px;
@@ -236,9 +234,9 @@
   box-sizing: border-box;
   width: min(440px, 100%);
   padding: 22px 24px 24px;
-  background: rgba(227, 224, 214, 0.93);
-  backdrop-filter: blur(14px) saturate(1.05);
-  -webkit-backdrop-filter: blur(14px) saturate(1.05);
+  /* no backdrop-filter: over the WebGL canvas it costs a full-screen copy every frame, and the print already
+     softens behind a card being read (uBlur in the print pass) */
+  background: rgba(227, 224, 214, 0.95);
   border: 1px solid var(--hair);
   box-shadow: 0 30px 70px -40px rgba(21, 23, 27, 0.45);
   transform: translate3d(0, 18px, 0);

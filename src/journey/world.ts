@@ -6,7 +6,10 @@ import { Terrain, sm } from './terrain';
 import { INKS, VARIANTS, type VariantKey } from './palette';
 import * as S from './shaders';
 import { hutBuildings, rerouteThroughTown, townBuildings, type Building } from './town';
-import { Life } from './life';
+import { Life, type Places } from './life';
+import { applyOsmTrail, buildingGeometry, footMaterial, lineGeometry, lineMaterial, Movers, Path, poi, type OsmBuilding } from './osm';
+import { CHAPTERS } from './chapters';
+import { MARKS } from './progress';
 
 export type Tier = 'high' | 'low';
 
@@ -89,6 +92,8 @@ export class World {
   /** 0 while travelling .. 1 when the camera has settled; drives the breathing sway */
   idle = 0;
   /** small look-around offsets (radians), added to the journey camera */
+  /** 0..1: the image softens behind a card being read */
+  blur = 0;
   lookYaw = 0;
   lookPitch = 0;
   life: Life;
@@ -127,8 +132,16 @@ export class World {
     this.scene.add(this.water);
 
     // the trail goes through Zermatt (rerouted at runtime; see town.ts) before the camera reads it
+    // with OpenStreetMap data the walk follows the real paths (osm.ts); otherwise the prototype trail is rerouted
+    const osm = assets.osm;
+    if (osm) applyOsmTrail(route, osm);
     rerouteThroughTown(route, this.terrain);
     this.jc = new JourneyCamera(route, this.terrain, reduceMotion);
+    if (osm && Math.abs(this.jc.LEN - MARKS.end) > 30) console.warn(`journey: trail is ${this.jc.LEN.toFixed(0)} m, MARKS.end ${MARKS.end}`);
+    if (osm) {
+      const ch = poi(osm, 'church', /Mauritius/);
+      if (ch) this.jc.church = [ch.x, this.terrain.groundAt(ch.x, ch.z) + 10, ch.z];
+    }
 
     // clouds: the photo's own cloud silhouettes, placed along the photo rays (prototype), plus a lower deck
     // around the ridge so the climb passes above cloud
@@ -204,13 +217,38 @@ export class World {
     }
 
     // the village, then the seasonal life (skiers, gliders, snowfall)
-    this.addBuildings(townBuildings(route, this.terrain, tier));
+    if (osm) {
+      // real footprints; those up on the peak's tile wait for its exact ground (stage 2)
+      const hr = route.tiles.horn;
+      const inHorn = (b: OsmBuilding) => b.p[0][0] > hr.minX + 40 && b.p[0][0] < hr.maxX - 40 && b.p[0][1] > hr.minZ + 40 && b.p[0][1] < hr.maxZ - 40;
+      this.addFootprints(osm.buildings.filter((b) => !inHorn(b)));
+      this.pendingFoot = osm.buildings.filter(inHorn);
+      const lm = lineMaterial(S);
+      const lines = new THREE.LineSegments(lineGeometry(osm, this.terrain, route.trail.points), lm);
+      lines.frustumCulled = false; lines.renderOrder = 7;
+      this.scene.add(lines);
+      this.clipMats.push(lm); this.winterMats.push(lm); this.disposables.push(lines.geometry, lm);
+      this.movers = new Movers(osm, this.terrain, S);
+      this.scene.add(this.movers.points);
+      this.clipMats.push(this.movers.mat); this.disposables.push(this.movers);
+    } else this.addBuildings(townBuildings(route, this.terrain, tier));
     {
-      // where the camera stops for the cards on the way down to Zermatt and up toward the hut
-      const { sTown0, sTown1 } = this.jc, sBase = this.jc.stopF[2] * this.jc.LEN;
-      const holds = [sTown0 - 1440, sTown0 - 1380, sTown0 - 500, ...[0.3, 0.55, 0.8].map((f) => sTown1 + (sBase - sTown1) * f + 25)];
+      // where the camera is while each card is up on the way down to Zermatt and up toward the hut
+      const holds = CHAPTERS.filter((c) => c.card && c.at > 200 && c.at < this.jc.LEN - 3000).map((c) => c.at + c.walk * 0.5);
       const views = holds.map((sh) => { const c = this.jc.at(this.jc.pAt(sh), 0, 1.6); return { pos: c.pos, dir: c.dir }; });
-      this.life = new Life(this.scene, route, this.terrain, tier, views);
+      let places: Places | undefined;
+      if (osm) {
+        const jc = this.jc, lp = (k: string, re: RegExp) => { const q = poi(osm, k, re); return q ? [q.x, q.y, q.z] as Vec3 : undefined; };
+        places = {
+          trail: new Path(route.trail.points), town: [jc.sTown0, jc.sTown1], schwarzsee: MARKS.schwarzsee,
+          hut: jc.stopF[2] * jc.LEN, summit: jc.LEN, heliport: lp('heliport', /Air Zermatt/), helipad: lp('helipad', /Hörnli/),
+        };
+        // the winter runs: skiers come down toward Zermatt from Sunnegga and down the Furi runs too
+        for (const sv of [MARKS.town0 - 1500, MARKS.town1 + 900, MARKS.furi + 300, MARKS.schwarzsee - 600]) {
+          const c = jc.at(jc.pAt(sv), 0, 1.6); views.push({ pos: c.pos, dir: c.dir });
+        }
+      }
+      this.life = new Life(this.scene, route, this.terrain, tier, views, places);
     }
     this.clipMats.push(...this.life.clipMats);
     this.disposables.push(this.life, this.shapes.walls, this.shapes.roof, this.shapes.spire);
@@ -221,12 +259,29 @@ export class World {
       uDrift: { value: 1 }, uPx: { value: 1 }, uTwoInk: { value: 0 }, uPlates: { value: this.plates },
       uPaper: { value: ink(INKS.paper) }, uInkY: { value: ink(INKS.light) },
       uInkO: { value: ink(INKS.mid) }, uInkB: { value: ink(INKS.blue) }, uInkK: { value: ink(INKS.black) },
+      uBlur: { value: 0 },
       uReg: { value: [new THREE.Vector2(0.9, -0.4), new THREE.Vector2(-0.7, 0.6), new THREE.Vector2(0.35, 0.55), new THREE.Vector2(0, 0)] },
     }, { depthTest: false, depthWrite: false });
     const pq = new THREE.Mesh(quad, this.printMat);
     pq.frustumCulled = false;
     this.printScene.add(pq);
     this.disposables.push(this.printMat);
+  }
+
+  private pendingFoot: OsmBuilding[] = [];
+  private smoothDir: Vec3 | null = null;
+  private lastTime = -1;
+  private movers: Movers | null = null;
+
+  /** Buildings from their real outlines (osm.ts), as one mesh. */
+  private addFootprints(bs: OsmBuilding[]) {
+    if (!bs.length) return;
+    const g = buildingGeometry(bs, this.terrain);
+    const m = footMaterial(S, this.sun);
+    const mesh = new THREE.Mesh(g, m);
+    mesh.frustumCulled = false; mesh.renderOrder = 4;
+    this.scene.add(mesh);
+    this.clipMats.push(m); this.winterMats.push(m); this.disposables.push(g, m);
   }
 
   /** Walls, roofs and (for towers) spires for a set of buildings, as three instanced meshes. */
@@ -301,9 +356,16 @@ export class World {
       this.addTile('outer', outer);
     }
     // the hut, now that the ground under it is exact; the camera frames its establishing shot on it
-    const hut = hutBuildings(this.assets.route, this.terrain);
-    this.addBuildings(hut);
-    this.jc.hut = [hut[0].x, hut[0].y + 6, hut[0].z];
+    const osm = this.assets.osm, hp = osm && poi(osm, 'hut', /Hörnli/);
+    if (osm && hp) {
+      this.addFootprints(this.pendingFoot);
+      this.pendingFoot = [];
+      this.jc.hut = [hp.x, this.terrain.groundAt(hp.x, hp.z) + 6, hp.z];
+    } else {
+      const hut = hutBuildings(this.assets.route, this.terrain);
+      this.addBuildings(hut);
+      this.jc.hut = [hut[0].x, hut[0].y + 6, hut[0].z];
+    }
   }
 
   private targets(w: number, h: number) {
@@ -329,15 +391,45 @@ export class World {
     this.targets(w, h);
     const v = VARIANTS[this.variant];
     const st = this.jc.at(this.progress, time, w / h);
-    // look-around: small yaw and pitch on top of the journey camera
+    // the head turns like a walker's, not a gimbal's: the heading eases after the path's corners (~0.4 s), so a
+    // sharp bend in the real footpath never whips the view. Big jumps (a cut, a pinned test view) snap.
+    {
+      const dt = this.lastTime < 0 ? 1 : Math.min(0.1, Math.max(0, time - this.lastTime));
+      this.lastTime = time;
+      const sd = this.smoothDir, d = st.dir;
+      const cos = sd ? sd[0] * d[0] + sd[1] * d[1] + sd[2] * d[2] : -1;
+      if (!sd || cos < 0.5 || dt <= 0 || st.s < 60 || this.reduceMotion) this.smoothDir = [...d] as Vec3;
+      else {
+        const k = 1 - Math.exp(-dt / 0.4);
+        const f = V.norm([sd[0] + (d[0] - sd[0]) * k, sd[1] + (d[1] - sd[1]) * k, sd[2] + (d[2] - sd[2]) * k]);
+        this.smoothDir = f;
+        const r = V.norm(V.cross(f, [0, 1, 0]));
+        st.dir = f; st.right = r; st.up = V.cross(r, f);
+      }
+    }
+    // look-around on top of the journey camera: turn about the vertical (positive yaw looks right), then tilt
+    // about the turned camera's own right axis; the whole basis turns, so any roll is kept
     if (this.lookYaw || this.lookPitch) {
-      st.dir = V.norm(V.add(V.add(st.dir, V.mul(st.right, this.lookYaw)), V.mul(st.up, this.lookPitch)));
+      const rot = (v: Vec3, a: Vec3, ang: number): Vec3 => {
+        const c = Math.cos(ang), s = Math.sin(ang), d = a[0] * v[0] + a[1] * v[1] + a[2] * v[2];
+        const x: Vec3 = [a[1] * v[2] - a[2] * v[1], a[2] * v[0] - a[0] * v[2], a[0] * v[1] - a[1] * v[0]];
+        return [v[0] * c + x[0] * s + a[0] * d * (1 - c), v[1] * c + x[1] * s + a[1] * d * (1 - c), v[2] * c + x[2] * s + a[2] * d * (1 - c)];
+      };
+      const Y: Vec3 = [0, 1, 0];
+      const r = rot(st.right, Y, -this.lookYaw);
+      let f = rot(st.dir, Y, -this.lookYaw), u = rot(st.up, Y, -this.lookYaw);
+      // keep the tilt short of straight up or down
+      const el = Math.asin(Math.max(-1, Math.min(1, f[1])));
+      const pitch = Math.max(-1.1 - el, Math.min(1.1 - el, this.lookPitch));
+      f = rot(f, r, pitch); u = rot(u, r, pitch);
+      st.dir = V.norm(f); st.right = V.norm(r); st.up = V.norm(u);
     }
     // seasons: snow comes down the mountain to the valley floor
     const wn = this.winter, wOn = wn > 0.5 ? 1 : 0;
     for (const m of this.terrainMats) { m.uniforms.uSnowLine.value = 3050 - 1700 * wn; m.uniforms.uWinter.value = wOn; }
     for (const m of this.winterMats) m.uniforms.uWinter.value = wOn;
     this.life.update(time, wn, dpr, st.right, st.up);
+    this.movers?.update(time, dpr, (h * st.frustum.near) / (st.frustum.t - st.frustum.b));
     // contours come forward on the ridge (and everywhere in variant C)
     const ridge = sm(0.6, 0.75, this.progress) * (1 - 0.6 * sm(0.8, 1.0, this.progress));
     const contour = Math.max(v.contour, 0.12 + 0.75 * ridge);
@@ -385,6 +477,7 @@ export class World {
     pm.tPlates.value = this.rt!.textures[0]; pm.tGeo.value = this.rt!.textures[1];
     pm.uRes.value.set(w, h); pm.uTime.value = time; pm.uPx.value = dpr;
     pm.uDrift.value = this.reduceMotion ? 0 : 1 + 0.35 * Math.sin(time * 0.21);
+    pm.uBlur.value = this.blur * 5;
     gl.setRenderTarget(null); gl.render(this.printScene, this.ortho);
     // 4. snowfall, straight onto the print
     if (wn > 0.01) {

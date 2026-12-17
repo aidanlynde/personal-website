@@ -35,7 +35,7 @@ export function initialSeason(): Season {
   try { return localStorage.getItem('journey-season') === 'winter' ? 'winter' : 'summer'; } catch { return 'summer'; }
 }
 
-const { starts, max } = layout(CHAPTERS);
+const { starts, gaps, max } = layout(CHAPTERS);
 
 function Num({ n, label }: { n?: string; label: string }) {
   return (
@@ -121,7 +121,7 @@ export default function Overlay() {
       document.documentElement.style.setProperty('--jvh', `${unitPx / 100}px`);
     };
     setUnit();
-    let lastActive = -1;
+    let lastActive = -1, reading = false;
     const shown = secs.map(() => false);
     const update = () => {
       const y = (Math.max(0, scrollY) / scrollUnit()) * 100;
@@ -140,6 +140,9 @@ export default function Overlay() {
         }
         if (y >= s0 - 60) active = i;
       });
+      // the scene softens behind a card while you read it (not behind place names: there the view is the point)
+      const r = CHAPTERS.some((c, i) => shown[i] && c.card);
+      if (r !== reading) { reading = r; if (r) document.documentElement.dataset.jread = '1'; else delete document.documentElement.dataset.jread; }
       if (active !== lastActive) {
         lastActive = active;
         const c = CHAPTERS[active];
@@ -159,6 +162,7 @@ export default function Overlay() {
     addEventListener('resize', onResize);
     update();
     return () => {
+      delete document.documentElement.dataset.jread;
       lenis?.destroy();
       removeEventListener('scroll', update);
       removeEventListener('resize', onResize);
@@ -204,7 +208,7 @@ export default function Overlay() {
   const chapter = (i: number, cls: string, children: React.ReactNode) => {
     const c = CHAPTERS[i];
     return [
-      c.gap > 0 && <div key={`${c.id}-gap`} aria-hidden style={{ height: `calc(var(--jvh, 1svh) * ${c.gap})` }} />,
+      gaps[i] > 0 && <div key={`${c.id}-gap`} aria-hidden style={{ height: `calc(var(--jvh, 1svh) * ${gaps[i]})` }} />,
       <section
         key={c.id}
         data-chapter={c.id}

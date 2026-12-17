@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { loadRoute, loadStage1, loadStage2, type Assets, type Stage2 } from './data';
 import { World, type Tier } from './world';
 import type { VariantKey } from './palette';
-import { buildTimeline, type Timeline } from './progress';
+import { buildTimeline, cruiseAt, type Timeline } from './progress';
 import { CHAPTERS } from './chapters';
 import { initialSeason, scrollUnit, SEASON_EVENT, type Season } from './Overlay';
 import styles from './stage.module.css';
@@ -16,7 +16,7 @@ type Hook = {
   ready: boolean; error: string | null; progress: number; variant: VariantKey; hornReady: boolean;
   /** recordings: render only when frame() asks, so a slow software renderer is not kept busy between captures */
   manual: boolean;
-  setProgress(p: number): void; setVariant(v: VariantKey): void; setTime(t: number | null): void;
+  setProgress(p: number): void; setS(m: number): void; setVariant(v: VariantKey): void; setTime(t: number | null): void;
   setIntro(v: number | null): void; map(u: number): number; frame(): Promise<void>; info(): unknown;
 };
 declare global { interface Window { __journey?: Hook } }
@@ -26,13 +26,17 @@ type Live = {
   target: number; stage2: number; horn: Stage2 | null; scrolled: boolean; pinned: boolean;
   /** scroll offset in viewport-height percent; the timeline maps it to camera progress */
   x: number; tl: Timeline | null;
-  /** camera velocity in progress units per second (the camera is a critically damped spring) */
-  vel: number;
+  /** the camera's distance along the trail (m) and its velocity (m/s): a critically damped spring in metres, so
+   *  its speed is continuous everywhere (progress p is stop-space, whose metres-per-unit jumps at each stop) */
+  sCam: number; vel: number;
   /** pointer position, -1..1 each way, for a slight look-around */
   mx: number; my: number;
   winter: number;
   /** 1 when the camera is where the scroll says, falling toward 0 while it is still flying to catch up */
   sync: number;
+  /** look-around by dragging: where the drag put the view (radians), its momentum after release, and whether a
+   *  drag is under way. Scrolling eases it back to the trail. */
+  look: { yaw: number; pitch: number; vYaw: number; vPitch: number; dragging: boolean; lastX: number };
 };
 type Overlay = { alt: HTMLElement | null; hint: HTMLElement | null };
 
@@ -68,7 +72,8 @@ function Scene({ assets, tier, hook, live, overlay }: {
     hook.hornReady = false;
     w.plates.set(0, 0, 0, 0);
     const params = new URLSearchParams(location.search);
-    if (params.has('p')) { live.current.pinned = true; w.progress = live.current.target = Math.min(1, Math.max(0, Number(params.get('p')))); }
+    if (params.has('s')) params.set('p', String(w.jc.pAt(Number(params.get('s')))));
+    if (params.has('p')) { live.current.pinned = true; w.progress = live.current.target = Math.min(1, Math.max(0, Number(params.get('p')))); live.current.sCam = w.jc.arcAt(w.progress); }
     const v = params.get('variant');
     if (v === 'A' || v === 'B' || v === 'C') w.variant = v;
     if (params.has('t')) { fixedTime.current = Number(params.get('t')); introFixed.current = 1; }
@@ -76,7 +81,8 @@ function Scene({ assets, tier, hook, live, overlay }: {
     const tl = buildTimeline(CHAPTERS, w.jc);
     live.current.tl = tl;
     hook.map = (u) => tl.p(Math.min(1, Math.max(0, u)) * tl.max);
-    hook.setProgress = (p) => { live.current.pinned = true; w.progress = live.current.target = p; hook.progress = p; };
+    hook.setS = (m) => hook.setProgress(w.jc.pAt(m));
+    hook.setProgress = (p) => { live.current.pinned = true; w.progress = live.current.target = p; live.current.sCam = w.jc.arcAt(p); hook.progress = p; };
     hook.setVariant = (v) => { w.variant = v; hook.variant = v; };
     hook.setTime = (t) => { fixedTime.current = t; };
     hook.setIntro = (x) => { introFixed.current = x; };
@@ -84,6 +90,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
     hook.info = () => ({
       cam: w.jc.at(w.progress, fixedTime.current ?? 0, gl.domElement.width / gl.domElement.height),
       alt: w.jc.altitudeAt(w.progress), progress: w.progress, plates: w.plates.toArray(), hornReady: hook.hornReady, life: w.life.info(),
+      anchors: { shore: w.jc.stopF[1] * w.jc.LEN, town0: w.jc.sTown0, town1: w.jc.sTown1, base: w.jc.stopF[2] * w.jc.LEN, ridge: w.jc.stopF[3] * w.jc.LEN, end: w.jc.LEN },
     });
     w.winter = live.current.winter;
     hook.ready = true;
@@ -122,21 +129,31 @@ function Scene({ assets, tier, hook, live, overlay }: {
     }
 
     // the camera follows the scroll on a critically damped spring: it accelerates gently out of a hold and settles
-    // without overshoot. Small moves are capped at a walking-pace glide; a big jump (dragging the scrollbar, Home,
-    // End) lifts the cap with the distance, so the camera always arrives within about two seconds and is never
-    // left far behind the cards.
+    // without overshoot. It is always one continuous flight, never a cut: a normal flick is capped at the cruising
+    // pace of that stretch times a brisk scroll rate, and a long jump (End, Home, the scrollbar) raises the cap just
+    // enough to arrive within a few seconds. Acceleration is limited too, so even a long jump eases in and out.
     let gap = 0;
+    // never let a bad value (a hot reload keeping older state, a NaN from anywhere) wedge the loop: start again
+    // from wherever the camera is
+    if (!Number.isFinite(L.sCam)) L.sCam = Number.isFinite(w.progress) ? w.jc.arcAt(w.progress) : 0;
+    if (!Number.isFinite(L.vel)) L.vel = 0;
     if (!L.pinned) {
-      if (L.tl) L.target = L.tl.p(L.x);
-      gap = Math.abs(w.jc.arcAt(L.target) - w.jc.arcAt(w.progress));
-      // the spring stiffens for long jumps so they resolve in about a second; reading-pace moves keep the soft one
-      const om = 2.4 * (1 + Math.min(1.3, Math.max(0, gap - 600) / 3500));
-      L.vel += (om * om * (L.target - w.progress) - 2 * om * L.vel) * dt;
-      const ds = Math.max(1e-6, (w.jc.arcAt(Math.min(1, w.progress + 1e-3)) - w.jc.arcAt(Math.max(0, w.progress - 1e-3))) / 2e-3);
-      const vmax = Math.max(520, gap * 2.6) / ds; // metres per second along the trail
-      L.vel = Math.max(-vmax, Math.min(vmax, L.vel));
-      w.progress = Math.min(1, Math.max(0, w.progress + L.vel * dt));
-      if (Math.abs(L.target - w.progress) < 1e-6 && Math.abs(L.vel) < 1e-6) { w.progress = L.target; L.vel = 0; }
+      const sTo = L.tl ? L.tl.s(L.x) : w.jc.arcAt(L.target);
+      gap = Math.abs(sTo - L.sCam);
+      // the camera never falls far behind the scroll: the cap grows with the gap, so any jump closes in about a second
+      const vcap = Math.max(45, cruiseAt(L.sCam) * 38, gap * 1.6); // metres per second
+      const amax = Math.max(120, vcap * 2.5);                       // metres per second squared
+      const om = 2.4;
+      const want = L.vel + (om * om * (sTo - L.sCam) - 2 * om * L.vel) * dt;
+      L.vel += Math.max(-amax * dt, Math.min(amax * dt, want - L.vel));
+      // never carry more speed than can be shed before the target
+      const stop = Math.sqrt(2 * amax * gap);
+      L.vel = Math.max(-Math.min(vcap, stop), Math.min(Math.min(vcap, stop), L.vel));
+      L.sCam = Math.min(w.jc.LEN, Math.max(0, L.sCam + L.vel * dt));
+      if (Math.abs(sTo - L.sCam) < 0.01 && Math.abs(L.vel) < 0.01) { L.sCam = sTo; L.vel = 0; }
+      w.progress = w.jc.pAt(L.sCam);
+      L.target = w.jc.pAt(sTo);
+      gap = Math.abs(sTo - L.sCam);
     }
     // while the camera is still far from where the scroll put it, the overlay steps back, so a card never sits
     // over the wrong place; it fades out quickly and returns once the scene has arrived
@@ -146,15 +163,39 @@ function Scene({ assets, tier, hook, live, overlay }: {
     const sv = L.sync.toFixed(3);
     if (sv !== lastSync.current) { lastSync.current = sv; document.documentElement.style.setProperty('--jsync', sv); }
 
+    // looking around: a drag turns the view (with a little momentum after release); scrolling eases it back toward
+    // the trail, quicker the faster you scroll, so moving on always brings your eyes back to the way ahead
+    const lk = L.look;
+    const scrollSpeed = Math.abs(L.x - lk.lastX) / Math.max(1e-3, dt); // vh per second
+    lk.lastX = L.x;
+    if (!lk.dragging) {
+      lk.yaw += lk.vYaw * dt; lk.pitch += lk.vPitch * dt;
+      const fr = Math.exp(-dt * 3.5);
+      lk.vYaw *= fr; lk.vPitch *= fr;
+      if (scrollSpeed > 1.5) {
+        const back = 1 - Math.exp(-dt * Math.min(2.6, scrollSpeed * 0.045));
+        lk.yaw *= 1 - back; lk.pitch *= 1 - back; lk.vYaw *= 1 - back; lk.vPitch *= 1 - back;
+      }
+    }
+    lk.yaw = Math.max(-2.6, Math.min(2.6, lk.yaw));
+    lk.pitch = Math.max(-0.4, Math.min(0.35, lk.pitch));
+
     // alive while you read: a slow breathing sway that fades in once the camera has settled, and a slight
-    // look-around toward the pointer
-    const settled = Math.exp(-Math.abs(L.vel) * 400);
+    // look-around toward the pointer (which fades while you have dragged the view elsewhere)
+    const settled = Math.exp(-Math.abs(L.vel) / 2.5);
     w.idle += (settled - w.idle) * (1 - Math.exp(-dt * 0.8));
     const tt = (now - t0.current) / 1000;
     const breathe = hook.manual || fixedTime.current != null ? 0 : w.idle;
-    w.lookYaw += ((0.012 * Math.sin(tt * 0.21) + 0.006 * Math.sin(tt * 0.53 + 1.3)) * breathe - L.mx * 0.035 - w.lookYaw) * (1 - Math.exp(-dt * 2));
-    w.lookPitch += ((0.006 * Math.sin(tt * 0.29 + 0.7)) * breathe - L.my * 0.018 - w.lookPitch) * (1 - Math.exp(-dt * 2));
+    const hover = Math.max(0, 1 - Math.abs(lk.yaw) * 3) * (lk.dragging ? 0 : 1);
+    const yawTo = (0.012 * Math.sin(tt * 0.21) + 0.006 * Math.sin(tt * 0.53 + 1.3)) * breathe + L.mx * 0.03 * hover + lk.yaw;
+    const pitchTo = 0.006 * Math.sin(tt * 0.29 + 0.7) * breathe - L.my * 0.018 * hover + lk.pitch;
+    const ease = 1 - Math.exp(-dt * (lk.dragging ? 14 : 4));
+    w.lookYaw += (yawTo - w.lookYaw) * ease;
+    w.lookPitch += (pitchTo - w.lookPitch) * ease;
     w.winter += (L.winter - w.winter) * (1 - Math.exp(-dt * 1.1));
+    // the overlay marks when a card is being read (html[data-jread]); the print softens behind it
+    const reading = document.documentElement.dataset.jread === '1' ? 1 : 0;
+    w.blur += (reading - w.blur) * (1 - Math.exp(-dt * 2.2));
 
     const c = state.gl.domElement;
     const time = fixedTime.current ?? (now - t0.current) / 1000;
@@ -194,9 +235,10 @@ export default function Stage() {
   });
   const [hook] = useState<Hook>(() => ({
     ready: false, error: null, progress: 0, variant: 'A', hornReady: false, manual: false,
-    setProgress() {}, setVariant() {}, setTime() {}, setIntro() {}, map: () => 0, frame: async () => {}, info: () => null,
+    setProgress() {}, setS() {}, setVariant() {}, setTime() {}, setIntro() {}, map: () => 0, frame: async () => {}, info: () => null,
   }));
-  const live = useRef<Live>({ target: 0, stage2: 0, horn: null, scrolled: false, pinned: false, x: 0, tl: null, vel: 0, mx: 0, my: 0, winter: 0, sync: 1 });
+  const live = useRef<Live>({ target: 0, stage2: 0, horn: null, scrolled: false, pinned: false, x: 0, tl: null, sCam: 0, vel: 0, mx: 0, my: 0, winter: 0, sync: 1,
+    look: { yaw: 0, pitch: 0, vYaw: 0, vPitch: 0, dragging: false, lastX: 0 } });
   const overlay = useRef<Overlay>({ alt: null, hint: null });
 
   useEffect(() => {
@@ -231,9 +273,51 @@ export default function Stage() {
       live.current.mx = (e.clientX / innerWidth) * 2 - 1;
       live.current.my = (e.clientY / innerHeight) * 2 - 1;
     };
+    // drag to look: anywhere on the scene (not on a card, link, button or field). A mouse drags right away; a
+    // finger only once it moves sideways, so vertical swipes still scroll.
+    const lk = live.current.look;
+    const root = document.documentElement;
+    let drag: { id: number; x: number; y: number; t: number; touch: boolean; live: boolean } | null = null;
+    const blocked = (t: EventTarget | null) =>
+      t instanceof Element && !!t.closest('a, button, input, textarea, select, label, article, [data-nodrag]');
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0 || blocked(e.target)) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), touch: e.pointerType === 'touch', live: e.pointerType !== 'touch' };
+      if (drag.live) { lk.dragging = true; lk.vYaw = lk.vPitch = 0; root.dataset.jdrag = '1'; e.preventDefault(); }
+    };
+    const onDrag = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.live) {
+        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.3) { if (Math.abs(dy) > 12) drag = null; return; }
+        drag.live = true; lk.dragging = true; lk.vYaw = lk.vPitch = 0; root.dataset.jdrag = '1';
+      }
+      // grab the world: a full-width drag turns the view about 100 degrees
+      const kx = 1.75 / innerWidth, ky = 0.9 / innerHeight;
+      const now2 = performance.now(), ddt = Math.max(1, now2 - drag.t) / 1000;
+      const dYaw = -dx * kx, dPitch = dy * ky;
+      lk.yaw += dYaw; lk.pitch += dPitch;
+      lk.vYaw = lk.vYaw * 0.6 + (dYaw / ddt) * 0.4; lk.vPitch = lk.vPitch * 0.6 + (dPitch / ddt) * 0.4;
+      drag.x = e.clientX; drag.y = e.clientY; drag.t = now2;
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      // a pause before letting go means no fling
+      if (performance.now() - drag.t > 90) lk.vYaw = lk.vPitch = 0;
+      drag = null; lk.dragging = false; delete root.dataset.jdrag;
+    };
     addEventListener(SEASON_EVENT, onSeason);
     addEventListener('pointermove', onMove, { passive: true });
-    return () => { removeEventListener(SEASON_EVENT, onSeason); removeEventListener('pointermove', onMove); };
+    addEventListener('pointerdown', onDown);
+    addEventListener('pointermove', onDrag, { passive: true });
+    addEventListener('pointerup', onUp);
+    addEventListener('pointercancel', onUp);
+    return () => {
+      removeEventListener(SEASON_EVENT, onSeason); removeEventListener('pointermove', onMove);
+      removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onDrag);
+      removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
+      delete root.dataset.jdrag;
+    };
   }, []);
 
   return (
