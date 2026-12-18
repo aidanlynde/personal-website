@@ -85,6 +85,8 @@ export default function Overlay() {
         const b = s0 + c.read * (c.hide ?? 1) + 14;
         const h = 7; // hysteresis, in viewport-height percent
         const on = shown[i] ? y > a - h && y < b + h : y >= a && y <= b;
+        const inactive = !on || !!document.documentElement.dataset.jmode || document.documentElement.hasAttribute('data-jcatchup');
+        if (s.inert !== inactive) s.inert = inactive;
         if (on !== shown[i]) {
           shown[i] = on;
           s.dataset.shown = on ? '1' : '0';
@@ -106,22 +108,37 @@ export default function Overlay() {
     scrollTo(0, 0);
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Lenis smooths wheel and trackpad input; touch keeps native momentum
-    const lenis = reduce ? null : new Lenis({ autoRaf: true, lerp: 0.07, wheelMultiplier: 0.85 });
+    const lenis = reduce ? null : new Lenis({ autoRaf: true, lerp: 0.16, wheelMultiplier: 0.85 });
     lenis?.on('scroll', update);
-    const onResize = () => { setUnit(); update(); };
+    const onResize = () => {
+      const progress = scrollY / scrollUnit();
+      setUnit();
+      if (!document.documentElement.dataset.jmode && matchMedia('(pointer: fine)').matches) {
+        lenis?.resize();
+        if (lenis) lenis.scrollTo(progress * scrollUnit(), { immediate: true });
+        else scrollTo(0, progress * scrollUnit());
+      }
+      update();
+    };
     // Explore mode holds the page still; leaving it puts the scroll back where the journey resumes
     const onMode = (e: Event) => {
       const m = (e as CustomEvent<string>).detail;
-      if (m === 'explore') lenis?.stop(); else lenis?.start();
+      if (m === 'explore') lenis?.stop();
+      else {
+        lenis?.start();
+        requestAnimationFrame(() => el.querySelector<HTMLElement>('[data-explore]')?.focus({ preventScroll: true }));
+      }
+      update();
     };
     const onScrollTo = (e: Event) => {
       const px = (e as CustomEvent<number>).detail;
-      if (lenis) { lenis.start(); lenis.scrollTo(px, { immediate: true, force: true }); } else scrollTo(0, px);
+      if (lenis) { lenis.scrollTo(px, { immediate: true, force: true }); } else scrollTo(0, px);
       update();
     };
     addEventListener('scroll', update, { passive: true });
     addEventListener('resize', onResize);
     addEventListener('journey:mode', onMode);
+    addEventListener('journey:visibility', update);
     addEventListener('journey:scrollTo', onScrollTo);
     update();
     return () => {
@@ -130,6 +147,7 @@ export default function Overlay() {
       removeEventListener('scroll', update);
       removeEventListener('resize', onResize);
       removeEventListener('journey:mode', onMode);
+      removeEventListener('journey:visibility', update);
       removeEventListener('journey:scrollTo', onScrollTo);
     };
   }, []);
@@ -141,7 +159,16 @@ export default function Overlay() {
     off.width = W; off.height = H;
     const ctx = off.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
+    let lastY = NaN, lastWidth = 0, lastHeight = 0, settledAt = 0;
     const id = setInterval(() => {
+      if (document.hidden || document.documentElement.dataset.jmode) { lastY = NaN; return; }
+      // Reading WebGL back into a 2D canvas synchronizes the GPU. Sample only when
+      // the scene changes and for the short time the camera takes to settle.
+      if (lastY !== scrollY || innerWidth !== lastWidth || innerHeight !== lastHeight) {
+        lastY = scrollY; lastWidth = innerWidth; lastHeight = innerHeight;
+        settledAt = performance.now();
+      }
+      if (performance.now() - settledAt > 2500 || document.documentElement.hasAttribute('data-jcatchup')) return;
       const gl = document.querySelector<HTMLCanvasElement>('main[data-journey] canvas');
       if (!gl || !gl.width) return;
       try { ctx.drawImage(gl, 0, 0, W, H); } catch { return; }
@@ -167,7 +194,14 @@ export default function Overlay() {
         if (el.dataset.toneNext === next) { el.dataset.tone = next; delete el.dataset.toneNext; } else el.dataset.toneNext = next;
       });
     }, 180);
-    return () => clearInterval(id);
+    const invalidate = () => { lastY = NaN; };
+    addEventListener(SEASON_EVENT, invalidate);
+    addEventListener('pointerup', invalidate);
+    return () => {
+      clearInterval(id);
+      removeEventListener(SEASON_EVENT, invalidate);
+      removeEventListener('pointerup', invalidate);
+    };
   }, []);
 
   const chapter = (i: number, cls: string, children: React.ReactNode) => {

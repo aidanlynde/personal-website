@@ -4,20 +4,21 @@
 // (React) and `live` (per frame, in its own animation loops) and sends `commands`.
 //   top left, under the tour's altimeter: back to the tour
 //   top right, under the season toggle: the minimap, speed, the map button
-//   bottom left: activity chips and the controls button; bottom centre: the prompt; top centre: toasts
-//   left: a checkpoint's card; over everything: the full map (M) and the controls card (H)
+//   bottom left: activity chips and the controls button; bottom centre: the prompt
+//   only one of the checkpoint reader, full map, controls or play HUD is mounted at a time.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { initialSeason, SEASON_EVENT, type Season } from '@/journey/Overlay';
 import { commands, gameStore, live, mapContext, useGame } from '../store';
 import type { Activity } from '../types';
 import Controls from './Controls';
+import RunHud from './RunHud';
+import { CHECKPOINTS } from '../checkpoints';
 import GameCard from './GameCard';
 import MapView from './MapView';
 import Minimap from './Minimap';
 import { ensureMapArt, type MapArt } from './mapArt';
 import styles from './hud.module.css';
 
-const HELP_SEEN = 'journey-explore-help';
 const NAMES: Record<Activity, string> = { foot: 'Foot', bike: 'Bike', ski: 'Ski', glide: 'Paraglide', climb: 'Climb', lift: 'Lift' };
 
 function useSeason() {
@@ -50,63 +51,46 @@ const release = (e: React.MouseEvent<HTMLElement>) => { if (e.detail > 0) e.curr
 export default function GameHud() {
   const mode = useGame((s) => s.mode);
   if (mode === 'tour') return null;
-  return <Hud leaving={mode === 'leaving'} />;
+  return <Hud />;
 }
 
-function Hud({ leaving }: { leaving: boolean }) {
+function Hud() {
   const activity = useGame((s) => s.activity);
   const can = useGame((s) => s.can);
   const prompt = useGame((s) => s.prompt);
+  const run = useGame(s => s.run);
   const card = useGame((s) => s.card);
-  const toast = useGame((s) => s.toast);
   const mapOpen = useGame((s) => s.mapOpen);
   const discovered = useGame((s) => s.discovered);
   const season = useSeason();
   const { art, ctx } = useMapArt();
   const checkpoints = ctx?.checkpoints ?? [];
-  const [help, setHelp] = useState<'first' | 'open' | null>(null);
+  const help = useGame(s => s.helpOpen);
+  const busy = useGame(s => s.mode !== 'explore' || s.traveling);
+  const nearby = useGame(s => s.nearby);
+  const place = checkpoints.find(c => c.id === nearby);
   const speed = useRef<HTMLSpanElement>(null);
-  const helpRef = useRef(help);
-  helpRef.current = help;
-  const mapRef = useRef(mapOpen);
-  mapRef.current = mapOpen;
+  useEffect(() => { (document.activeElement as HTMLElement | null)?.blur?.(); }, []);
+  const closeHelp = () => commands.send({ type: 'help', open: false });
 
-  // the controls card the first time you enter
-  useEffect(() => {
-    let seen = false;
-    try { seen = localStorage.getItem(HELP_SEEN) === '1'; } catch { /* private mode */ }
-    if (!seen) setHelp('first');
-    // a button pressed to get here (the tour's Explore) must not keep the focus: Space would press it again
-    (document.activeElement as HTMLElement | null)?.blur?.();
-  }, []);
-  const closeHelp = () => {
-    setHelp(null);
-    try { localStorage.setItem(HELP_SEEN, '1'); } catch { /* private mode */ }
-  };
-  const closeHelpRef = useRef(closeHelp);
-  closeHelpRef.current = closeHelp;
-
-  // keys the HUD owns, ahead of the game's input layer (capture phase): H / ? toggle the controls card, Esc closes it
-  // first; Tab and Enter / Space on a focused HUD control keep their usual meaning (and Tab stays inside the map)
+  // Capture HUD shortcuts before the game handles movement.
+  // Tab and Enter / Space on a focused HUD control keep their usual meaning (and Tab stays inside the map)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const ui = gameStore.get();
+      if (ui.run || ui.card || ui.traveling || ui.mode !== 'explore') return;
       const t = e.target instanceof HTMLElement ? e.target : null;
       if (t?.closest('input, textarea, select, [contenteditable]')) return;
       if ((e.code === 'KeyH' || e.key === '?') && !e.metaKey && !e.ctrlKey && !e.altKey) {
         if (e.repeat) return;
-        if (helpRef.current) closeHelpRef.current(); else setHelp('open');
-        return;
-      }
-      if (e.key === 'Escape' && helpRef.current && !mapRef.current) {
-        e.stopPropagation(); e.preventDefault();
-        closeHelpRef.current();
+        if (!ui.mapOpen) commands.send({ type: 'help', open: !ui.helpOpen });
         return;
       }
       const inHud = !!t?.closest('[data-hud]');
-      if (e.key === 'Tab' && (inHud || mapRef.current)) {
+      if (e.key === 'Tab' && (inHud || ui.mapOpen || ui.helpOpen)) {
         e.stopPropagation();
         const box = document.querySelector<HTMLElement>('[data-hud][role="dialog"]');
-        if (mapRef.current && box) {
+        if ((ui.mapOpen || ui.helpOpen) && box) {
           // keep focus inside the map
           const items = Array.from(box.querySelectorAll<HTMLElement>('button, a[href]')).filter((x) => x.offsetParent !== null);
           if (!items.length) return;
@@ -125,6 +109,7 @@ function Hud({ leaving }: { leaving: boolean }) {
 
   // speed, from live, written straight into the DOM
   useEffect(() => {
+    if (run || busy || card || help || mapOpen) return;
     let raf = 0, last = '';
     const tick = () => {
       raf = requestAnimationFrame(tick);
@@ -133,8 +118,9 @@ function Hud({ leaving }: { leaving: boolean }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [run, mapOpen, help, card, busy]);
 
+  if (run) return <RunHud run={run} />;
   const sport: Activity = season === 'winter' ? 'ski' : 'bike';
   const ride = activity === 'glide' || activity === 'climb' || activity === 'lift';
   const qTarget: Activity | null = activity === 'foot' ? sport : activity === sport ? 'foot' : null;
@@ -142,12 +128,24 @@ function Hud({ leaving }: { leaving: boolean }) {
   const setActivity = (a: Activity) => commands.send({ type: 'activity', activity: a });
   const openMap = () => commands.send({ type: 'map', open: !gameStore.get().mapOpen });
 
+  if (busy) return null;
+  if (card) return <div className={styles.hud}><GameCard summer={season === 'summer'} id={card} /></div>;
+  if (mapOpen) return <div className={styles.hud}>
+    <MapView art={art} season={season} discovered={discovered} checkpoints={checkpoints} />
+  </div>;
+  if (help) return <div className={styles.hud}>
+    <Controls activity={activity} season={season} onClose={closeHelp} />
+  </div>;
   return (
-    <div className={`${styles.hud} ${leaving ? styles.hudOut : ''}`}>
+    <div className={styles.hud}>
       <div className={styles.topLeft} data-hud data-nodrag>
         <button type="button" className={styles.chip} onClick={(e) => { release(e); commands.send({ type: 'leave' }); }}>
           <span aria-hidden>←</span> Back to tour <kbd>Esc</kbd>
         </button>
+        {season === 'summer' && <button type="button" className={styles.chip} onClick={e => { release(e); commands.send({ type: 'run' }); }}>Ride downhill ↘</button>}
+        {place && <button type="button" className={styles.chip} onClick={() => commands.send({ type: 'read' })}>
+          ◆ Read · {CHECKPOINTS.find(stop => stop.id === place.id)?.section ?? place.name}
+        </button>}
       </div>
 
       <div className={styles.right} data-hud data-nodrag>
@@ -156,7 +154,7 @@ function Hud({ leaving }: { leaving: boolean }) {
           <span className={styles.speed} aria-label="Speed">
             <span ref={speed}>0</span><span className={styles.unit}> km/h</span>
           </span>
-          <button type="button" className={styles.chip} onClick={(e) => { release(e); openMap(); }}>Map <kbd>M</kbd></button>
+          <button type="button" className={styles.chip} onClick={(e) => { release(e); openMap(); }}>Sections & map <kbd>M</kbd></button>
         </div>
       </div>
 
@@ -182,7 +180,7 @@ function Hud({ leaving }: { leaving: boolean }) {
           })}
           {ride && <span className={`${styles.act} ${styles.actOn}`} aria-current="true">{NAMES[activity]}</span>}
         </div>
-        <button type="button" className={styles.chip} onClick={(e) => { release(e); if (help) closeHelp(); else setHelp('open'); }} aria-expanded={!!help}>
+        <button type="button" className={styles.chip} onClick={(e) => { release(e); commands.send({ type: 'help', open: true }); }} aria-haspopup="dialog">
           Controls <kbd>H</kbd>
         </button>
       </div>
@@ -192,10 +190,6 @@ function Hud({ leaving }: { leaving: boolean }) {
           <kbd>{prompt.key}</kbd>{prompt.label}
         </div>
       )}
-      {toast && <div className={styles.toast} role="status" key={toast}>{toast}</div>}
-      {card && !mapOpen && <GameCard id={card} />}
-      {help && !mapOpen && <Controls activity={activity} season={season} first={help === 'first'} onClose={closeHelp} />}
-      {mapOpen && <MapView art={art} season={season} discovered={discovered} checkpoints={checkpoints} />}
     </div>
   );
 }

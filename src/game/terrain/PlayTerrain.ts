@@ -283,7 +283,8 @@ export class PlayTerrain implements PlayHeights {
     this.updateBlocks();
     // what stands on the ground (footprints, ink lines, trees) is seated on the finer heights as they arrive, nearest
     // chunk first, one a frame so a burst of arrivals never stalls a frame
-    this.world.seatStep(BUDGET, x, z);
+    const remaining = BUDGET - (performance.now() - t0);
+    if (remaining > 0) this.world.seatStep(remaining, x, z);
     let next: Chunk | null = null;
     for (const c of this.reseat) if (!next || c.d < next.d) next = c;
     if (next) {

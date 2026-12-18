@@ -1,30 +1,51 @@
 'use client';
-// A checkpoint's card: the same chapter content as the tour's card for it (journey/cards.tsx), in a panel on the left
-// so the world stays in view. It scrolls if it is taller than the screen; Esc, the button or walking away closes it.
+import { useLayoutEffect, useRef } from 'react';
 import { CardBuild, CHAPTER_CARDS } from '@/journey/cards';
-import { CHAPTERS } from '@/journey/chapters';
 import { CHECKPOINTS } from '../checkpoints';
 import { commands } from '../store';
 import styles from './hud.module.css';
 
-export default function GameCard({ id }: { id: string }) {
+export default function GameCard({ id, summer }: { id: string; summer: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const el = dialog.current;
+    el?.showModal();
+    return () => el?.close();
+  }, []);
   const info = CHECKPOINTS.find((c) => c.id === id);
   const Card = info && CHAPTER_CARDS[info.chapter];
   if (!info || !Card) return null;
-  const i = CHECKPOINTS.indexOf(info);
   const wide = info.chapter === 'travel';
-  const label = CHAPTERS.find((c) => c.id === info.chapter)?.label;
   return (
-    <aside key={id} className={`${styles.cardPanel} ${wide ? styles.cardWide : ''}`} aria-label={`${info.name}: ${label}`} data-hud data-nodrag>
+    <dialog
+      ref={dialog}
+      onCancel={e => {
+        e.preventDefault();
+        commands.send({ type: 'closeCard' });
+      }}
+      className={`${styles.cardPanel} ${wide ? styles.cardWide : ''}`}
+      aria-label={`${info.section} at ${info.name}`}
+      data-hud data-nodrag
+    >
       <div className={styles.cardBar}>
         <span className={styles.cardWhere}>
           <span className={`${styles.diamond} ${styles.diamondOn}`} aria-hidden />
-          {info.name} · {String(i + 1).padStart(2, '0')}/{String(CHECKPOINTS.length).padStart(2, '0')}
+          {info.name} · {info.section}
         </span>
         <button type="button" className={styles.chip} onClick={() => commands.send({ type: 'closeCard' })}>
           Close <kbd>Esc</kbd>
         </button>
       </div>
+      <nav className={styles.sections} aria-label="Portfolio sections">
+        {CHECKPOINTS.map(stop => (
+          <button key={stop.id} type="button" aria-current={stop.id === id ? 'page' : undefined}
+            onClick={() => {
+              if (stop.id !== id) commands.send({ type: 'travel', checkpoint: stop.id });
+            }}>
+            {stop.section}
+          </button>
+        ))}
+      </nav>
       <div className={styles.cardScroll} data-lenis-prevent>
         <CardBuild.Provider value={styles.build}>
           <div className={styles.cardHost}>
@@ -32,6 +53,16 @@ export default function GameCard({ id }: { id: string }) {
           </div>
         </CardBuild.Provider>
       </div>
-    </aside>
+      <div className={styles.cardBar}>
+        <button type="button" className={styles.chip} onClick={() => commands.send({ type: 'leave', chapter: info.chapter })}>
+          View in tour
+        </button>
+        {summer && (id === 'stellisee' || id === 'schwarzsee') &&
+          <button type="button" className={styles.chip} onClick={() => commands.send({ type: 'run' })}>Ride downhill ↘</button>}
+        <button type="button" className={styles.start} onClick={() => commands.send({ type: 'closeCard' })}>
+          Start exploring →
+        </button>
+      </div>
+    </dialog>
   );
 }

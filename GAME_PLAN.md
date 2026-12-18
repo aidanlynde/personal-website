@@ -4,7 +4,7 @@ The scroll journey (/journey) stays the default experience everywhere. On deskto
 drops you into the same printed world at the spot the tour is showing, as a small free-roam game: walk, mountain
 bike (summer), ski (winter), ride the real lifts, climb the Hörnli ridge and paraglide off the top. The journey's
 content lives at checkpoints in the world; a minimap and a quick-travel map make every card one click away. `Esc`
-flies you back into the tour at the matching chapter. Phones get the tour, and Explore explains it needs a computer.
+returns to the bookmarked tour position after closing any open reader, map or controls. Phones get the tour, and Explore explains it needs a computer.
 
 Tone: an indie game in the lithograph style, not a simulator. Low-poly, flat inks, ink outlines, arcade physics that
 feel right rather than realistic, no score pressure. References: Lonely Mountains: Downhill (bike feel, ride
@@ -14,14 +14,10 @@ Roads (calm, almost no HUD).
 
 ## Experience
 
-- **Entering**: from any point in the tour the camera comes down from the drone shot to a chase camera behind your
-  figure on the trail, in one continuous move (1.6 s, no cut, no fade). A short controls card shows the first time.
-- **Leaving**: `Esc` or "Back to tour": the camera rises and flies to the tour's camera at the trail point nearest
-  you, and the page scrolls to match. Never a fade.
-- **Quick travel** (map, `M`): pick a checkpoint and the camera hops there on an arc over the map (1.2-3.2 s).
-- **Checkpoints** (content): arriving within the radius opens that chapter's card (same content as the tour);
-  walking away closes it. First arrival shows "Discovered". All are travelable from the start, so no content is
-  ever locked; undiscovered ones read as such on the map.
+- **Entering** saves the scroll position in viewport units. A visible chapter opens its checkpoint. Between chapters you start on the trail. Local moves use a continuous camera arc and distant moves use a short paper dissolve. Reduced motion skips the move.
+- **Reading** pauses movement and camera controls. Every quick trip opens its reader, including revisits. Walking into a stop opens it once. Riding or flying by offers a Read button. Escape or Start exploring resumes play. H shows controls.
+- **Leaving** with Back to tour restores the saved scroll position. View in tour goes directly to the reader’s chapter instead.
+- **Quick travel** opens with M. Pick any of the six stops from the map or list, including undiscovered stops.
 
 | Checkpoint | Real place | Chapter (card) |
 |---|---|---|
@@ -41,7 +37,7 @@ Roads (calm, almost no HUD).
 | **Skiing** (winter) | `Q` anywhere on snow | A/D carve, S skid/brake (hockey stop), Shift tuck, Space hop, W skate on the flat | carving vs skidding by ski angle; groomed pistes fast, powder slower; tuck faster but wider turns |
 | **Lifts** | `F` at a lift station (open this season) | none (Space skips ahead) | sit in the real cabin/chair along the real cable, cinematic camera, real ride compressed to ~15-25 s |
 | **Climb** | `F` at the Hörnli Hut | W/S up and down the Hörnligrat, Shift faster | roped pair, hand-over-hand; on a rail along the real route; camera off the ridge so the face never fills the frame |
-| **Paraglide** | `F` at a takeoff: the summit, Rothorn, Gornergrat, Riffelberg | A/D bank, W speed bar, S brakes / flare | trim 37 km/h, sink 1.3 m/s, glide ~7 (game-tuned), bank lag ~0.6 s, ridge lift on windward slopes, a few thermals marked by circling birds; land by flaring under 2 m/s; touching down puts you on foot |
+| **Paraglide** | `F` at a takeoff: the summit, Rothorn, Gornergrat, Riffelberg | A/D bank, W speed bar, S brakes / flare | trim 37 km/h, sink 1.3 m/s, glide ~7 (game-tuned), bank lag ~0.32 s, ridge lift on windward slopes, a few thermals marked by circling birds; land by flaring under 2 m/s; touching down puts you on foot |
 
 `Q` toggles foot <-> the season's sport. The season toggle stays available: switching season while riding swaps
 the bike for skis (or back). `R` respawns at the last safe point. `M` map. `Esc` closes the map / card, then leaves.

@@ -1,4 +1,4 @@
-// Third-person chase camera for Explore mode. Critically damped springs (rotation ~0.25 s half-life, aim ~0.1 s), a
+// Third-person chase camera for Explore mode. Critically damped springs (fast horizontal follow, softer height changes), a
 // per-activity arm, aim led by ~0.4 s of velocity, FOV widening with speed, an arm that never enters the ground
 // (lifted first, then pulled in at once and eased back slowly), drag / right-stick orbit that recentres after ~2 s
 // idle, side views for the climb and the lifts, and a little shake on rough ground at speed.
@@ -91,10 +91,10 @@ export class ChaseCamera {
 
     if (p.activity === 'climb') this.route.toAngle(p.yaw, 1.5, dt); else this.route.set(p.yaw);
     const d = this.want(p, ground, false);
-    const aim: Vec3 = [this.aimS[0].to(d.pivot[0], 0.1, dt), this.aimS[1].to(d.pivot[1], 0.1, dt), this.aimS[2].to(d.pivot[2], 0.1, dt)];
-    const lead = [this.leadS[0].to(d.lead[0], 0.2, dt), this.leadS[1].to(d.lead[1], 0.2, dt), this.leadS[2].to(d.lead[2], 0.2, dt)];
+    const aim: Vec3 = [this.aimS[0].to(d.pivot[0], 0.048, dt), this.aimS[1].to(d.pivot[1], 0.1, dt), this.aimS[2].to(d.pivot[2], 0.048, dt)];
+    const lead = [this.leadS[0].to(d.lead[0], 0.095, dt), this.leadS[1].to(d.lead[1], 0.2, dt), this.leadS[2].to(d.lead[2], 0.095, dt)];
     const yaw = this.yawS.toAngle(d.yaw, d.yawHalf, dt) + this.orbitYaw;
-    const base = this.pitchS.to(d.pitch, 0.25, dt) + this.orbitPitch;
+    const base = this.pitchS.to(d.pitch, 0.16, dt) + this.orbitPitch;
     // terrain: lift the arm over a slope behind the rider (quickly), let it down slowly, then pull in what is left
     const lift = this.liftFor(aim, yaw, base, d.dist, ground);
     const pitch = clamp(base + this.liftS.to(lift, lift > this.liftS.x ? 0.12 : 0.8, dt), -0.45, 1.35);
@@ -108,7 +108,7 @@ export class ChaseCamera {
     const right = norm([-dir[2], 0, dir[0]]);
     const up0: Vec3 = [right[1] * dir[2] - right[2] * dir[1], right[2] * dir[0] - right[0] * dir[2], right[0] * dir[1] - right[1] * dir[0]];
     // rough ground at speed shakes the view a little
-    const a = (p.rough ?? 0) * clamp(p.speed / 12, 0, 1) * 0.006, t = this.t;
+    const a = (p.rough ?? 0) * clamp(p.speed / 12, 0, 1) * 0.002, t = this.t;
     if (a > 0) {
       const n1 = Math.sin(t * 31.7) + 0.6 * Math.sin(t * 47.3 + 1.3), n2 = Math.sin(t * 27.1 + 0.4) + 0.6 * Math.sin(t * 53.9 + 2.1);
       dir = norm([dir[0] + (right[0] * n1 + up0[0] * n2) * a, dir[1] + (right[1] * n1 + up0[1] * n2) * a, dir[2] + (right[2] * n1 + up0[2] * n2) * a]);
@@ -116,7 +116,7 @@ export class ChaseCamera {
     const roll = this.rollS.to(d.roll, 0.3, dt), cr = Math.cos(roll), sr = Math.sin(roll);
     const up = norm([up0[0] * cr + right[0] * sr, up0[1] * cr + right[1] * sr, up0[2] * cr + right[2] * sr]);
     this.yaw = yawOf(dir);
-    return { pos, dir, up, fovY: this.fovS.to(d.fov, 0.5, dt), near: d.near, far: 90000 };
+    return { pos, dir, up, fovY: this.fovS.to(d.fov, 0.28, dt), near: d.near, far: 90000 };
   }
 
   /** where the camera wants to be for this activity, as an aim point and an arm (yaw, pitch, length) */
@@ -127,7 +127,7 @@ export class ChaseCamera {
     // rides move fast along their rails: lead the pivot by the spring's lag so the camera keeps up
     const lag = a === 'lift' || a === 'climb' ? 0.12 : 0;
     const w: Want = {
-      yaw: snap ? p.yaw : this.yawS.x, yawHalf: 0.25,
+      yaw: snap ? p.yaw : this.yawS.x, yawHalf: 0.105,
       pitch: Math.atan2(arm.up - arm.aim, arm.back), dist: Math.hypot(arm.back, arm.up - arm.aim),
       pivot: [p.pos[0] + v[0] * lag, p.pos[1] + arm.aim + v[1] * lag, p.pos[2] + v[2] * lag],
       lead: lag ? [0, 0, 0] : [v[0] * la, clamp(v[1] * la, -2, 2), v[2] * la],
@@ -135,8 +135,8 @@ export class ChaseCamera {
     };
     switch (a) {
       case 'foot': {
-        // follow the walker lazily while they move away from the camera; never swing round to face them
-        if (!snap && sp > 0.6 && Math.abs(wrap(p.yaw - this.yawS.x)) < 2.2) { w.yaw = p.yaw; w.yawHalf = lerp(2.5, 0.9, clamp(sp / 6, 0, 1)); }
+        // follow the walker while they move away from the camera; never swing round to face them
+        if (!snap && sp > 0.6 && Math.abs(wrap(p.yaw - this.yawS.x)) < 1.3) { w.yaw = p.yaw; w.yawHalf = lerp(0.65, 0.32, clamp(sp / 7.2, 0, 1)); }
         break;
       }
       case 'bike': case 'ski':
@@ -146,7 +146,7 @@ export class ChaseCamera {
         w.roll = pose.roll * 0.12;
         break;
       case 'glide':
-        w.yaw = p.yaw; w.yawHalf = 0.45;
+        w.yaw = p.yaw; w.yawHalf = 0.22;
         w.roll = (pose.wing?.bank ?? 0) * 0.3;
         w.near = 0.5;
         break;

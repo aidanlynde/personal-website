@@ -29,6 +29,8 @@ export class Player {
   private t = 0;
   private hopQueued = false;
   private jumpWas = false;
+  // A fresh spawn can be on a steep ridge. Hold the stance until the first action.
+  private planted = false;
   /** tumble time left after a crash, and what happens after it */
   private crash = 0;
   private after: 'respawn' | 'stand' = 'stand';
@@ -54,6 +56,8 @@ export class Player {
   /** Put the player on the ground at (x, z), facing yaw, on foot (or in the given sport if it is allowed there). */
   spawn(pos: Vec3, yaw: number, w: World3, activity: Activity = 'foot') {
     this.place(pos, yaw, w);
+    this.planted = activity === 'foot';
+    this.jumpWas = this.hopQueued = false;
     this.ride = null; this.climb = null; this.wing = null; this.crash = 0; this.fold = 0; this.acc = 0;
     this.state.activity = 'foot';
     this.look(w);
@@ -81,6 +85,9 @@ export class Player {
     this.jumpWas = input.jump;
     this.look(w);
     this.edges(input, w);
+    if (this.planted && this.state.activity === 'foot' && !this.hopQueued &&
+        !input.move[0] && !input.move[1]) return;
+    this.planted = false;
     this.acc += dt;
     while (this.acc >= STEP) {
       this.acc -= STEP;

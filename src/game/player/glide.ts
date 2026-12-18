@@ -91,7 +91,7 @@ export const newWing = (): Wing => ({ V: 0, bank: 0, open: 0, launch: LAUNCH, gr
 export function stepGlide(k: Kin, wg: Wing, h: number, c: Ctx): Outcome {
   const { w, inp } = c, g = w.ground;
   const bar = clamp(Math.max(inp.move[1], inp.throttle ?? 0), 0, 1);
-  k.steer = approach(k.steer, inp.move[0], h * 3);
+  k.steer = approach(k.steer, inp.move[0], h * 6);
   k.brake = approach(k.brake, clamp(inp.brakeAmt ?? (inp.brake ? 1 : 0), 0, 1), h * 4);
   wg.brakeL = clamp(k.brake + Math.max(0, -k.steer) * 0.7, 0, 1);
   wg.brakeR = clamp(k.brake + Math.max(0, k.steer) * 0.7, 0, 1);
@@ -123,7 +123,7 @@ export function stepGlide(k: Kin, wg: Wing, h: number, c: Ctx): Outcome {
   const dVdt = (wg.V - V0) / h;
   // bank follows the input with the pendulum's ~0.6 s lag; turn rate g tan(bank) / V; sink x n^1.5. A turn on the
   // speed bar winds up into a spiral dive (~63 deg, ~8 m/s down): the summit is 1.9 km above the valley at glide 7
-  wg.bank += (k.steer * (0.75 + 0.35 * bar) - wg.bank) * ease(h, 0.6);
+  wg.bank += (k.steer * (0.75 + 0.35 * bar) - wg.bank) * ease(h, 0.32);
   const n = 1 / Math.max(0.3, Math.cos(wg.bank));
   const omega = (G * Math.tan(wg.bank)) / Math.max(4, wg.V);
   k.yaw = wrap(k.yaw + omega * h);

@@ -28,6 +28,7 @@ const state = () => pg.evaluate(() => { const g = window.__journey.game; const p
 console.log('before', JSON.stringify(await state()));
 await pg.keyboard.press('KeyE');
 await pg.waitForTimeout(2200);
+if (await pg.locator('dialog[open]').count()) await pg.keyboard.press('Escape');
 console.log('entered', JSON.stringify(await state()));
 await pg.screenshot({ path: `${out}/1-entered.jpg`, quality: 70 });
 if (arg('eval')) console.log('eval', JSON.stringify(await pg.evaluate(arg('eval'))));

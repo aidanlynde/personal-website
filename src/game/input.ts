@@ -38,17 +38,23 @@ export class Input {
 
   private onKeyDown = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]')) return;
-    if (!GAME_KEYS.has(e.code) || e.metaKey || e.ctrlKey) return;
+    if (e.repeat || !GAME_KEYS.has(e.code) || e.metaKey || e.ctrlKey) return;
     // a focused HUD control (or the open map, which holds the focus) keeps Tab, Enter, Space and the arrows; only Esc
     // and M (both close the map) still reach the game. The HUD blurs buttons after a mouse click, so this is keyboard only
     if (e.target instanceof Element && e.target.closest('[data-hud]') && e.code !== 'Escape' && e.code !== 'KeyM') return;
     e.preventDefault();
-    if (!e.repeat) this.edges.add(e.code);
+    this.edges.add(e.code);
     this.down.add(e.code);
     this.state.source = 'keyboard';
   };
   private onKeyUp = (e: KeyboardEvent) => { this.down.delete(e.code); };
-  private onBlur = () => { this.down.clear(); this.drag = null; };
+  private waitForNeutral = false;
+  reset() {
+    this.down.clear(); this.edges.clear(); this.drag = null;
+    this.lookAcc = [0, 0];
+    this.waitForNeutral = true;
+  }
+  private onBlur = () => this.reset();
   private onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0 && e.button !== 2) return;
     if (e.target instanceof Element && e.target.closest('a, button, input, [data-nodrag], [data-hud]')) return;
@@ -90,7 +96,7 @@ export class Input {
     removeEventListener('pointerup', this.onPointerUp);
     removeEventListener('pointercancel', this.onPointerUp);
     removeEventListener('contextmenu', this.onContext);
-    this.down.clear(); this.edges.clear(); this.drag = null;
+    this.reset();
   }
 
   private pad(): Gamepad | null {
@@ -107,14 +113,23 @@ export class Input {
     const k = (...c: string[]) => c.some((x) => d.has(x));
     let mx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let my = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
-    let boost = k('ShiftLeft', 'ShiftRight'), brake = k('KeyS', 'ArrowDown'), jump = k('Space');
+    let boost = k('ShiftLeft', 'ShiftRight'), brake = k('KeyS', 'ArrowDown'), jump = k('Space') || e.has('Space');
     let throttle = k('KeyW', 'ArrowUp') ? 1 : 0, brakeAmt = brake ? 1 : 0;
     let interact = e.has('KeyF') || e.has('KeyE') || e.has('Enter'), sw = e.has('KeyQ') || e.has('Tab');
     let map = e.has('KeyM'), back = e.has('Escape'), reset = e.has('KeyR');
     let lx = this.lookAcc[0], ly = this.lookAcc[1];
 
     const p = this.attached ? this.pad() : null;
-    if (p) {
+    if (this.waitForNeutral && p) {
+      // Menu and View must still close paused surfaces while sticks are held.
+      back ||= !!p.buttons[PAD.MENU]?.pressed && !this.padWas[PAD.MENU];
+      map ||= !!p.buttons[PAD.VIEW]?.pressed && !this.padWas[PAD.VIEW];
+      this.padWas = p.buttons.map(b => b.pressed);
+    }
+    if (this.waitForNeutral && (!p || (p.axes.every(a => Math.abs(a) < DEAD) && !p.buttons.some(b => b.pressed)))) {
+      this.waitForNeutral = false;
+    }
+    if (p && !this.waitForNeutral) {
       const b = (i: number) => !!p.buttons[i]?.pressed, v = (i: number) => p.buttons[i]?.value ?? 0;
       const edge = (i: number) => b(i) && !this.padWas[i];
       const [sx, sy] = radial(p.axes[0] ?? 0, p.axes[1] ?? 0), [rx, ry] = radial(p.axes[2] ?? 0, p.axes[3] ?? 0);

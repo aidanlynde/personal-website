@@ -1,4 +1,4 @@
-// Plays Explore the way a visitor does: a fresh profile (first-time controls card and all), a real mouse click on
+// Plays Explore the way a visitor does: a fresh profile (checkpoint reader and all), a real mouse click on
 // Explore, real key presses, at a given window size. Checks the player actually moves. Screenshots in
 // journey-shots/real-play/.
 //   node journey-tools/real-play.mjs [--w 778] [--h 781]
@@ -34,9 +34,9 @@ await pg.locator('button:has-text("Explore")').first().click();
 await pg.waitForTimeout(2500);
 await pg.screenshot({ path: `${out}/1-entered.jpg`, quality: 70 });
 console.log('entered', JSON.stringify(await state()));
-// the first-time controls card: dismiss it with its button, like a visitor would
-const got = pg.locator('button:has-text("Got it")');
-if (await got.count()) { await got.first().click(); await pg.waitForTimeout(300); console.log('dismissed controls card', JSON.stringify(await state())); }
+// the checkpoint reader: dismiss it with its button, like a visitor would
+const got = pg.getByRole('button', { name: /start exploring/i });
+if (await got.count()) { await got.first().click(); await pg.waitForTimeout(300); console.log('dismissed reader', JSON.stringify(await state())); }
 const a = await state();
 await hold('KeyW', 2000);
 const b1 = await state();

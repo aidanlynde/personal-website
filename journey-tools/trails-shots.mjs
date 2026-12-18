@@ -42,7 +42,7 @@ await pg.evaluate(() => window.__journey.setS(9300));
 await pg.waitForTimeout(800);
 await pg.keyboard.press('KeyE');
 await pg.waitForTimeout(2200);
-await pg.keyboard.press('KeyH'); // the controls card
+if (await pg.locator('dialog[open]').count()) await pg.keyboard.press('Escape');
 await pg.waitForFunction(() => !!window.__journey.game.trails, null, { timeout: 20000 });
 await pg.waitForTimeout(1500);
 // --at x,z,yaw[;x,z,yaw...] adds ad-hoc views

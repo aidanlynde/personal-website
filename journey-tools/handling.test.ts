@@ -1,0 +1,61 @@
+// Deterministic controller checks. Compile to CommonJS with tsc and run with node --test.
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { Player } from '../src/game/player/Player';
+import { ChaseCamera } from '../src/game/camera';
+import type { InputState, World3 } from '../src/game/types';
+
+const flat: World3 = {
+  ground: { groundAt: () => 0, normalAt: () => [0, 1, 0] },
+  trails: null, obstacles: null, season: 'summer', time: 0,
+};
+const idle: InputState = {
+  move: [0, 0], boost: false, brake: false, jump: false, interact: false,
+  switchActivity: false, map: false, back: false, reset: false, look: [0, 0], source: 'keyboard',
+};
+
+test('a steep arrival stays still until the player takes control', () => {
+  const ridge: World3 = { ...flat, ground: { groundAt: x => x, normalAt: () => [-Math.SQRT1_2, Math.SQRT1_2, 0] } };
+  const p = new Player();
+  p.spawn([0, 0, 0], 0, ridge);
+  for (let i = 0; i < 600; i++) p.update(1 / 60, idle, ridge);
+  assert.deepEqual(p.state.pos, [0, 0, 0]);
+  p.update(1 / 30, { ...idle, move: [-1, 0] }, ridge);
+  assert.ok(p.state.speed > 0);
+});
+
+for (const activity of ['bike', 'ski'] as const) {
+  const w: World3 = { ...flat, season: activity === 'ski' ? 'winter' : 'summer' };
+  test(activity + ' accelerates on flat ground and reverses steering within 180 ms', () => {
+    const p = new Player();
+    p.spawn([0, 0, 0], 0, w, activity);
+    for (let i = 0; i < 60; i++) p.update(1 / 60, { ...idle, move: [0, 1] }, w);
+    assert.ok(p.state.speed > 2);
+    for (let i = 0; i < 24; i++) p.update(1 / 120, { ...idle, move: [1, 1] }, w);
+    assert.ok(p.state.pose.steer > 0.99);
+    let frames = 0;
+    while (p.state.pose.steer > -0.99 && frames < 60) {
+      p.update(1 / 120, { ...idle, move: [-1, 1] }, w);
+      frames++;
+    }
+    console.log(activity, 'full steering reversal', Math.round(frames * 1000 / 120), 'ms');
+    assert.ok(frames / 120 < 0.18);
+  });
+  test(activity + ' follows the same line at 30, 60 and 120 Hz', () => {
+    const runs = [30, 60, 120].map(hz => {
+      const p = new Player(), camera = new ChaseCamera();
+      p.spawn([0, 0, 0], 0, w, activity);
+      camera.snap(p.state, w.ground);
+      for (let i = 0; i < hz * 3; i++) {
+        const input: InputState = { ...idle, move: [i < hz ? 0 : i < hz * 2 ? 0.5 : -0.5, 1] };
+        p.update(1 / hz, input, w);
+        camera.update(1 / hz, p.state, input, w.ground);
+      }
+      return { pos: p.state.pos, yaw: camera.yaw };
+    });
+    for (const run of runs) {
+      assert.ok(Math.hypot(...run.pos.map((v, i) => v - runs[0].pos[i])) < 0.1);
+      assert.ok(Math.abs(run.yaw - runs[0].yaw) < 0.06);
+    }
+  });
+}

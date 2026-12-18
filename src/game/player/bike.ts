@@ -24,15 +24,15 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
   const L2 = 1 + gx * gx + gz * gz, cn = 1 / Math.sqrt(L2);
   const pedal = clamp(Math.max(inp.move[1], inp.throttle ?? 0), 0, 1);
   const brake = clamp(inp.brakeAmt ?? (inp.brake ? 1 : 0), 0, 1);
-  k.steer = approach(k.steer, inp.move[0], h * 5);
-  k.brake = approach(k.brake, brake, h * 8);
+  k.steer = approach(k.steer, inp.move[0], h * (k.steer * inp.move[0] < 0 ? 20 : 12));
+  k.brake = approach(k.brake, brake, h * 14);
   const f = forward(k.yaw), r = rightOf(k.yaw);
   let vf = k.vel[0] * f[0] + k.vel[2] * f[2], vr = k.vel[0] * r[0] + k.vel[2] * r[2];
 
   if (k.grounded) {
     // along the bike: gravity and pedalling, then the losses, which can only slow you (never push you back)
     const sprint = inp.boost && pedal > 0;
-    const push = pedal * (sprint ? 3 : 2) * clamp(1 - Math.max(0, vf) / (sprint ? 10 : 8), 0, 1);
+    const push = pedal * (sprint ? 4.6 : 3.3) * clamp(1 - Math.max(0, vf) / (sprint ? 12 : 9), 0, 1);
     vf += (-G * (gx * f[0] + gz * f[2]) / L2 + push) * h;
     const kd = inp.boost && pedal === 0 ? DRAG_TUCK : DRAG;
     const loss = (crr * G * cn + kd * vf * vf + k.brake * 0.6 * mu * G * cn) * h;
@@ -45,7 +45,7 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
     const v = Math.abs(vf);
     const cap = Math.min(OMEGA_MAX, (mu * G * (k.brake > 0.5 ? 1.4 : 1.05)) / Math.max(v, 0.5));
     let omega = k.steer * cap * (vf < -0.2 ? -1 : 1) * clamp(0.3 + v, 0, 1);
-    omega += magnet(k, here.trail, v);
+    if (Math.abs(inp.move[0]) < 0.1) omega += magnet(k, here.trail, v);
     k.yaw = wrap(k.yaw + omega * h);
     k.yawRate = omega;
     k.vel[0] = vf * f[0] + vr * r[0];
@@ -79,7 +79,7 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
   // pose: tuck with Shift (or standing attack position when fast), lean tan(phi) = v omega / g, pitch with the slope
   const tuck = inp.boost ? 0.8 : sp > 8 && pedal === 0 ? 0.4 : 0.15;
   k.crouch += (Math.min(1, tuck + k.squash * 0.6) - k.crouch) * ease(h, 0.12);
-  k.roll += ((k.grounded ? leanFor(sp, k.yawRate, 0.75) : k.roll * 0.98) - k.roll) * ease(h, 0.1);
+  k.roll += ((k.grounded ? leanFor(sp, k.yawRate, 0.75) : k.roll * 0.98) - k.roll) * ease(h, 0.052);
   const along = gx * Math.sin(k.yaw) - gz * Math.cos(k.yaw);
   if (k.grounded) k.pitch += (Math.atan(along) - k.pitch) * ease(h, 0.08);
   return undefined;

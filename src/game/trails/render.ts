@@ -297,7 +297,12 @@ export class TrailsLayer {
     for (const l of data.landings) socks.push({ x: l.pos[0] + 12, z: l.pos[2], rot: rotTo(peak[0] - l.pos[0], peak[2] - l.pos[2]), state: [1, 1] });
     // checkpoints: a flag on the spot (moved out of a building: the church square's point is in the church)
     this.cps = checkpoints;
-    const flags: Placed[] = checkpoints.map((c) => { const [x, z] = fix(c.pos[0], c.pos[2], 2.5); return { x, z, rot: rotTo(c.spawn.pos[0] - x, c.spawn.pos[2] - z), state: [0, 0] }; });
+    // Keep the post off the sightline from the spawn through the landmark.
+    const flags: Placed[] = checkpoints.map(c => {
+      const offset = c.id === 'summit' ? 4 : 8;
+      const [x, z] = fix(c.pos[0] + Math.cos(c.spawn.yaw) * offset, c.pos[2] + Math.sin(c.spawn.yaw) * offset, 2.5);
+      return { x, z, rot: rotTo(c.spawn.pos[0] - x, c.spawn.pos[2] - z), state: [0, 0] };
+    });
     const beaconPos: number[] = [];
     for (const f of flags) {
       this.threads.add([[f.x, 9.8, f.z], [f.x, 44, f.z]], 6);

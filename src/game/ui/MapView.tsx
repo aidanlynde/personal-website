@@ -3,14 +3,15 @@
 // name and line; clicking one quick-travels there (the camera hops over the map). Esc or M closes it (the game
 // handles those keys). The canvas only redraws when the view changes.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CHAPTERS } from '@/journey/chapters';
+import { personalBest } from '../downhill/Run';
+import { timeLabel } from '../downhill/course';
 import { CHECKPOINTS } from '../checkpoints';
 import { commands, live } from '../store';
 import type { Checkpoint, Season } from '../types';
 import { bearingOf, drawCheckpoint, drawMap, drawPlayer, fromScreen, INK, pisteStyle, toMap, toScreen, type MapArt, type View } from './mapArt';
 import styles from './hud.module.css';
 
-const LIST_W = 316;
+const listWidth = (width: number) => width <= 600 ? 258 : 316;
 
 export default function MapView({ art, season, discovered, checkpoints }: {
   art: MapArt | null; season: Season; discovered: string[]; checkpoints: Checkpoint[];
@@ -34,7 +35,7 @@ export default function MapView({ art, season, discovered, checkpoints }: {
     const a = props.current.art, { w, h } = size.current;
     if (!a) return 0.05;
     const bw = a.playBox[2] - a.playBox[0], bh = a.playBox[3] - a.playBox[1];
-    return Math.min((w - LIST_W - 80) / bw, (h - 120) / bh);
+    return Math.max(0.001, Math.min((w - listWidth(w) - 80) / bw, (h - 120) / bh));
   }, []);
 
   const draw = useCallback(() => {
@@ -78,7 +79,7 @@ export default function MapView({ art, season, discovered, checkpoints }: {
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
       cv.style.width = `${w}px`; cv.style.height = `${h}px`;
       const a = props.current.art;
-      const ox = LIST_W + (w - LIST_W) / 2, oy = h / 2 + 10;
+      const ox = (w + listWidth(w)) / 2, oy = h / 2 + 10;
       if (!view.current) {
         // every opening shows the whole play area
         const k = fitK();
@@ -184,6 +185,7 @@ export default function MapView({ art, season, discovered, checkpoints }: {
   const travel = (id: string) => commands.send({ type: 'travel', checkpoint: id });
   const close = () => commands.send({ type: 'map', open: false });
   const meOnMap = () => { const a = props.current.art; if (!a) return; const [u, v] = toMap(a.frame, live.pos[0], live.pos[2]); centre(u, v); };
+  const [best] = useState(personalBest);
   const byId = Object.fromEntries(checkpoints.map((c) => [c.id, c]));
   const winter = season === 'winter';
   const pr = live.pos;
@@ -225,13 +227,12 @@ export default function MapView({ art, season, discovered, checkpoints }: {
       <aside className={styles.mapSide}>
         <p className={styles.kicker}><span className={styles.dash} aria-hidden />Map · Zermatt</p>
         <h2 className={styles.mapTitle}>Quick travel</h2>
-        <p className={styles.mapHint}>Pick a place to fly there. Every one opens a chapter.</p>
+        <p className={styles.mapHint}>Choose a section to read it at its mountain stop.</p>
         <ol className={styles.mapList}>
           {CHECKPOINTS.map((info) => {
             const c = byId[info.id];
             if (!c) return null;
             const found = discovered.includes(info.id);
-            const n = CHAPTERS.find((x) => x.id === info.chapter)?.n;
             return (
               <li key={info.id}>
                 <button
@@ -244,9 +245,9 @@ export default function MapView({ art, season, discovered, checkpoints }: {
                   onBlur={() => setHot((h) => (h === info.id ? null : h))}
                 >
                   <span className={`${styles.diamond} ${found ? styles.diamondOn : ''}`} aria-hidden />
-                  <span className={styles.itemName}>{info.name}</span>
-                  <span className={styles.itemMeta}>{n} · {fmtDist(dist(c))}</span>
-                  <span className={styles.itemBlurb}>{info.blurb}</span>
+                  <span className={styles.itemName}>{info.section}</span>
+                  <span className={styles.itemMeta}>{fmtDist(dist(c))}</span>
+                  <span className={styles.itemBlurb}>{info.name}{info.id === 'schwarzsee' && best && ' · ⚑ ' + timeLabel(best.time)}</span>
                 </button>
               </li>
             );

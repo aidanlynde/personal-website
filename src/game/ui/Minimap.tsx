@@ -27,8 +27,13 @@ export default function Minimap({ art, season, discovered, checkpoints, onOpen }
     cv.width = SIZE * dpr; cv.height = SIZE * dpr;
     const g = cv.getContext('2d')!;
     let raf = 0, k = 0, last = '';
-    const frame = () => {
+    // The map scans buildings and trails. Keep that work independent of display refresh.
+    let lastDraw = -Infinity;
+    const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
+      if (!dirty.current && now - lastDraw < 1000 / 24) return;
+      const elapsed = Math.min(0.15, (now - lastDraw) / 1000);
+      lastDraw = now;
       const { art: a, season: s, discovered: found, checkpoints: cps } = props.current;
       if (!a) {
         if (last === 'empty') return;
@@ -41,7 +46,7 @@ export default function Minimap({ art, season, discovered, checkpoints, onOpen }
         return;
       }
       const want = SIZE / (SPAN[live.activity] ?? 1200);
-      k = k ? k + (want - k) * 0.06 : want;
+      k = k ? k + (want - k) * (1 - Math.exp(-elapsed * 5)) : want;
       const [pu, pv] = toMap(a.frame, live.pos[0], live.pos[2]);
       const camB = bearingOf(a.frame, live.camYaw);
       const key = `${pu.toFixed(1)},${pv.toFixed(1)},${camB.toFixed(3)},${k.toFixed(5)},${live.yaw.toFixed(3)}`;

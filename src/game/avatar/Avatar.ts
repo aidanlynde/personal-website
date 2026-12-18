@@ -296,6 +296,13 @@ export class Avatar {
     sh.mesh.scale.set(rx * grow, 1, rz * grow);
   }
 
+  resetCrash() {
+    this.crashing = false;
+    this.crashT = this.crashW = 0;
+  }
+
+  setGround(ground: Ground) { this.opts.ground = ground; }
+
   dispose() {
     this.me.dispose(); this.second.dispose(); this.bike.dispose(); this.wing.dispose();
     this.lines.dispose(); this.cars.dispose(); this.shadow.dispose();

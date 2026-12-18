@@ -32,8 +32,8 @@ export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
   const L2 = 1 + gx * gx + gz * gz, cn = 1 / Math.sqrt(L2);
   const tuck = inp.boost;
   const skate = Math.max(inp.move[1], inp.throttle ?? 0) > 0.3;
-  k.steer = approach(k.steer, inp.move[0], h * 4);
-  k.brake = approach(k.brake, clamp(inp.brakeAmt ?? (inp.brake ? 1 : 0), 0, 1), h * 6);
+  k.steer = approach(k.steer, inp.move[0], h * (k.steer * inp.move[0] < 0 ? 16 : 10));
+  k.brake = approach(k.brake, clamp(inp.brakeAmt ?? (inp.brake ? 1 : 0), 0, 1), h * 11);
   let sp = Math.hypot(k.vel[0], k.vel[2]);
   let skid = 0;
 
@@ -65,7 +65,11 @@ export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
     // along the skis: gravity, skating, then snow friction and air drag (losses only slow you)
     const along = gx * f[0] + gz * f[2];
     vf += (-G * along / L2) * h;
-    if (skate && Math.abs(along) < 0.12 && vf > -0.5 && vf < 4) { vf += 1.0 * h; k.phase += h * 2 * Math.PI * 1.1; }
+    // A skate push must overcome static drag on flat snow, including the hut apron.
+    if (skate && k.brake < 0.3 && Math.abs(along) < 0.22 && vf > -0.5 && vf < 4) {
+      vf += (2.6 + mu * G * cn) * h;
+      k.phase += h * 2 * Math.PI * 1.1;
+    }
     const kd = (tuck ? DRAG_TUCK : DRAG) + powder;
     const plough = k.brake > 0.3 && sp <= 1.2 ? 2 : 0;
     const loss = (mu * G * cn + kd * vf * vf + plough) * h;

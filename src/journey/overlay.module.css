@@ -108,6 +108,7 @@
 /* ------------------------------------------------------------------ chapters */
 .chapter {
   position: relative;
+  transition: opacity 0.26s var(--ease);
 }
 .pin {
   position: sticky;
@@ -120,11 +121,11 @@
   /* hidden: a quick fade out. --jsync (set by the stage) also holds content back while the camera is still flying
      to catch up with a big jump, so a card never sits over the wrong place. */
   opacity: 0;
-  transition: opacity 0.45s var(--ease);
+  transition: opacity 0.18s var(--ease);
 }
 .chapter[data-shown='1'] .pin {
   opacity: var(--jsync, 1);
-  transition: opacity 0.9s var(--ease);
+  transition: opacity 0.3s var(--ease);
 }
 .chapter[data-shown='1'] .pin > * {
   pointer-events: auto;
@@ -273,8 +274,8 @@
 .chapter[data-shown='1'] .build {
   opacity: 1;
   transform: none;
-  transition: opacity 0.7s var(--ease), transform 0.9s var(--ease);
-  transition-delay: calc(0.18s + var(--i) * 0.11s);
+  transition: opacity 0.35s var(--ease), transform 0.4s var(--ease);
+  transition-delay: calc(0.06s + var(--i) * 0.045s);
 }
 
 /* ------------------------------------------------------------------ 0 · title */

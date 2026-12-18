@@ -1,5 +1,5 @@
 'use client';
-// The controls card: shown the first time you enter Explore, then on H or ?. Keys for everything, then what the
+// The controls card: opened on H or ?. Keys for everything, then what the
 // movement keys do in each activity (the current one first and marked).
 import type { Activity, Season } from '../types';
 import styles from './hud.module.css';
@@ -15,16 +15,15 @@ const ACTS: { a: Activity; name: string; keys: [string, string][]; season?: Seas
   { a: 'lift', name: 'Lift', keys: [['Space', 'skip ahead']] },
 ];
 
-export default function Controls({ activity, season, first, onClose }: { activity: Activity; season: Season; first: boolean; onClose: () => void }) {
+export default function Controls({ activity, season, onClose }: { activity: Activity; season: Season; onClose: () => void }) {
   const acts = ACTS.filter((x) => !x.season || x.season === season);
   acts.sort((x, y) => (x.a === activity ? -1 : y.a === activity ? 1 : 0));
   return (
-    <section className={styles.help} aria-label="Controls" data-hud data-nodrag>
+    <section role="dialog" aria-modal="true" className={styles.help} aria-label="Controls" data-hud data-nodrag>
       <div className={styles.helpHead}>
-        <p className={styles.kicker}><span className={styles.dash} aria-hidden />{first ? 'Explore mode' : 'Controls'}</p>
-        <button type="button" className={styles.chip} onClick={onClose}>{first ? 'Got it' : 'Close'} <kbd>H</kbd></button>
+        <p className={styles.kicker}><span className={styles.dash} aria-hidden />Controls</p>
+        <button autoFocus type="button" className={styles.chip} onClick={onClose}>Close <kbd>H</kbd></button>
       </div>
-      {first && <p className={styles.helpLede}>Walk, ride and ski the map. The chapters wait at six places: find them, or jump there from the map.</p>}
       <div className={styles.helpGrid}>
         <ul className={styles.helpKeys}>
           <li><K k="W A S D" /><span>move (or the arrows)</span></li>

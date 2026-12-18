@@ -1,17 +1,19 @@
 // Explore mode: the loop that ties the player, the camera, the avatar, trails, checkpoints and the HUD together.
 // The Stage calls update() every frame. In tour mode it returns null and the journey camera runs as before. Entering
-// and leaving blend the two cameras in one continuous move (never a cut or a fade), and quick travel flies the
+// and leaving blend the two cameras in one continuous move (with a paper dissolve for distant moves), and quick travel flies the
 // camera over the map to the new place.
 import type { CamState } from '../journey/camera';
 import type { Assets } from '../journey/data';
 import type { World } from '../journey/world';
+import { Run } from './downhill/Run';
+import { makeTrack } from './downhill/Track';
 import { Avatar } from './avatar/Avatar';
 import { ChaseCamera } from './camera';
 import { buildCheckpoints } from './checkpoints';
 import { Input } from './input';
 import { Player } from './player/Player';
 import { commands, gameStore, live, mapContext } from './store';
-import type { Activity, CamView, Checkpoint, Ground, Obstacles, Season, Trails, Vec3, World3 } from './types';
+import type { CamView, Checkpoint, Ground, Obstacles, Season, Trails, Vec3, World3 } from './types';
 import { yawOf } from './types';
 import { blendViews, hopLift } from './view';
 import { Buildings, loadGameData, TrailIndex, TrailsLayer, WorldObstacles } from './trails'; // TRAILS
@@ -19,7 +21,7 @@ import { PlayTerrain } from './terrain/PlayTerrain'; // TERRAIN
 
 const norm = (a: Vec3): Vec3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
-export type GameFrame = { view: CamView; /** 0 = journey camera .. 1 = game camera */ k: number; lift: number };
+export type GameFrame = { view: CamView; /** 0 = journey camera .. 1 = game camera */ k: number; lift: number; opacity: number };
 
 export class Game {
   readonly player = new Player();
@@ -38,11 +40,11 @@ export class Game {
   private last: CamView | null = null;
   private discovered = new Set<string>();
   private cardAt: string | null = null;
-  /** the activity when the card opened: changing it closes the card */
-  private cardAct: Activity = 'foot';
-  private toastT = 0;
-  /** called when the player leaves: the journey resumes at this distance along the trail (metres) */
-  onLeave: ((s: number) => void) | null = null;
+  private destination: string | null = null;
+  private remote = false;
+  private reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  onEnter: (() => string | undefined) | null = null;
+  onLeave: ((chapter?: string) => Vec3) | null = null;
 
   constructor(private world: World, private assets: Assets) {
     const t = world.terrain;
@@ -63,7 +65,7 @@ export class Game {
       checkpoints: this.checkpoints, trails: () => this.trails,
     });
     // a new game starts in the tour, whatever an earlier one (before a hot reload) left in the HUD's store
-    gameStore.set({ mode: 'tour', card: null, mapOpen: false, prompt: null, toast: null, discovered: [] });
+    gameStore.set({ run: null, mode: 'tour', card: null, nearby: null, helpOpen: false, traveling: false, mapOpen: false, prompt: null, discovered: [] });
     // ---- end HUD map context
     // the trails, lifts and obstacles (game.json, ~1 MB) load only once Explore is about to be used: never for the tour
   }
@@ -71,50 +73,67 @@ export class Game {
   private season(): Season { return this.world.winter > 0.5 ? 'winter' : 'summer'; }
   private w3(time: number): World3 { return { ground: this.ground, trails: this.trails, obstacles: this.obstacles, season: this.season(), time, camYaw: this.camera.yaw }; }
 
-  /** Drop in where the journey is: on the trail under the camera, facing the way the camera looks. */
+  /** A visible chapter has a designated checkpoint. Between chapters, use the trail under the camera. */
   enter(tour: CamState, time: number) {
-    if (this.mode === 'explore' || this.mode === 'entering') return;
+    if (this.mode !== 'tour') return;
+    const chapter = this.onEnter?.();
+    const place = chapter === 'title' ? 'stellisee' : chapter;
+    const checkpoint = this.checkpoints.find(c => c.chapter === chapter || c.id === place);
+    this.destination = checkpoint?.id ?? null;
+    this.cardAt = null;
+    this.playSettled = false;
     this.trailsInit();
     const jc = this.world.jc, p = jc.trailAt(tour.s);
     const ahead = jc.trailAt(tour.s + 8);
     const d: Vec3 = [ahead[0] - p[0], 0, ahead[2] - p[2]];
     const yaw = Math.hypot(d[0], d[2]) > 0.5 ? yawOf(d) : yawOf(tour.dir);
-    this.player.spawn(p, yaw, this.w3(time));
+    const spawn = checkpoint ? this.openSpawn(checkpoint.spawn.pos, checkpoint.spawn.yaw) : { pos: p, yaw };
+    this.player.spawn(spawn.pos, spawn.yaw, this.w3(time));
     this.camera.snap(this.player.state, this.ground);
-    this.lift = hopLift(Math.hypot(tour.pos[0] - p[0], tour.pos[2] - p[2])) * 0.3;
+    const distance = Math.hypot(tour.pos[0] - spawn.pos[0], tour.pos[2] - spawn.pos[2]);
+    this.remote = distance > 350;
+    this.lift = hopLift(distance);
     this.mode = 'entering';
     this.input.attach();
+    this.input.reset();
     this.avatar.object.visible = true;
     document.documentElement.dataset.jmode = 'explore';
     dispatchEvent(new CustomEvent('journey:mode', { detail: 'explore' }));
-    gameStore.set({ mode: 'entering', card: null, mapOpen: false });
+    gameStore.set({ mode: 'entering', card: null, nearby: null, helpOpen: false, traveling: false, mapOpen: false });
   }
 
-  leave() {
+  leave(chapter?: string) {
     if (this.mode === 'tour' || this.mode === 'leaving') return;
-    const s = this.nearestTrailS(this.player.state.pos);
-    const tp = this.world.jc.trailAt(s), pp = this.player.state.pos;
-    this.lift = hopLift(Math.hypot(tp[0] - pp[0], tp[2] - pp[2]));
+    const target = this.onLeave?.(chapter);
+    if (target && this.mode === 'explore') {
+      const p = this.player.state.pos;
+      const distance = Math.hypot(target[0] - p[0], target[2] - p[2]);
+      this.remote = distance > 350;
+      this.lift = hopLift(distance);
+    }
+    this.destination = this.cardAt = null;
+    this.hop = null;
     this.mode = 'leaving';
     this.input.detach();
-    gameStore.set({ mode: 'leaving', card: null, mapOpen: false, prompt: null });
-    this.onLeave?.(s);
+    gameStore.set({ mode: 'leaving', card: null, nearby: null, helpOpen: false, traveling: false, mapOpen: false, prompt: null });
   }
 
   /** Quick travel: put the player at a checkpoint and fly the camera there over the map. */
   travel(id: string, time: number) {
     const c = this.checkpoints.find((x) => x.id === id);
     if (!c || this.mode !== 'explore') return;
+    this.destination = id;
+    this.playSettled = false;
     const from = this.last;
     const sp = this.openSpawn(c.spawn.pos, c.spawn.yaw);
     this.player.spawn(sp.pos, sp.yaw, this.w3(time));
     this.camera.snap(this.player.state, this.ground);
     if (from) {
       const d = Math.hypot(from.pos[0] - c.spawn.pos[0], from.pos[2] - c.spawn.pos[2]);
-      this.hop = { from, t: 0, dur: Math.min(3.2, 1.2 + d / 4000), lift: hopLift(d) };
+      this.hop = { from, t: 0, dur: this.reduced ? 0.001 : 0.68, lift: hopLift(d) };
     }
     this.cardAt = null;
-    gameStore.set({ mapOpen: false, card: null });
+    gameStore.set({ mapOpen: false, card: null, traveling: true, nearby: null });
   }
 
   /** A checkpoint's spawn, nudged so you never arrive inside a building or nose to a wall: out of any footprint, then
@@ -139,61 +158,151 @@ export class Game {
     return { pos: [x, this.ground.groundAt(x, z), z], yaw: best };
   }
 
-  private nearestTrailS(p: Vec3) {
-    const jc = this.world.jc;
-    let best = 0, bd = Infinity;
-    for (let s = 0; s <= jc.LEN; s += 20) {
-      const q = jc.trailAt(s), d = (q[0] - p[0]) ** 2 + (q[2] - p[2]) ** 2;
-      if (d < bd) { bd = d; best = s; }
+  private read(id: string) {
+    this.cardAt = id;
+    this.discovered.add(id);
+    this.input.reset();
+    gameStore.set({ card: id, nearby: id, discovered: [...this.discovered], traveling: false });
+  }
+
+  private run: Run | null = null;
+  private track?: ReturnType<typeof makeTrack>;
+  private pauseOnBlur = () => {
+    if (this.run?.phase === 'riding') this.run.phase = 'paused';
+  };
+
+  // Preserve the entire free-roam player and camera while racing.
+  private startRun(restart = false) {
+    if (!this.track) {
+      this.track = makeTrack();
+      this.world.gameLayer.add(this.track);
     }
-    return best;
+    this.track.visible = true;
+    this.avatar.resetCrash();
+    this.run = new Run();
+    if (restart) this.run.phase = 'riding';
+    this.avatar.setGround(this.run.ground);
+    addEventListener('blur', this.pauseOnBlur);
+    gameStore.set({ run: this.run, card: null, mapOpen: false, helpOpen: false, nearby: null, prompt: null });
+  }
+
+  private quitRun() {
+    this.avatar.resetCrash();
+    this.run = null;
+    if (this.track) this.track.visible = false;
+    this.avatar.setGround(this.ground);
+    removeEventListener('blur', this.pauseOnBlur);
+    this.input.reset();
+    gameStore.set({ run: null });
+  }
+
+  private toggleRun(run: Run) {
+    if (run.phase === 'crashed') return;
+    if (run.phase === 'finished') this.startRun(true);
+    else run.phase = run.phase === 'riding' ? 'paused' : 'riding';
   }
 
   private command(time: number, tour: () => CamState) {
     for (const c of commands.drain()) {
+      const ui = gameStore.get();
       if (c.type === 'prefetch') this.trailsInit();
       else if (c.type === 'enter') this.enter(tour(), time);
-      else if (c.type === 'leave') this.leave();
-      else if (c.type === 'travel') this.travel(c.checkpoint, time);
-      else if (c.type === 'activity') this.player.setActivity(c.activity as Activity, this.w3(time));
-      else if (c.type === 'closeCard') gameStore.set({ card: null });
-      else if (c.type === 'map') gameStore.set({ mapOpen: c.open });
+      else if (this.run) {
+        if (c.type === 'quitRun') this.quitRun();
+        else if (c.type === 'restart') this.startRun(true);
+        else if (c.type === 'toggleRun') this.toggleRun(this.run);
+      }
+      else if (c.type === 'leave') this.leave(c.chapter);
+      else if (this.mode !== 'explore' || this.hop) continue;
+      else if (c.type === 'run' && this.season() === 'summer') this.startRun();
+      else if (ui.card) {
+        if (c.type === 'closeCard') gameStore.set({ card: null });
+        else if (c.type === 'travel') this.travel(c.checkpoint, time);
+      } else if (ui.helpOpen) {
+        if (c.type === 'help') gameStore.set({ helpOpen: c.open });
+      } else if (c.type === 'map') gameStore.set({ mapOpen: c.open });
+      else if (c.type === 'travel' && ui.mapOpen) this.travel(c.checkpoint, time);
+      else if (ui.mapOpen) continue;
+      else if (c.type === 'help') gameStore.set({ helpOpen: c.open });
+      else if (c.type === 'read' && ui.nearby) this.read(ui.nearby);
+      else if (c.type === 'activity') this.player.setActivity(c.activity, this.w3(time));
+      if (c.type !== 'activity' && c.type !== 'prefetch') this.input.reset();
     }
   }
 
   /** One frame. Returns the game camera and how far to blend to it, or null while the journey has the camera. */
   update(dt: number, time: number, tour: () => CamState): GameFrame | null {
     this.command(time, tour);
+    if (this.run) {
+      this.input.poll();
+      const input = this.input.state;
+      if (input.reset) this.startRun(true);
+      else if (input.back && ['ready', 'finished', 'crashed'].includes(this.run.phase)) this.quitRun();
+      else if (input.back || (input.interact && this.run.phase !== 'riding')) this.toggleRun(this.run);
+      else if (this.run.restartDue) {
+        this.input.reset();
+        this.startRun();
+        this.input.poll();
+      }
+      if (this.run) {
+        const run = this.run;
+        this.trailsTick(dt, time);
+        this.terrainTick(time);
+        run.update(dt, input);
+        if (this.track) this.track.material.uniforms.rider.value = run.d;
+        this.avatar.update(run.pose, dt, time);
+        live.pos = run.pose.pos;
+        live.alt = run.pose.pos[1] + this.assets.route.lakeAbs;
+        live.speed = run.speed;
+        live.activity = 'bike';
+        return { view: run.view(this.reduced), k: 1, lift: 0, opacity: this.reduced ? 1 : Math.max(0, Math.min(1, (1.25 - run.crashTime) * 4)) };
+      }
+    }
     this.trailsTick(dt, time); // TRAILS
     this.terrainTick(time); // TERRAIN
     if (this.mode === 'tour') return null;
     const w3 = this.w3(time);
     const ui = gameStore.get();
 
-    if (this.mode === 'entering' || this.mode === 'explore') {
+    let playing = this.mode === 'explore' && !this.hop && !ui.mapOpen && !ui.card && !ui.helpOpen;
+    if (this.mode !== 'leaving') {
       this.input.poll();
       const inp = this.input.state;
-      if (inp.back) { if (ui.mapOpen) gameStore.set({ mapOpen: false }); else if (ui.card) gameStore.set({ card: null }); else this.leave(); }
-      if (inp.map) gameStore.set({ mapOpen: !ui.mapOpen });
-      // the player handles interact (F), switch (Q), respawn (R) and the season changing under it
-      // the map pauses the player (but not the world)
-      const frozen = ui.mapOpen || !!this.hop;
-      if (!frozen) this.player.update(dt, inp, w3);
+      if (inp.back && !this.hop) {
+        if (ui.mapOpen || ui.card || ui.helpOpen) gameStore.set({ mapOpen: false, card: null, helpOpen: false });
+        else this.leave();
+        playing = false;
+      } else if (inp.map && !ui.card && !ui.helpOpen && this.mode === 'explore' && !this.hop) {
+        gameStore.set({ mapOpen: !ui.mapOpen });
+        playing = false;
+      }
+      if (playing) this.player.update(dt, inp, w3);
+      else this.input.reset();
     }
     const ps = this.player.state;
-    this.avatar.update(ps.pose, dt, time);
-    let view = this.camera.update(dt, ps, this.mode === 'leaving' ? idleInput : this.input.state, this.ground);
+    const current = gameStore.get();
+    const paused = !!(current.card || current.mapOpen || current.helpOpen);
+    if (!paused) this.avatar.update(ps.pose, dt, time);
+    let view = paused && this.last ? this.last : this.camera.update(dt, ps, playing ? this.input.state : idleInput, this.ground);
+    let opacity = 1;
     if (this.hop) {
       this.hop.t += dt / this.hop.dur;
-      view = blendViews(this.hop.from, view, Math.min(1, this.hop.t), this.hop.lift);
+      const t = Math.min(1, this.hop.t);
+      // Keep local hops continuous. Distant jumps change view under a short wash of paper
+      // instead of racing the camera through intervening mountains.
+      if (this.hop.lift > hopLift(350)) {
+        opacity = paperOpacity(t);
+        if (t < 0.5) view = this.hop.from;
+      } else view = blendViews(this.hop.from, view, t, this.hop.lift);
       if (this.hop.t >= 1) this.hop = null;
     }
     this.last = view;
 
     // the journey camera hands over (and back) in one move
-    if (this.mode === 'entering') { this.k = Math.min(1, this.k + dt / 1.6); if (this.k >= 1) { this.mode = 'explore'; gameStore.set({ mode: 'explore' }); } }
+    const step = this.reduced ? 1 : dt / (this.remote ? 0.68 : 0.9);
+    if (this.mode === 'entering') { this.k = Math.min(1, this.k + step); if (this.k >= 1) { this.mode = 'explore'; gameStore.set({ mode: 'explore' }); } }
     if (this.mode === 'leaving') {
-      this.k = Math.max(0, this.k - dt / 1.6);
+      this.k = Math.max(0, this.k - step);
       if (this.k <= 0) {
         this.mode = 'tour';
         this.avatar.object.visible = false;
@@ -204,35 +313,26 @@ export class Game {
       }
     }
 
-    // checkpoints: arriving opens the card; walking well away closes it
-    if (this.mode === 'explore' && !this.hop) {
-      for (const c of this.checkpoints) {
-        const d = Math.hypot(ps.pos[0] - c.pos[0], ps.pos[2] - c.pos[2]);
-        if (d < c.radius && this.cardAt !== c.id) {
-          this.cardAt = c.id;
-          this.cardAct = ps.activity;
-          const first = !this.discovered.has(c.id);
-          this.discovered.add(c.id);
-          gameStore.set({ card: c.id, discovered: [...this.discovered], toast: first ? `Discovered: ${c.name}` : null });
-          if (first) this.toastT = time;
-        }
-        // the card gets out of the way once you ride off: a new activity (bike, skis, lift, climb, wing), or walking away
-        const rideOff = this.cardAt === c.id && ps.activity !== 'foot' && ps.activity !== this.cardAct;
-        if (this.cardAt === c.id && (d > c.radius * 1.8 || rideOff)) {
-          if (gameStore.get().card === c.id) gameStore.set({ card: null });
-          // riding off keeps the place marked (the card doesn't pop back while still in it) and fires once, so a card
-          // reopened from the HUD stays open
-          if (rideOff) this.cardAct = ps.activity; else this.cardAt = null;
-        }
+    if (this.mode === 'explore' && !this.hop && !paused) {
+      // Explicit travel owns its arrival, even when the spawn was nudged outside the trigger.
+      const destination = this.destination;
+      this.destination = null;
+      if (destination) this.read(destination);
+      else {
+        const near = this.checkpoints.find(c => Math.hypot(ps.pos[0] - c.pos[0], ps.pos[2] - c.pos[2]) <
+          c.radius * (this.cardAt === c.id ? 1.35 : 1));
+        if (!near) this.cardAt = null;
+        if (near && near.id !== this.cardAt && ps.activity === 'foot' && ps.grounded && ps.speed < 3) this.read(near.id);
+        else gameStore.set({ nearby: near?.id ?? null });
       }
-      if (ui.toast && time - this.toastT > 3.5) gameStore.set({ toast: null });
     }
 
     gameStore.set({ activity: ps.activity, prompt: ps.prompt, can: ps.can });
     live.pos = ps.pos; live.yaw = ps.yaw; live.speed = ps.speed; live.activity = ps.activity;
     live.camYaw = yawOf(view.dir);
     live.alt = ps.pos[1] + this.assets.route.lakeAbs;
-    return { view, k: this.k, lift: this.lift };
+    if (this.remote && this.mode !== 'explore') opacity = paperOpacity(this.k);
+    return { view, k: this.remote ? Math.round(this.k) : this.k, lift: this.lift, opacity };
   }
 
   // ---- trails (TRAILS agent): game.json -> this.trails (trail / surface queries), this.obstacles (buildings, trees,
@@ -263,7 +363,7 @@ export class Game {
   private trailsTick(dt: number, time: number) {
     const season = this.season(), p = this.player.state.pos;
     if (this.worldObstacles) this.worldObstacles.season = season;
-    this.trailsLayer?.update(dt, time, season, this.mode !== 'tour', this.k, p[0], p[2], (x, z) => this.ground.groundAt(x, z), gameStore.get().discovered);
+    this.trailsLayer?.update(dt, time, season, !this.run && this.mode !== 'tour', this.k, p[0], p[2], (x, z) => this.ground.groundAt(x, z), gameStore.get().discovered);
   }
 
   private trailsDispose() {
@@ -284,15 +384,26 @@ export class Game {
   private terrainTick(time: number) {
     if (this.mode === 'tour') return;
     if (!this.play) this.play = new PlayTerrain(this.world);
+    if (this.run) {
+      const p = this.run.pose.pos;
+      this.play.update(p[0], p[2]);
+      return;
+    }
     const ps = this.player.state, p = ps.pos;
     this.play.update(p[0], p[2]);
     const settled = this.play.settledAt(p[0], p[2]);
-    if (settled && !this.playSettled && (this.mode === 'entering' || this.hop)) this.player.spawn(p, ps.yaw, this.w3(time), ps.activity);
+    if (settled && !this.playSettled && (this.mode === 'entering' || this.hop || (gameStore.get().card && ps.activity === 'foot' && ps.speed === 0))) this.player.spawn(p, ps.yaw, this.w3(time), ps.activity);
     this.playSettled = settled;
   }
   // ---- end play terrain
 
   dispose() {
+    removeEventListener('blur', this.pauseOnBlur);
+    if (this.track) {
+      this.world.gameLayer.remove(this.track);
+      this.track.geometry.dispose();
+      this.track.material.dispose();
+    }
     this.trailsDispose(); // TRAILS
     this.play?.dispose(); this.play = null; // TERRAIN
     this.input.detach();
@@ -300,6 +411,11 @@ export class Game {
     this.avatar.dispose();
     if (document.documentElement.dataset.jmode) delete document.documentElement.dataset.jmode;
   }
+}
+
+function paperOpacity(t: number) {
+  const x = Math.min(1, Math.abs(2 * t - 1));
+  return x * x * (3 - 2 * x);
 }
 
 const idleInput = {

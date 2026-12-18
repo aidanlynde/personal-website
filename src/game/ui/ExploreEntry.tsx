@@ -12,8 +12,8 @@ import { commands, useGame } from '../store';
 import styles from './entry.module.css';
 
 // a computer: a mouse or trackpad (phones and tablets without one report a coarse pointer and no hover). Any window
-// from 600 px wide plays: the browser panes and half-screen windows people actually use are often under 900
-const DESKTOP = '(hover: hover) and (pointer: fine) and (min-width: 600px)';
+// from 520 px wide plays: the browser panes and half-screen windows people actually use are often under 900
+const DESKTOP = '(hover: hover) and (pointer: fine) and (min-width: 520px)';
 const TEASED = 'journey-explore-teased';
 
 /** true on a computer with a keyboard and room for the HUD; null until known (server render, first paint) */
@@ -93,6 +93,7 @@ export default function ExploreEntry() {
     <span className={styles.entry} data-tour-only="collapse" data-nodrag>
       <button
         ref={btn}
+        data-explore
         type="button"
         className={styles.explore}
         tabIndex={touring ? 0 : -1}

@@ -16,7 +16,7 @@ function same(a: unknown, b: unknown) {
 }
 
 let state: GameUi = {
-  mode: 'tour', activity: 'foot', prompt: null, can: {}, card: null, discovered: [], mapOpen: false, toast: null,
+  run: null, mode: 'tour', activity: 'foot', prompt: null, can: {}, card: null, discovered: [], mapOpen: false, helpOpen: false, traveling: false, nearby: null,
 };
 const listeners = new Set<Listener>();
 
@@ -55,10 +55,13 @@ export const live = {
  * Commands from the HUD to the game (the loop drains them each frame): the HUD never touches the world directly.
  */
 export type Command =
+  | { type: 'run' | 'restart' | 'quitRun' | 'toggleRun' }
   | { type: 'enter' }
   /** a hint that Explore is about to be used (hover / focus on its button): start loading the game's data */
   | { type: 'prefetch' }
-  | { type: 'leave' }
+  | { type: 'leave'; chapter?: string }
+  | { type: 'read' }
+  | { type: 'help'; open: boolean }
   | { type: 'travel'; checkpoint: string }
   | { type: 'activity'; activity: Activity }
   | { type: 'closeCard' }

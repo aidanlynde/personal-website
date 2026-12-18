@@ -32,6 +32,7 @@ await pg.waitForTimeout(2500);
 if (arg('s')) { await pg.evaluate((m) => { window.__journey.setS(Number(m)); }, arg('s')); await pg.waitForTimeout(1500); }
 await pg.keyboard.press('KeyE');
 await pg.waitForTimeout(2200);
+if (await pg.locator('dialog[open]').count()) await pg.keyboard.press('Escape');
 // wait for trails (lifts, takeoffs, the climb) to be indexed
 await pg.waitForFunction(() => !!window.__journey.game.trails, null, { timeout: 20000 }).catch(() => console.log('trails not loaded'));
 // and for the hand-over to finish: until then the terrain may set the player down again (which ends a ride)

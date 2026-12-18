@@ -5,7 +5,7 @@ import { clamp, collide, DEG, ease, G, grad, leanFor, lerp, vertical, wrap, type
 
 /** how fast you can walk on each surface (1 = a path) */
 const PACE: Partial<Record<Surface, number>> = { scree: 0.72, rock: 0.85, forest: 0.9, glacier: 0.8, offpiste: 0.7, piste: 0.9, water: 0.4 };
-export const WALK = 2, RUN = 6;
+export const WALK = 2.6, RUN = 7.2;
 
 export function stepFoot(k: Kin, h: number, c: Ctx): Outcome {
   const { w, inp, here } = c, g = w.ground;
@@ -26,7 +26,7 @@ export function stepFoot(k: Kin, h: number, c: Ctx): Outcome {
 
   if (k.grounded && !k.slide) {
     // responsive, not tank controls: reach the wished velocity in a fraction of a second, stop even quicker
-    const a = (mag > 0.05 ? 14 : 20) * h;
+    const a = (mag > 0.05 ? 26 : 36) * h;
     const dx = wx * vmax - k.vel[0], dz = wz * vmax - k.vel[2], d = Math.hypot(dx, dz);
     const s = d > a ? a / d : 1;
     k.vel[0] += dx * s; k.vel[2] += dz * s;
@@ -60,7 +60,7 @@ export function stepFoot(k: Kin, h: number, c: Ctx): Outcome {
   // the body turns to face where it is going
   const sp = Math.hypot(k.vel[0], k.vel[2]);
   const want = sp > 0.25 ? Math.atan2(k.vel[0], -k.vel[2]) : mag > 0.05 ? Math.atan2(wx, -wz) : k.yaw;
-  const dyaw = wrap(want - k.yaw) * ease(h, k.slide ? 0.4 : 0.07);
+  const dyaw = wrap(want - k.yaw) * ease(h, k.slide ? 0.4 : 0.045);
   k.yawRate = dyaw / h;
   k.yaw = wrap(k.yaw + dyaw);
 

@@ -98,18 +98,28 @@ function Scene({ assets, tier, hook, live, overlay }: {
       anchors: { shore: w.jc.stopF[1] * w.jc.LEN, town0: w.jc.sTown0, town1: w.jc.sTown1, base: w.jc.stopF[2] * w.jc.LEN, ridge: w.jc.stopF[3] * w.jc.LEN, end: w.jc.LEN },
     });
     w.winter = live.current.winter;
-    // Explore mode: leaving puts the journey back on the trail nearest the player, scrolled to match
     const g = new Game(w, assets);
     game.current = g;
     hook.game = g;
-    g.onLeave = (s) => {
+    // The timeline is in viewport units, so this survives resizing while exploring.
+    let bookmark = 0;
+    g.onEnter = () => {
+      bookmark = live.current.x;
+      if (live.current.pinned) return undefined;
+      const visible = document.querySelector<HTMLElement>('[data-chapter][data-shown="1"]:not([inert])');
+      return visible?.dataset.chapter;
+    };
+    g.onLeave = (chapter) => {
       const L = live.current;
-      L.sCam = s; L.vel = 0; L.pinned = false;
-      w.progress = L.target = w.jc.pAt(s);
-      let lo = 0, hi = tl.max;
-      for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (tl.s(m) < s) lo = m; else hi = m; }
-      L.x = lo;
-      dispatchEvent(new CustomEvent('journey:scrollTo', { detail: (lo / 100) * scrollUnit() }));
+      const i = CHAPTERS.findIndex(c => c.id === chapter);
+      L.x = i < 0 ? bookmark : tl.starts[i] + 4;
+      L.sCam = tl.s(L.x);
+      L.vel = 0;
+      L.pinned = false;
+      L.look.lastX = L.x;
+      w.progress = L.target = w.jc.pAt(L.sCam);
+      dispatchEvent(new CustomEvent('journey:scrollTo', { detail: (L.x / 100) * scrollUnit() }));
+      return w.jc.at(w.progress, 0, gl.domElement.width / gl.domElement.height).pos;
     };
     hook.ready = true;
     return () => { hook.ready = false; world.current = null; game.current = null; hook.game = null; g.dispose(); w.dispose(); };
@@ -161,9 +171,9 @@ function Scene({ assets, tier, hook, live, overlay }: {
       const sTo = L.tl ? L.tl.s(L.x) : w.jc.arcAt(L.target);
       gap = Math.abs(sTo - L.sCam);
       // the camera never falls far behind the scroll: the cap grows with the gap, so any jump closes in about a second
-      const vcap = Math.max(45, cruiseAt(L.sCam) * 38, gap * 1.6); // metres per second
-      const amax = Math.max(120, vcap * 2.5);                       // metres per second squared
-      const om = 2.4;
+      const vcap = Math.max(45, cruiseAt(L.sCam) * 95, gap * 3.6); // metres per second
+      const amax = Math.max(120, vcap * 6);                       // metres per second squared
+      const om = 6.5;
       const want = L.vel + (om * om * (sTo - L.sCam) - 2 * om * L.vel) * dt;
       L.vel += Math.max(-amax * dt, Math.min(amax * dt, want - L.vel));
       // never carry more speed than can be shed before the target
@@ -178,8 +188,13 @@ function Scene({ assets, tier, hook, live, overlay }: {
     // while the camera is still far from where the scroll put it, the overlay steps back, so a card never sits
     // over the wrong place; it fades out quickly and returns once the scene has arrived
     const syncTo = 1 - Math.min(1, Math.max(0, (gap - 900) / 1500));
-    L.sync += (syncTo - L.sync) * (1 - Math.exp(-dt * (syncTo < L.sync ? 8 : 3)));
+    L.sync += (syncTo - L.sync) * (1 - Math.exp(-dt * (syncTo < L.sync ? 14 : 9)));
     if (Math.abs(L.sync - syncTo) < 0.002) L.sync = syncTo;
+    const blocked = L.sync < 0.45;
+    if (blocked !== document.documentElement.hasAttribute('data-jcatchup')) {
+      document.documentElement.toggleAttribute('data-jcatchup', blocked);
+      dispatchEvent(new Event('journey:visibility'));
+    }
     const sv = L.sync.toFixed(3);
     if (sv !== lastSync.current) { lastSync.current = sv; document.documentElement.style.setProperty('--jsync', sv); }
 
@@ -215,11 +230,13 @@ function Scene({ assets, tier, hook, live, overlay }: {
     w.winter += (L.winter - w.winter) * (1 - Math.exp(-dt * 1.1));
     // the overlay marks when a card is being read (html[data-jread]); the print softens behind it
     const reading = exploring ? 0 : document.documentElement.dataset.jread === '1' ? 1 : 0;
-    w.blur += (reading - w.blur) * (1 - Math.exp(-dt * 2.2));
+    w.blur += (reading - w.blur) * (1 - Math.exp(-dt * 6));
 
     const c = state.gl.domElement;
     const time = fixedTime.current ?? (now - t0.current) / 1000;
     const gf = g ? g.update(dt, time, () => w.jc.at(w.progress, time, c.width / c.height)) : null;
+    const opacity = gf && gf.opacity < 1 ? gf.opacity.toFixed(3) : '';
+    if (c.style.opacity !== opacity) c.style.opacity = opacity;
     w.render(state.gl, c.width, c.height, state.viewport.dpr, time, gf);
 
     const o = overlay.current;
@@ -283,7 +300,7 @@ export default function Stage() {
     return () => { alive = false; };
   }, [tier, hook]);
 
-  useEffect(() => () => { document.documentElement.style.removeProperty('--jsync'); }, []);
+  useEffect(() => () => { document.documentElement.style.removeProperty('--jsync'); document.documentElement.removeAttribute('data-jcatchup'); }, []);
 
   // season (the toggle lives in the overlay) and pointer look-around
   useEffect(() => {
@@ -291,7 +308,7 @@ export default function Stage() {
     const onSeason = (e: Event) => { live.current.winter = (e as CustomEvent<Season>).detail === 'winter' ? 1 : 0; };
     const fine = matchMedia('(pointer: fine)').matches;
     const onMove = (e: PointerEvent) => {
-      if (!fine) return;
+      if (!fine || document.documentElement.dataset.jmode) return;
       live.current.mx = (e.clientX / innerWidth) * 2 - 1;
       live.current.my = (e.clientY / innerHeight) * 2 - 1;
     };
@@ -303,12 +320,12 @@ export default function Stage() {
     const blocked = (t: EventTarget | null) =>
       t instanceof Element && !!t.closest('a, button, input, textarea, select, label, article, [data-nodrag]');
     const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || blocked(e.target)) return;
+      if (root.dataset.jmode || e.button !== 0 || blocked(e.target)) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), touch: e.pointerType === 'touch', live: e.pointerType !== 'touch' };
       if (drag.live) { lk.dragging = true; lk.vYaw = lk.vPitch = 0; root.dataset.jdrag = '1'; e.preventDefault(); }
     };
     const onDrag = (e: PointerEvent) => {
-      if (!drag || e.pointerId !== drag.id) return;
+      if (root.dataset.jmode || !drag || e.pointerId !== drag.id) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.live) {
         if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.3) { if (Math.abs(dy) > 12) drag = null; return; }
@@ -322,12 +339,19 @@ export default function Stage() {
       lk.vYaw = lk.vYaw * 0.6 + (dYaw / ddt) * 0.4; lk.vPitch = lk.vPitch * 0.6 + (dPitch / ddt) * 0.4;
       drag.x = e.clientX; drag.y = e.clientY; drag.t = now2;
     };
+    const cancelDrag = () => {
+      drag = null;
+      lk.dragging = false;
+      lk.vYaw = lk.vPitch = 0;
+      delete root.dataset.jdrag;
+    };
     const onUp = (e: PointerEvent) => {
       if (!drag || e.pointerId !== drag.id) return;
       // a pause before letting go means no fling
       if (performance.now() - drag.t > 90) lk.vYaw = lk.vPitch = 0;
       drag = null; lk.dragging = false; delete root.dataset.jdrag;
     };
+    addEventListener('journey:mode', cancelDrag);
     addEventListener(SEASON_EVENT, onSeason);
     addEventListener('pointermove', onMove, { passive: true });
     addEventListener('pointerdown', onDown);
@@ -335,6 +359,7 @@ export default function Stage() {
     addEventListener('pointerup', onUp);
     addEventListener('pointercancel', onUp);
     return () => {
+      removeEventListener('journey:mode', cancelDrag);
       removeEventListener(SEASON_EVENT, onSeason); removeEventListener('pointermove', onMove);
       removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onDrag);
       removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);

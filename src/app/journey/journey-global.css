@@ -35,3 +35,12 @@ html[data-jmode='explore'] [data-tour-only] {
 html[data-jmode='explore'] [data-tour-only='collapse'] {
   display: none;
 }
+
+/* Only the active surface owns input, including descendants with explicit pointer rules. */
+main[data-journey] [data-chapter][inert] * {
+  pointer-events: none !important;
+}
+html[data-jmode] main[data-journey]:has(dialog[open], [role="dialog"], [data-downhill]) [data-tone],
+html[data-jmode] main[data-journey]:has(dialog[open], [role="dialog"], [data-downhill]) [role="radiogroup"] {
+  visibility: hidden;
+}

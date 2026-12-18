@@ -1,6 +1,7 @@
 // Explore HUD check: the tour's Explore entry, entering, the HUD (minimap, chips, controls card), the full map,
 // quick travel to every checkpoint with its card, and leaving. Screenshots go to journey-shots/hud/.
 //   node journey-tools/hud-explore.mjs [--season winter] [--out journey-shots/hud/explore] [--only stellisee,furi]
+import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -41,13 +42,16 @@ const s = arg('s');
 if (s) { await pg.evaluate((m) => window.__journey.setS(Number(m)), s); await pg.waitForTimeout(1500); }
 await pg.keyboard.press('KeyE');
 await pg.waitForTimeout(2600);
-await shot('1-entered-help');
+await shot('1-entered');
 console.log('entered', JSON.stringify(await state()));
 // the map art should be ready within a few seconds
 const t0 = Date.now();
-await pg.waitForFunction(() => !document.querySelector('canvas') || true, null);
+const reader = pg.locator('dialog[open]');
+if (await reader.count()) await pg.keyboard.press('Escape');
 await pg.waitForTimeout(1500);
 await pg.keyboard.press('KeyH');
+await pg.getByRole('dialog', { name: 'Controls' }).waitFor();
+await pg.keyboard.press('Escape');
 await pg.waitForTimeout(400);
 for (const step of arg('keys', 'KeyW+ShiftLeft:2500,KeyA:400').split(',')) {
   const [codes, ms] = step.split(':'); const ks = codes.split('+');
@@ -76,11 +80,19 @@ await pg.keyboard.press('Escape');
 await pg.waitForTimeout(500);
 for (const id of ids) {
   await ensure();
+  if (await reader.count()) await pg.keyboard.press('Escape');
   if (!(await pg.evaluate(() => window.__journey.game && document.querySelector('[role=dialog][aria-label^="Map"]')))) await pg.keyboard.press('KeyM');
   await pg.waitForTimeout(500);
   const name = await pg.evaluate((id) => window.__journey.game.checkpoints.find((c) => c.id === id)?.name, id);
   await pg.locator(`ol button:has-text("${name}")`).first().click({ timeout: 5000 }).catch((e) => console.log('  click failed', id, e.message.split('\n')[0]));
-  await pg.waitForTimeout(4200);
+  await reader.waitFor({ state: 'visible' });
+  assert.ok((await reader.getAttribute('aria-label')).startsWith(name + ':'));
+  const before = await state();
+  await pg.keyboard.press('KeyQ');
+  await pg.keyboard.press('KeyM');
+  await pg.waitForTimeout(500);
+  assert.deepEqual(await state(), before);
+  assert.equal(await reader.count(), 1);
   console.log('travel', id, JSON.stringify(await state()));
   await shot(`4-card-${id}`);
 }

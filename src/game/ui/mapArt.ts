@@ -208,7 +208,7 @@ async function buildArt(ctx: MapContext): Promise<MapArt> {
       const u = u0 + (i + 0.5) * MPP;
       H[j * w + i] = sample(far, f.c * u + f.s * v, -f.s * u + f.c * v);
     }
-    if (performance.now() - t0 > 8) { await pause(); t0 = performance.now(); }
+    if (performance.now() - t0 > 3) { await pause(); t0 = performance.now(); }
   }
 
   // 2. land cover: game.json areas if present, else the far tile's forest mask
@@ -293,7 +293,7 @@ async function buildArt(ctx: MapContext): Promise<MapArt> {
         o[n + 3] = edge;
       }
     }
-    if (performance.now() - t0 > 8) { await pause(); t0 = performance.now(); }
+    if (performance.now() - t0 > 3) { await pause(); t0 = performance.now(); }
   }
   const relief = {} as Record<Season, HTMLCanvasElement>;
   for (const s of ['summer', 'winter'] as Season[]) {

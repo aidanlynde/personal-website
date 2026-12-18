@@ -588,7 +588,7 @@ export class World {
     this.targets(w, h);
     const v = VARIANTS[this.variant];
     let st = this.jc.at(this.progress, time, w / h);
-    // the head turns like a walker's, not a gimbal's: the heading eases after the path's corners (~0.4 s), so a
+    // the head turns like a walker's, not a gimbal's: the heading eases after the path's corners (~0.2 s), so a
     // sharp bend in the real footpath never whips the view. Big jumps (a cut, a pinned test view) snap.
     {
       const dt = this.lastTime < 0 ? 1 : Math.min(0.1, Math.max(0, time - this.lastTime));
@@ -597,7 +597,7 @@ export class World {
       const cos = sd ? sd[0] * d[0] + sd[1] * d[1] + sd[2] * d[2] : -1;
       if (!sd || cos < 0.5 || dt <= 0 || st.s < 60 || this.reduceMotion) this.smoothDir = [...d] as Vec3;
       else {
-        const k = 1 - Math.exp(-dt / 0.4);
+        const k = 1 - Math.exp(-dt / 0.2);
         const f = V.norm([sd[0] + (d[0] - sd[0]) * k, sd[1] + (d[1] - sd[1]) * k, sd[2] + (d[2] - sd[2]) * k]);
         this.smoothDir = f;
         const r = V.norm(V.cross(f, [0, 1, 0]));

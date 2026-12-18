@@ -206,6 +206,7 @@ export type Checkpoint = {
 
 /** HUD-facing game state (React reads this through the store; per-frame numbers go through refs, not here). */
 export type GameUi = {
+  run: import('./downhill/Run').Run | null;
   mode: 'tour' | 'entering' | 'explore' | 'leaving';
   activity: Activity;
   prompt: Prompt | null;
@@ -214,6 +215,7 @@ export type GameUi = {
   card: string | null;
   discovered: string[];
   mapOpen: boolean;
-  /** short-lived message ("Fast travel: Hörnli Hut unlocked") */
-  toast: string | null;
+  helpOpen: boolean;
+  traveling: boolean;
+  nearby: string | null;
 };
