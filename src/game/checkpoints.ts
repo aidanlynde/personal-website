@@ -26,6 +26,8 @@ export const CHECKPOINTS: CheckpointInfo[] = [
 const approaches: Partial<Record<string, [number, number, number, number]>> = {
   stellisee: [3.2, 1.3, 31.1, -63.3], // Look along the shore toward the trail pennant
   zermatt: [2819.4, -3208, 2792.5, -3198.2], // Street south of St. Mauritius
+  summit: [2498, -11568, 2487, -11554], // Along the crest, clear of the steep east face
+  hut: [2242, -9996, 2243, -10020], // West side of the hut, looking up the climbing approach
   furi: [1431.8, -5814.8, 1425, -5776], // Path 654 on the rim, clear of the ravine floor
 };
 
@@ -58,8 +60,8 @@ export function buildCheckpoints(osm: Osm | null, summit: Vec3, groundAt: (x: nu
     }
     // spawn a little way off, facing the place (and the Matterhorn behind it where that works)
     const toPeak: Vec3 = [summit[0] - pos[0], 0, summit[2] - pos[2]];
-    const yaw = s.id === 'summit' ? yawOf([pos[0] - 0, 0, pos[2] - 0]) + Math.PI : yawOf(toPeak);
-    const back = s.id === 'summit' ? 6 : 25;
+    const yaw = yawOf(toPeak);
+    const back = 25;
     const sx = pos[0] - Math.sin(yaw) * back, sz = pos[2] + Math.cos(yaw) * back;
     out.push({ id: s.id, chapter: s.chapter, name: s.name, blurb: s.blurb, pos, radius: w.radius, spawn: { pos: [sx, groundAt(sx, sz), sz], yaw } });
   }

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { buildCheckpoints } from '../src/game/checkpoints';
 import { SHORE, shoreDistance } from '../src/game/lakeshore';
 import { WALK } from '../src/game/player/foot';
+import { TrailIndex } from '../src/game/trails/TrailIndex';
 import { Buildings, pushOut } from '../src/game/trails/geom';
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
@@ -66,13 +67,13 @@ for (const activity of ['bike', 'ski'] as const) {
 }
 
 
-test('Zermatt arrival keeps the camera and first 36 metres clear of buildings', () => {
+for (const id of ['zermatt', 'hut']) test(id + ' arrival keeps the camera and first 36 metres clear of buildings', () => {
   const osm = JSON.parse(readFileSync('public/journey/osm.json', 'utf8'));
   const buildings = new Buildings(osm.buildings, () => 0);
-  const town = buildCheckpoints(osm, [0,0,0], () => 0).find(c => c.id === 'zermatt');
-  assert.ok(town);
-  const { pos, yaw } = town.spawn;
-  assert.ok(Math.hypot(pos[0]-town.pos[0], pos[2]-town.pos[2]) < town.radius);
+  const stop = buildCheckpoints(osm, [0, 0, 0], () => 0).find(c => c.id === id);
+  assert.ok(stop);
+  const { pos, yaw } = stop.spawn;
+  assert.ok(Math.hypot(pos[0] - stop.pos[0], pos[2] - stop.pos[2]) < stop.radius);
   for (let d = -6; d <= 36; d++) {
     const x = pos[0] + d * Math.sin(yaw), z = pos[2] - d * Math.cos(yaw);
     buildings.near(x, z, 1.5, f => assert.equal(pushOut(x, z, 1.5, f.ring), null, 'blocked at ' + d + ' m'));
@@ -124,4 +125,15 @@ test('rolling backwards on a hill keeps the camera behind the bars', () => {
   }
   assert.ok(p.state.vel[2] > 2);
   assert.ok(Math.abs(camera.yaw) < 0.05);
+});
+
+test('joining the ridge from the hut does not produce a launch velocity', () => {
+  const trails = new TrailIndex(JSON.parse(readFileSync('public/journey/game.json', 'utf8')));
+  const w: World3 = { ...flat, trails };
+  const p = new Player();
+  p.spawn([2242, 0, -9996], 0, w);
+  p.update(1 / 120, { ...idle, interact: true }, w);
+  assert.equal(p.state.activity, 'climb');
+  assert.equal(p.state.speed, 0);
+  assert.ok(p.state.pos[2] < -10000);
 });

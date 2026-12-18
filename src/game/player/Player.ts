@@ -216,13 +216,25 @@ export class Player {
     this.ride = new LiftRide(lift, end, w.ground);
     this.climb = null; this.wing = null;
     this.state.activity = 'lift';
-    this.k.vel = [0, 0, 0];
+    this.board(this.ride);
   }
 
   private startClimb(trail: Trail, w: World3) {
     this.climb = new ClimbRail(trail, w.ground);
     this.state.activity = 'climb';
-    this.k.vel = [0, 0, 0];
+    this.board(this.climb);
+  }
+
+  // Joining a route is a relocation. Do it before follow() samples displacement
+  // so the first physics step never turns the boarding distance into velocity.
+  private board(route: ClimbRail | LiftRide) {
+    const k = this.k;
+    k.pos = route.pos();
+    k.yaw = route.yaw();
+    k.vel = [0, 0, 0];
+    k.yawRate = 0;
+    this.prev = [...k.pos];
+    this.prevYaw = k.yaw;
   }
 
   private startGlide(yaw: number | null, w: World3) {
