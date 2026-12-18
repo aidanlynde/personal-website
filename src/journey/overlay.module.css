@@ -691,3 +691,14 @@ button.mpinOn {
   .rows a { padding: 6px 0; row-gap: 2px; }
   .rowSummary { font-size: 13px; }
 }
+
+.play {
+  display: inline-block;
+  background: #18212a;
+  color: #faf7ec;
+  padding: 14px 22px;
+  font: 700 16px/1.2 var(--mono, monospace);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.play:hover { background: #384e58; }

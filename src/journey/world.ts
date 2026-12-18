@@ -668,9 +668,9 @@ export class World {
     this.figure.visible = figureOn;
 
     // 1. reflection (mirror about the lake surface), only while the lake is in view
-    const lakeOn = st.pos[1] < 400 && (gk > 0 ? Math.hypot(st.pos[0], st.pos[2]) < 1600 : st.s < 2500) && wOn === 0;
+    const lakeOn = st.pos[1] < 400 && (gk > 0 ? Math.hypot(st.pos[0], st.pos[2]) < 1600 : st.s < 2500);
     this.water.visible = lakeOn;
-    if (lakeOn && this.reflRt) {
+    if (lakeOn && !wOn && this.reflRt) {
       const mp: Vec3 = [st.pos[0], -st.pos[1], st.pos[2]], md: Vec3 = [st.dir[0], -st.dir[1], st.dir[2]], mu: Vec3 = [st.up[0], -st.up[1], st.up[2]];
       this.setCamera(this.reflCam, mp, md, mu, { ...st.frustum, near: Math.max(st.frustum.near, 1) });
       for (const m of this.clipMats) m.uniforms.uClip.value = 1;

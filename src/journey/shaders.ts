@@ -486,7 +486,7 @@ void main(){
     float scour = smoothstep(0.55, 0.7, fbm(vW.xz * vec2(0.02, 0.06)));
     float crack = 1.0 - smoothstep(0.0, 0.012, abs(fbm(vW.xz * 0.03 + 4.0) - 0.5));
     float dist = length(cameraPosition - vW);
-    oPlates = vec4(0.0, 0.0, 0.14 + 0.2 * scour, max(0.04, crack * 0.55 * (1.0 - smoothstep(60.0, 400.0, dist))));
+    oPlates = vec4(0.0, 0.0, 0.63 + 0.28 * scour, max(0.14, crack * 0.75 * (1.0 - smoothstep(60.0, 400.0, dist))));
     writeGeo(vec3(0.0, 1.0, 0.0), vDepth);
     return;
   }

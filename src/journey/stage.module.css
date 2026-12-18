@@ -78,3 +78,12 @@
     bottom: max(46px, calc(env(safe-area-inset-bottom) + 34px));
   }
 }
+
+.hint[data-tone] {
+  color: #faf7ec;
+  background: #18212a;
+  padding: 12px 18px;
+  white-space: nowrap;
+  font-size: 13px;
+  letter-spacing: .1em;
+}

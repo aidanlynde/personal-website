@@ -2,6 +2,7 @@
 // The /journey canvas. R3F owns the WebGL context, resizing and the frame loop; World renders the passes itself
 // (useFrame with priority 1 takes over R3F's default render). The overlay owns smooth scrolling; the scroll
 // position is the one value that drives the camera, the inks and the overlay.
+import { frameMeter } from './frameMeter';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { loadRoute, loadStage1, loadStage2, type Assets, type Stage2 } from './data';
@@ -68,6 +69,12 @@ function Scene({ assets, tier, hook, live, overlay }: {
   const t0 = useRef(performance.now());
   const last = useRef(performance.now());
   const reducedMotion = useRef(false);
+  const meter = useRef<ReturnType<typeof frameMeter> | null>(null);
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has('profile')) return;
+    const m = meter.current = frameMeter();
+    return () => { m.dispose(); meter.current = null; };
+  }, []);
   const lastSync = useRef('');
 
   // created and disposed in an effect so StrictMode's mount/unmount/mount never reuses a disposed world
@@ -144,6 +151,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
     const w = world.current;
     if (!w || (hook.manual && !waiters.current.length)) return;
     const now = performance.now();
+    meter.current?.frame(now, state.gl.domElement);
     const dt = Math.min(0.1, (now - last.current) / 1000);
     last.current = now;
     const L = live.current;
@@ -261,7 +269,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
       if (o.alt.textContent !== t) o.alt.textContent = t;
     }
     if (o.hint) {
-      const op = w.plates.w > 0.98 && L.x < 3 && !exploring ? '1' : '0';
+      const op = w.plates.w > 0.98 && L.x < 55 && !exploring ? '1' : '0';
       if (o.hint.style.opacity !== op) o.hint.style.opacity = op;
     }
 
@@ -409,7 +417,7 @@ export default function Stage() {
         </span>
       </div>
       <div ref={(e) => { overlay.current.hint = e; }} className={styles.hint} data-tone="light" aria-hidden>
-        Scroll to climb
+        Scroll to continue ↓
       </div>
     </>
   );

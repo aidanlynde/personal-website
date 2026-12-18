@@ -14,7 +14,6 @@ import styles from './entry.module.css';
 // a computer: a mouse or trackpad (phones and tablets without one report a coarse pointer and no hover). Any window
 // from 520 px wide plays: the browser panes and half-screen windows people actually use are often under 900
 const DESKTOP = '(hover: hover) and (pointer: fine) and (min-width: 520px)';
-const TEASED = 'journey-explore-teased';
 
 /** true on a computer with a keyboard and room for the HUD; null until known (server render, first paint) */
 export function useDesktop() {
@@ -54,12 +53,10 @@ export default function ExploreEntry() {
   const mode = useGame((s) => s.mode);
   const desktop = useDesktop();
   const [sheet, setSheet] = useState(false);
-  const [teaser, setTeaser] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const touring = mode === 'tour';
 
   const enter = useCallback(() => {
-    setTeaser(false);
     btn.current?.blur();
     commands.send({ type: 'enter' });
   }, []);
@@ -76,26 +73,10 @@ export default function ExploreEntry() {
     return () => removeEventListener('keydown', onKey);
   }, [desktop, touring, enter, sheet]);
 
-  // a one-line teaser the first time (computers only), once the print has come in
-  useEffect(() => {
-    if (!desktop) return;
-    let seen = false;
-    try { seen = localStorage.getItem(TEASED) === '1'; } catch { /* private mode */ }
-    if (seen) return;
-    const show = setTimeout(() => {
-      setTeaser(true);
-      try { localStorage.setItem(TEASED, '1'); } catch { /* private mode */ }
-    }, 3200);
-    const hide = setTimeout(() => setTeaser(false), 3200 + 9000);
-    return () => { clearTimeout(show); clearTimeout(hide); };
-  }, [desktop]);
-
-  useEffect(() => { if (!touring) setTeaser(false); }, [touring]);
-
   return (
     <span className={styles.entry} data-tour-only="collapse" data-nodrag>
       {desktop && <button type="button" className={styles.explore} aria-haspopup="dialog"
-        onClick={() => { setTeaser(false); setSheet(true); }}>Sections</button>}
+        onClick={() => { setSheet(true); }}>Sections</button>}
       <button
         ref={btn}
         data-explore
@@ -112,11 +93,6 @@ export default function ExploreEntry() {
         {desktop === false ? 'Sections' : 'Explore'}
         {desktop && <kbd className={styles.kbd}>E</kbd>}
       </button>
-      {teaser && desktop && !sheet && (
-        <button type="button" className={styles.teaser} onClick={enter}>
-          New · walk, ride and ski the map yourself
-        </button>
-      )}
       {sheet && <SectionSheet desktop={!!desktop} onClose={() => setSheet(false)} />}
     </span>
   );

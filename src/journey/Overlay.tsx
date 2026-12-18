@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CHAPTERS, PERSON } from './chapters';
 import { layout } from './progress';
 import { AboutCard, Clock, ProjectsCard, SummitCards, ToolsCard, TravelCard, VideosCard } from './cards';
-import ExploreEntry, { scrollToChapter } from '@/game/ui/ExploreEntry';
+import ExploreEntry, { scrollToChapter, useDesktop } from '@/game/ui/ExploreEntry';
 import styles from './overlay.module.css';
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -28,16 +28,16 @@ export const scrollUnit = () => unitPx || (typeof window === 'undefined' ? 800 :
 export type Season = 'summer' | 'winter';
 export const SEASON_EVENT = 'journey:season';
 export function initialSeason(): Season {
-  if (typeof window === 'undefined') return 'summer';
+  if (typeof window === 'undefined') return 'winter';
   const q = new URLSearchParams(location.search).get('season');
   if (q === 'winter' || q === 'summer') return q;
-  try { return localStorage.getItem('journey-season') === 'winter' ? 'winter' : 'summer'; } catch { return 'summer'; }
+  try { return localStorage.getItem('journey-season') === 'summer' ? 'summer' : 'winter'; } catch { return 'winter'; }
 }
 
 const { starts, gaps, max } = layout(CHAPTERS);
 
 function SeasonToggle() {
-  const [season, setSeason] = useState<Season>('summer');
+  const [season, setSeason] = useState<Season>('winter');
   useEffect(() => { setSeason(initialSeason()); }, []);
   const pick = (s: Season) => {
     setSeason(s);
@@ -56,6 +56,7 @@ function SeasonToggle() {
 }
 
 export default function Overlay() {
+  const desktop = useDesktop();
   const root = useRef<HTMLDivElement>(null);
   const hudNo = useRef<HTMLSpanElement>(null);
   const hudLabel = useRef<HTMLSpanElement>(null);
@@ -287,6 +288,7 @@ export default function Overlay() {
             <p className={styles.meta}><span className={styles.chip}>09</span><span className={styles.chip}>Matterhorn · 4 478 m</span></p>
             <h2 className={styles.display} data-tone="light">Summit</h2>
           </div>
+          {desktop && <button className={styles.play} type="button" onClick={() => root.current?.querySelector<HTMLButtonElement>('[data-explore]')?.click()}>Play the game ↗</button>}
           <SummitCards />
         </div>
       ))}
