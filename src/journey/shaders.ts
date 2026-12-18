@@ -174,10 +174,11 @@ void main(){
   vec2 eb = smoothstep(vec2(0.02), vec2(0.24), q) * smoothstep(vec2(0.02), vec2(0.24), 1.0 - q);
   float round = 1.0 - smoothstep(0.78, 1.02, length((q - 0.5) * 2.0) * 0.82);
   float cov = t.a * eb.x * eb.y * round * 1.35 + (vnoise(vUv * 14.0) - 0.5) * 0.12;   // torn-paper edge
-  if (cov < 0.5) discard;
-  // up close a cut-paper cloud would read as a flat sheet: it dissolves as the camera passes through
-  float near = smoothstep(1800.0, 3200.0, length(vW - cameraPosition));
-  if (h21(floor(gl_FragCoord.xy / 2.0)) > near) discard;
+  // Erode the silhouette in cloud space. Screen-space stippling leaves
+  // isolated depth samples that the print pass outlines as black crosses.
+  float visibility = smoothstep(1800.0, 3200.0, length(vW - cameraPosition));
+  float erosion = 0.5 + 0.06 * (1.0 - visibility) * (vnoise(vUv * 27.0) - 0.5);
+  if (cov * visibility < erosion) discard;
   // cut paper with a blue underside: the photo's darker cloud base, kept to the lower part of the shape
   float shade = t.r / max(t.a, 1e-3);
   float under = step(shade, 0.55) * step(vUv.y, 0.34 + 0.12 * vnoise(vec2(vUv.x * 7.0, 1.3)));

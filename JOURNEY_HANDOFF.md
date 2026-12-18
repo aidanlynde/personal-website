@@ -110,3 +110,7 @@ Run local ESLint on touched TS/TSX paths. Run npm run build before release with 
 
 - Walked all six winter stops for five seconds. Town and Furi stayed clear, the chapel has a flag near the path and the lake walk works. The old summit dropped to 4,440 m. A new approach follows the crest and stayed near 4,476 m after five seconds in both seasons. F still launches the wing. The hut now starts west of its footprint, facing the climb with room to walk. Verified the summer hut and chapel walks, plus the winter hut. The hut wall remains visible to the right.
 - F used to show 220 km/h for an instant on starting the climb. Joining a lift or climb now sets the interpolation origin before measuring velocity. Verified F at the hut in summer and added a first-step climb test plus hut clearance. 19 tests, TypeScript and targeted ESLint passed. Lift boarding still needs a real browser ride. Meter showed 66% weekly and 26% five-hour remaining.
+
+### C3 · Summit artifact isolated after 25af089
+
+- Repeated the summer summit approach for five seconds at 863 × 725. Suppressing distant buildings and trees made no difference, so that experiment was reverted. Screen-space cloud stippling created isolated depth changes that printed as black crosses. Cloud silhouettes now erode in texture space. Verified clear views both walking and after launch at roughly 60 km/h. A thin floating line and a straight cloud edge may still be visible. 19 tests, TypeScript and shader-file lint passed. This was a visual comparison in dev. Production frame profiling remains open.
