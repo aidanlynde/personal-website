@@ -2,7 +2,7 @@
 // them all for quick travel. Placed from real OpenStreetMap places (osm.json pois) where we have them.
 // Free of three.js: the tour's Explore entry imports CHECKPOINTS for the phone sheet's quick links.
 import type { Osm } from '../journey/osm';
-import type { Checkpoint, Vec3 } from './types';
+import type { Checkpoint, PlayerState, Vec3 } from './types';
 import { yawOf } from './types';
 
 /** What each checkpoint is, without a position (the map's list, the phone sheet). In trail order. */
@@ -66,4 +66,9 @@ export function buildCheckpoints(osm: Osm | null, summit: Vec3, groundAt: (x: nu
     out.push({ id: s.id, chapter: s.chapter, name: s.name, blurb: s.blurb, pos, radius: w.radius, spawn: { pos: [sx, groundAt(sx, sz), sz], yaw } });
   }
   return out;
+}
+
+/** Only first discoveries interrupt a walk. Explicit travel and Read bypass this check. */
+export function shouldAutoRead(id: string, discovered: ReadonlySet<string>, player: Pick<PlayerState, 'activity' | 'grounded' | 'speed'>) {
+  return !discovered.has(id) && player.activity === 'foot' && player.grounded && player.speed < 3;
 }

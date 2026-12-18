@@ -9,7 +9,7 @@ import { Run } from './downhill/Run';
 import { makeTrack } from './downhill/Track';
 import { Avatar } from './avatar/Avatar';
 import { ChaseCamera } from './camera';
-import { buildCheckpoints } from './checkpoints';
+import { buildCheckpoints, shouldAutoRead } from './checkpoints';
 import { Input } from './input';
 import { Player } from './player/Player';
 import { commands, gameStore, live, mapContext } from './store';
@@ -322,7 +322,7 @@ export class Game {
         const near = this.checkpoints.find(c => Math.hypot(ps.pos[0] - c.pos[0], ps.pos[2] - c.pos[2]) <
           c.radius * (this.cardAt === c.id ? 1.35 : 1));
         if (!near) this.cardAt = null;
-        if (near && near.id !== this.cardAt && ps.activity === 'foot' && ps.grounded && ps.speed < 3) this.read(near.id);
+        if (near && shouldAutoRead(near.id, this.discovered, ps)) this.read(near.id);
         else gameStore.set({ nearby: near?.id ?? null });
       }
     }

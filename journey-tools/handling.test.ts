@@ -1,6 +1,6 @@
 // Deterministic controller checks. Compile to CommonJS with tsc and run with node --test.
 import { readFileSync } from 'node:fs';
-import { buildCheckpoints } from '../src/game/checkpoints';
+import { buildCheckpoints, shouldAutoRead } from '../src/game/checkpoints';
 import { SHORE, shoreDistance } from '../src/game/lakeshore';
 import { WALK } from '../src/game/player/foot';
 import { TrailIndex } from '../src/game/trails/TrailIndex';
@@ -136,4 +136,14 @@ test('joining the ridge from the hut does not produce a launch velocity', () => 
   assert.equal(p.state.activity, 'climb');
   assert.equal(p.state.speed, 0);
   assert.ok(p.state.pos[2] < -10000);
+});
+
+test('a reader interrupts only a first discovery at walking pace', () => {
+  const seen = new Set(['stellisee']);
+  const walker = { activity: 'foot', speed: 2.6, grounded: true } as const;
+  assert.equal(shouldAutoRead('stellisee', seen, walker), false);
+  assert.equal(shouldAutoRead('hut', seen, walker), true);
+  assert.equal(shouldAutoRead('hut', seen, { ...walker, speed: 7 }), false);
+  assert.equal(shouldAutoRead('hut', seen, { ...walker, grounded: false }), false);
+  assert.equal(shouldAutoRead('hut', seen, { ...walker, activity: 'bike' }), false);
 });
