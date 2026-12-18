@@ -1,9 +1,9 @@
 // Mountain bike (summer): gravity along the slope, pedalling that fades with speed, rolling resistance by surface,
 // drag, brakes, grip-limited steering that drifts when you ask for more than the tyres have, airtime off lips,
-// crashes on hard landings and head-on hits. A gentle trail magnet keeps keyboard riders on the singletrack.
-import type { Surface, TrailHit } from '../types';
+// crashes on hard landings and head-on hits. The rider owns the line even when crossing a mapped trail.
+import type { Surface } from '../types';
 import { forward, rightOf, yawOf } from '../types';
-import { approach, clamp, collide, DEG, ease, G, grad, leanFor, smooth, vertical, wrap, type Ctx, type Kin, type Outcome } from './common';
+import { approach, clamp, collide, DEG, ease, G, grad, leanFor, vertical, wrap, type Ctx, type Kin, type Outcome } from './common';
 
 /** rolling resistance, tyre grip (mu) and how rough it rides, by surface */
 const RIDE: Partial<Record<Surface, [number, number, number]>> = {
@@ -22,9 +22,10 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
   const [crr, mu] = bikeSurface(here.surf);
   const [gx, gz] = grad(g, k.pos[0], k.pos[2]);
   const L2 = 1 + gx * gx + gz * gz, cn = 1 / Math.sqrt(L2);
-  const pedal = clamp(Math.max(inp.move[1], inp.throttle ?? 0), 0, 1);
   const brake = clamp(inp.brakeAmt ?? (inp.brake ? 1 : 0), 0, 1);
-  k.steer = approach(k.steer, inp.move[0], h * (k.steer * inp.move[0] < 0 ? 20 : 12));
+  // W + S (or both triggers) should scrub speed even before throttle release.
+  const pedal = clamp(Math.max(inp.move[1], inp.throttle ?? 0), 0, 1) * (1 - brake);
+  k.steer = approach(k.steer, inp.move[0], h * (k.steer * inp.move[0] < 0 ? 24 : 16));
   k.brake = approach(k.brake, brake, h * 14);
   const f = forward(k.yaw), r = rightOf(k.yaw);
   let vf = k.vel[0] * f[0] + k.vel[2] * f[2], vr = k.vel[0] * r[0] + k.vel[2] * r[2];
@@ -32,10 +33,10 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
   if (k.grounded) {
     // along the bike: gravity and pedalling, then the losses, which can only slow you (never push you back)
     const sprint = inp.boost && pedal > 0;
-    const push = pedal * (sprint ? 4.6 : 3.3) * clamp(1 - Math.max(0, vf) / (sprint ? 12 : 9), 0, 1);
+    const push = pedal * (sprint ? 6.1 : 4.6) * clamp(1 - Math.max(0, vf) / (sprint ? 14 : 11), 0, 1);
     vf += (-G * (gx * f[0] + gz * f[2]) / L2 + push) * h;
     const kd = inp.boost && pedal === 0 ? DRAG_TUCK : DRAG;
-    const loss = (crr * G * cn + kd * vf * vf + k.brake * 0.6 * mu * G * cn) * h;
+    const loss = (crr * G * cn + kd * vf * vf + k.brake * 0.98 * mu * G * cn) * h;
     vf = Math.abs(vf) <= loss ? 0 : vf - Math.sign(vf) * loss;
     // across: side-slope gravity against the tyres' grip; more than the grip and you drift
     vr += (-G * (gx * r[0] + gz * r[2]) / L2) * h;
@@ -43,9 +44,8 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
     vr = Math.abs(vr) <= grip ? 0 : vr - Math.sign(vr) * grip;
     // steering: yaw rate up to what the grip holds at this speed (a little past it with the rear brake on: skids)
     const v = Math.abs(vf);
-    const cap = Math.min(OMEGA_MAX, (mu * G * (k.brake > 0.5 ? 1.4 : 1.05)) / Math.max(v, 0.5));
-    let omega = k.steer * cap * (vf < -0.2 ? -1 : 1) * clamp(0.3 + v, 0, 1);
-    if (Math.abs(inp.move[0]) < 0.1) omega += magnet(k, here.trail, v);
+    const cap = Math.min(OMEGA_MAX, (mu * G * (1.28 + k.brake * 0.18)) / Math.max(v, 0.5));
+    const omega = k.steer * cap * (vf < -0.2 ? -1 : 1) * clamp(0.3 + v, 0, 1);
     k.yaw = wrap(k.yaw + omega * h);
     k.yawRate = omega;
     k.vel[0] = vf * f[0] + vr * r[0];
@@ -83,16 +83,4 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
   const along = gx * Math.sin(k.yaw) - gz * Math.cos(k.yaw);
   if (k.grounded) k.pitch += (Math.atan(along) - k.pitch) * ease(h, 0.08);
   return undefined;
-}
-
-/** A small steering assist toward the nearest bike trail's line when close and roughly aligned (keyboard riders). */
-function magnet(k: Kin, hit: TrailHit | null, v: number): number {
-  if (!hit || hit.dist > 7 || v < 2.5) return 0;
-  let d = yawOf(hit.dir);
-  if (Math.abs(wrap(d - k.yaw)) > Math.PI / 2) d += Math.PI; // either way along the trail
-  const err = wrap(d - k.yaw);
-  if (Math.abs(err) > 0.6) return 0;
-  const r = rightOf(d), off = (hit.point[0] - k.pos[0]) * r[0] + (hit.point[2] - k.pos[2]) * r[2];
-  const want = clamp(err * 1.6 + Math.atan(off / 5) * 0.5, -0.6, 0.6);
-  return want * (1 - Math.abs(k.steer)) * smooth(7, 3, hit.dist);
 }

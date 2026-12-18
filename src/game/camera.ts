@@ -140,7 +140,15 @@ export class ChaseCamera {
         break;
       }
       case 'bike': case 'ski':
-        w.yaw = sp > 2 || pose.airborne ? travel : p.yaw;
+        if (a === 'bike') {
+          // A stalled climb can reverse velocity without reversing the bike.
+          // Follow the frame and suppress backwards lead to avoid a 180° whip.
+          w.yaw = p.yaw;
+          w.yawHalf = 0.062;
+          const f = forward(p.yaw);
+          const ahead = Math.max(0, v[0] * f[0] + v[2] * f[2]) * la;
+          w.lead = [f[0] * ahead, w.lead[1], f[2] * ahead];
+        } else w.yaw = sp > 2 || pose.airborne ? travel : p.yaw;
         // steep descents: pitch down to see the way ahead
         w.pitch += clamp(-pose.pitch, 0, 0.6) * 0.6;
         w.roll = pose.roll * 0.12;

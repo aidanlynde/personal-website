@@ -90,3 +90,38 @@ test('the initial lake heading reaches the flag in a short walk inside About', (
   assert.ok(Math.hypot(SHORE.x, SHORE.z) + SHORE.radius < lake.radius);
   assert.ok(along / WALK >= 20 && along / WALK <= 40);
 });
+
+test('free bike accelerates, follows steering and stops even with throttle held', () => {
+  const p = new Player(), camera = new ChaseCamera();
+  p.spawn([0, 0, 0], 0, flat, 'bike');
+  camera.snap(p.state, flat.ground);
+  const ride = (frames: number, steer: number, brake = false) => {
+    const input: InputState = { ...idle, move: [steer, brake ? 0 : 1], throttle: 1, brake };
+    for (let i = 0; i < frames; i++) {
+      p.update(1 / 60, input, flat);
+      camera.update(1 / 60, p.state, input, flat.ground);
+    }
+  };
+  ride(120, 0);
+  const speed = p.state.speed;
+  ride(24, 1);
+  const yaw = p.state.yaw, lag = Math.abs(yaw - camera.yaw);
+  ride(75, 0, true);
+  console.log('bike test', { speed, yaw, lag, afterBraking: p.state.speed });
+  assert.ok(speed > 5);
+  assert.ok(yaw > 0.44 && lag < 0.15);
+  assert.ok(p.state.speed < 0.05);
+});
+
+test('rolling backwards on a hill keeps the camera behind the bars', () => {
+  const hill: World3 = { ...flat, ground: { groundAt: (_, z) => -0.25 * z, normalAt: () => [0, 0.97, 0.243] } };
+  const p = new Player(), camera = new ChaseCamera();
+  p.spawn([0, 0, 0], 0, hill, 'bike');
+  camera.snap(p.state, hill.ground);
+  for (let i = 0; i < 150; i++) {
+    p.update(1 / 60, idle, hill);
+    camera.update(1 / 60, p.state, idle, hill.ground);
+  }
+  assert.ok(p.state.vel[2] > 2);
+  assert.ok(Math.abs(camera.yaw) < 0.05);
+});
