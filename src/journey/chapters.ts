@@ -16,20 +16,20 @@ export type Chapter = ChapterSpec & {
 
 export const CHAPTERS: Chapter[] = [
   // at the lake: the name, then the first steps along the shore
-  { id: 'title', at: 0, read: 90, walk: 20, label: 'Stellisee' },
+  { id: 'title', at: 0, read: 60, walk: 20, label: 'Stellisee' },
   { id: 'about', at: 250, read: 190, walk: 110, card: true, n: '01', label: 'About' },
   // along the 5-Seenweg, past Grindjisee and Grünsee
   { id: 'travel', at: 2500, read: 230, walk: 320, card: true, n: '02', label: 'Travel' },
   // the descent into Zermatt; the walk down the main street is the chapter itself
-  { id: 'zermatt', at: M.town0 - 60, read: 400, walk: M.town1 - M.town0 + 60, hide: 0.3, n: '03', label: 'Zermatt' },
+  { id: 'zermatt', at: M.town0 - 60, read: 210, walk: M.town1 - M.town0 + 60, hide: 0.3, n: '03', label: 'Zermatt' },
   // up the valley to Furi, under the gondolas to Schwarzsee, and up toward the Hörnli
   { id: 'projects', at: M.town1 + 1300, read: 200, walk: 300, card: true, n: '04', label: 'Projects' },
   { id: 'videos', at: M.furi + 1500, read: 180, walk: 280, card: true, n: '05', label: 'Videos' },
   { id: 'tools', at: M.schwarzsee + 700, read: 180, walk: 280, card: true, n: '06', label: 'Tools' },
   // the hut: a held establishing shot (camera.ts frames the hut with the peak behind)
-  { id: 'hut', at: M.base - 40, read: 220, walk: 60, n: '07', label: 'Hörnli Hut' },
+  { id: 'hut', at: M.base - 40, read: 120, walk: 60, n: '07', label: 'Hörnli Hut' },
   // up the ridge while one line of type stays on screen
-  { id: 'ridge', at: M.base + 260, read: 320, walk: 1000, hide: 0.8, n: '08', label: 'Hörnli Ridge' },
+  { id: 'ridge', at: M.base + 260, read: 185, walk: 1000, hide: 0.8, n: '08', label: 'Hörnli Ridge' },
   { id: 'summit', at: M.end, read: 200, walk: 0, card: true, n: '09', label: 'Summit' },
 ];
 

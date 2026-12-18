@@ -67,6 +67,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
   const waiters = useRef<(() => void)[]>([]);
   const t0 = useRef(performance.now());
   const last = useRef(performance.now());
+  const reducedMotion = useRef(false);
   const lastSync = useRef('');
 
   // created and disposed in an effect so StrictMode's mount/unmount/mount never reuses a disposed world
@@ -83,7 +84,8 @@ function Scene({ assets, tier, hook, live, overlay }: {
     if (v === 'A' || v === 'B' || v === 'C') w.variant = v;
     if (params.has('t')) { fixedTime.current = Number(params.get('t')); introFixed.current = 1; }
     if (reduce) introFixed.current = 1;
-    const tl = buildTimeline(CHAPTERS, w.jc);
+    reducedMotion.current = reduce;
+    const tl = buildTimeline(CHAPTERS, w.jc, reduce);
     live.current.tl = tl;
     hook.map = (u) => tl.p(Math.min(1, Math.max(0, u)) * tl.max);
     hook.setS = (m) => hook.setProgress(w.jc.pAt(m));
@@ -182,6 +184,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
     if (!Number.isFinite(L.vel)) L.vel = 0;
     if (!L.pinned && !exploring) {
       const sTo = L.tl ? L.tl.s(L.x) : w.jc.arcAt(L.target);
+      if (reducedMotion.current) { L.sCam = sTo; L.vel = 0; }
       gap = Math.abs(sTo - L.sCam);
       // the camera never falls far behind the scroll: the cap grows with the gap, so any jump closes in about a second
       const vcap = Math.max(45, cruiseAt(L.sCam) * 95, gap * 3.6); // metres per second

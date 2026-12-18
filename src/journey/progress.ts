@@ -81,7 +81,10 @@ export function layout(chapters: ChapterSpec[]) {
   let acc = 0, prevEnd = 0;
   chapters.forEach((c, i) => {
     // the walk from the previous panel's release to this one's pin spans its 100 vh exit plus this gap
-    const gap = i === 0 ? 0 : Math.max(90, Math.round(travelVh(prevEnd, c.at) - 100));
+    // The exit already supplies one screen of movement. Compress long flights
+    // while keeping the speed variation within each stretch of the route.
+    const travel = travelVh(prevEnd, c.at);
+    const gap = i === 0 ? 0 : Math.min(200, Math.round(0.15 * travel));
     gaps.push(gap);
     acc += gap; starts.push(acc); acc += c.read + 100;
     prevEnd = c.at + c.walk;
@@ -89,8 +92,17 @@ export function layout(chapters: ChapterSpec[]) {
   return { starts, gaps, max: acc - 100 };
 }
 
-export function buildTimeline(chapters: ChapterSpec[], jc: JourneyCamera): Timeline {
+export function buildTimeline(chapters: ChapterSpec[], jc: Pick<JourneyCamera, 'LEN' | 'pAt'>, reduced = false): Timeline {
   const { starts, max } = layout(chapters);
+  if (reduced) {
+    // Switch compositions between panels without a long camera flight.
+    const s = (x: number) => {
+      let i = 0;
+      while (i + 1 < starts.length && x >= starts[i + 1] - 60) i++;
+      return Math.min(jc.LEN, chapters[i].at);
+    };
+    return { s, p: x => jc.pAt(s(x)), max, starts };
+  }
   const N = Math.ceil(max) + 1;
   const S = new Float64Array(N);
   const LEN = jc.LEN;
@@ -124,7 +136,7 @@ export function buildTimeline(chapters: ChapterSpec[], jc: JourneyCamera): Timel
   //    rescaled so the walk still ends where it should
   let v = new Float64Array(N);
   for (let x = 1; x < N; x++) v[x] = S[x] - S[x - 1];
-  const R = 34;
+  const R = 21;
   for (let pass = 0; pass < 3; pass++) {
     const o = new Float64Array(N);
     const src = v;
