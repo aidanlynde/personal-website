@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CHAPTERS, PERSON } from './chapters';
 import { layout } from './progress';
 import { AboutCard, Clock, ProjectsCard, SummitCards, ToolsCard, TravelCard, VideosCard } from './cards';
-import ExploreEntry from '@/game/ui/ExploreEntry';
+import ExploreEntry, { scrollToChapter } from '@/game/ui/ExploreEntry';
 import styles from './overlay.module.css';
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -210,6 +210,7 @@ export default function Overlay() {
       gaps[i] > 0 && <div key={`${c.id}-gap`} aria-hidden style={{ height: `calc(var(--jvh, 1svh) * ${gaps[i]})` }} />,
       <section
         key={c.id}
+        tabIndex={-1}
         data-chapter={c.id}
         aria-label={c.label}
         className={`${styles.chapter} ${styles[cls] ?? ''}`}
@@ -240,6 +241,10 @@ export default function Overlay() {
           <p className={styles.meta}><span className={styles.chip}>46.015° N · 7.801° E</span><span className={styles.chip}>Stellisee, Zermatt · 2 538 m</span></p>
           <h1 className={styles.display} data-tone="light"><span>{PERSON.name[0]}</span><span>{PERSON.name[1]}</span></h1>
           <p className={styles.role}><span className={styles.chip}>{PERSON.role}</span></p>
+          <nav className={styles.shortcuts} aria-label="Portfolio shortcuts" data-nodrag>
+            <button type="button" onClick={() => scrollToChapter('projects')}>View projects ↓</button>
+            <button type="button" onClick={() => scrollToChapter('summit')}>Contact ↓</button>
+          </nav>
         </header>
       ))}
 
@@ -265,7 +270,7 @@ export default function Overlay() {
         <div className={styles.place}>
           <p className={styles.meta}><span className={styles.chip}>07</span><span className={styles.chip}>Hörnlihütte · 3 260 m</span></p>
           <h2 className={styles.display} data-tone="light">Hörnli Hut</h2>
-          <p className={styles.role}><span className={styles.chip}>Placeholder: this stop&rsquo;s section is still to be decided.</span></p>
+          <p className={styles.role}><span className={styles.chip}>From the hut, the route follows the ridge to the summit.</span></p>
         </div>
       ))}
 

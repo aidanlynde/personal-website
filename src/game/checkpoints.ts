@@ -10,15 +10,16 @@ export type CheckpointInfo = Pick<Checkpoint, 'id' | 'chapter' | 'name' | 'blurb
   /** the real place and its height, for the map */
   place: string;
   section: string;
+  hint: string;
 };
 
 export const CHECKPOINTS: CheckpointInfo[] = [
-  { id: 'stellisee', section: 'About', chapter: 'about', name: 'Stellisee', place: 'The lake · 2 538 m', blurb: 'Where it starts: who I am' },
-  { id: 'zermatt', section: 'Projects', chapter: 'projects', name: 'Zermatt', place: 'St. Mauritius church · 1 608 m', blurb: 'The village: things I have built' },
-  { id: 'furi', section: 'Videos', chapter: 'videos', name: 'Furi', place: 'The gorge bridge · 1 925 m', blurb: 'Over the gorge: the films in the making' },
-  { id: 'schwarzsee', section: 'Tools', chapter: 'tools', name: 'Schwarzsee', place: 'Maria zum Schnee chapel · 2 552 m', blurb: 'The chapel by the lake: tools I have shipped' },
-  { id: 'hut', section: 'Travel', chapter: 'travel', name: 'Hörnli Hut', place: 'Base camp · 3 260 m', blurb: 'Before the ridge: where I have travelled' },
-  { id: 'summit', section: 'Contact', chapter: 'summit', name: 'Matterhorn', place: 'The summit · 4 478 m', blurb: 'The top: Lynde Engineering, and how to work with me' },
+  { id: 'stellisee', hint: 'Follow the lakeshore', section: 'About', chapter: 'about', name: 'Stellisee', place: 'The lake · 2 538 m', blurb: 'Where it starts: who I am' },
+  { id: 'zermatt', hint: 'Find the church in the village', section: 'Projects', chapter: 'projects', name: 'Zermatt', place: 'St. Mauritius church · 1 608 m', blurb: 'The village: things I have built' },
+  { id: 'furi', hint: 'Look for the gorge crossing', section: 'Videos', chapter: 'videos', name: 'Furi', place: 'The gorge bridge · 1 925 m', blurb: 'Over the gorge: the films in the making' },
+  { id: 'schwarzsee', hint: 'Explore the chapel by the lake', section: 'Tools', chapter: 'tools', name: 'Schwarzsee', place: 'Maria zum Schnee chapel · 2 552 m', blurb: 'The chapel by the lake: tools I have shipped' },
+  { id: 'hut', hint: 'Look up toward the ridge', section: 'Travel', chapter: 'travel', name: 'Hörnli Hut', place: 'Base camp · 3 260 m', blurb: 'Before the ridge: where I have travelled' },
+  { id: 'summit', hint: 'Look out over the valley', section: 'Contact', chapter: 'summit', name: 'Matterhorn', place: 'The summit · 4 478 m', blurb: 'The top: Lynde Engineering, and how to work with me' },
 ];
 
 const findPoi = (osm: Osm, kind: string, name?: RegExp) => osm.pois.find((p) => p.kind === kind && (!name || name.test(p.name)));

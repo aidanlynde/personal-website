@@ -109,7 +109,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
       const visible = document.querySelector<HTMLElement>('[data-chapter][data-shown="1"]:not([inert])');
       return visible?.dataset.chapter;
     };
-    g.onLeave = (chapter) => {
+    const seek = (chapter?: string) => {
       const L = live.current;
       const i = CHAPTERS.findIndex(c => c.id === chapter);
       L.x = i < 0 ? bookmark : tl.starts[i] + 4;
@@ -121,8 +121,21 @@ function Scene({ assets, tier, hook, live, overlay }: {
       dispatchEvent(new CustomEvent('journey:scrollTo', { detail: (L.x / 100) * scrollUnit() }));
       return w.jc.at(w.progress, 0, gl.domElement.width / gl.domElement.height).pos;
     };
+    g.onLeave = seek;
+    // Explicit navigation selects a chapter immediately. Wheel scrolling still flies.
+    const onChapter = (event: Event) => {
+      if (g.mode !== 'tour') return;
+      const id = (event as CustomEvent<string>).detail;
+      if (!CHAPTERS.some(c => c.id === id)) return;
+      seek(id);
+      const L = live.current;
+      L.look.yaw = L.look.pitch = L.look.vYaw = L.look.vPitch = 0;
+      L.sync = 1;
+      event.preventDefault();
+    };
+    addEventListener('journey:chapter', onChapter);
     hook.ready = true;
-    return () => { hook.ready = false; world.current = null; game.current = null; hook.game = null; g.dispose(); w.dispose(); };
+    return () => { removeEventListener('journey:chapter', onChapter); hook.ready = false; world.current = null; game.current = null; hook.game = null; g.dispose(); w.dispose(); };
   }, [assets, tier, hook, gl, live]);
 
   useFrame((state) => {

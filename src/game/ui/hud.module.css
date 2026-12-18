@@ -146,11 +146,14 @@
 }
 .under {
   display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
   justify-content: space-between;
   align-items: center;
   margin-top: 10px;
 }
 .speed {
+  white-space: nowrap;
   padding: 3px 8px 4px;
   background: rgba(227, 224, 214, 0.9);
   font: 600 16px/1 var(--sans);
@@ -223,6 +226,7 @@
   transform: translateX(-50%);
   animation: rise 0.4s var(--ease) both;
 }
+.prompt[hidden] { display: none; }
 .prompt kbd {
   padding: 2px 6px;
   opacity: 1;

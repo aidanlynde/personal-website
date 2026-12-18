@@ -68,7 +68,8 @@ function Hud() {
   const help = useGame(s => s.helpOpen);
   const busy = useGame(s => s.mode !== 'explore' || s.traveling);
   const nearby = useGame(s => s.nearby);
-  const place = checkpoints.find(c => c.id === nearby);
+  const place = CHECKPOINTS.find(c => c.id === nearby);
+  const hint = useRef<HTMLDivElement>(null);
   const speed = useRef<HTMLSpanElement>(null);
   useEffect(() => { (document.activeElement as HTMLElement | null)?.blur?.(); }, []);
   const closeHelp = () => commands.send({ type: 'help', open: false });
@@ -111,14 +112,22 @@ function Hud() {
   useEffect(() => {
     if (run || busy || card || help || mapOpen) return;
     let raf = 0, last = '';
+    const x = live.pos[0], z = live.pos[2];
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const t = String(Math.round(Math.abs(live.speed) * 3.6));
-      if (t !== last && speed.current) { last = t; speed.current.textContent = t; }
+      if (hint.current && !hint.current.hidden && (Math.abs(live.speed) > .25 || Math.hypot(live.pos[0]-x, live.pos[2]-z) > .5)) {
+        hint.current.hidden = true;
+      }
+      if (t !== last && speed.current) {
+        last = t;
+        speed.current.textContent = t;
+        speed.current.parentElement?.toggleAttribute('hidden', t === '0');
+      }
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [run, mapOpen, help, card, busy]);
+  }, [run, mapOpen, help, card, busy, nearby]);
 
   if (run) return <RunHud run={run} />;
   const sport: Activity = season === 'winter' ? 'ski' : 'bike';
@@ -144,7 +153,7 @@ function Hud() {
         </button>
         {season === 'summer' && <button type="button" className={styles.chip} onClick={e => { release(e); commands.send({ type: 'run' }); }}>Ride downhill ↘</button>}
         {place && <button type="button" className={styles.chip} onClick={() => commands.send({ type: 'read' })}>
-          ◆ Read · {CHECKPOINTS.find(stop => stop.id === place.id)?.section ?? place.name}
+          ◆ Read · {place.section}
         </button>}
       </div>
 
@@ -185,6 +194,11 @@ function Hud() {
         </button>
       </div>
 
+      {place && !prompt && activity === 'foot' && (
+        <div key={place.id} ref={hint} className={styles.prompt} role="status">
+          <kbd>WASD</kbd>{place.hint}
+        </div>
+      )}
       {prompt && (
         <div className={styles.prompt} role="status">
           <kbd>{prompt.key}</kbd>{prompt.label}

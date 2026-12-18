@@ -4,7 +4,7 @@
 // the lines arrive: the tour builds them in when the chapter is shown (overlay.module.css .build), the game passes
 // its own class through CardBuild (they build in when the card opens).
 import dynamic from 'next/dynamic';
-import { createContext, useContext, useEffect, useId, useState, type CSSProperties, type FormEvent } from 'react';
+import { createContext, useContext, useEffect, useState, type CSSProperties } from 'react';
 import { CONSULTING, PERSON, PROJECTS } from './chapters';
 import { DESTINATIONS } from '@/data/destinations';
 import styles from './overlay.module.css';
@@ -43,26 +43,6 @@ export function Clock({ tz }: { tz: string }) {
     return () => clearInterval(id);
   }, [tz]);
   return <span className={styles.clock}>{t || '--:--:--'}</span>;
-}
-
-function Newsletter() {
-  const [state, setState] = useState<'idle' | 'noted'>('idle');
-  // the form can be on the page twice (the tour's summit and the game's card), so its field id is unique per copy
-  const id = useId();
-  // TODO: connect an email provider. Until then the form explains rather than pretending to subscribe.
-  const submit = (e: FormEvent) => { e.preventDefault(); setState('noted'); };
-  return (
-    <form className={styles.form} onSubmit={submit}>
-      <label className={styles.metaLabel} htmlFor={id}>Email</label>
-      <div className={styles.field}>
-        <input id={id} type="email" required placeholder="you@domain.com" autoComplete="email" />
-        <button type="submit">Join</button>
-      </div>
-      <p className={styles.formNote} aria-live="polite">
-        {state === 'noted' ? 'The list opens soon. Thanks for the interest.' : 'One letter a month: builds, routes and films.'}
-      </p>
-    </form>
-  );
 }
 
 export function AboutCard() {
@@ -122,6 +102,7 @@ export function ProjectsCard() {
               <span className={styles.rowNo}>{String(j + 1).padStart(2, '0')}</span>
               <span className={styles.rowTitle}>{p.title}</span>
               <span className={styles.rowMeta}>{p.meta}</span>
+              <span className={styles.rowSummary}>{p.summary}</span>
               <span aria-hidden className={styles.arrow}>→</span>
             </a>
           </li>
@@ -154,23 +135,23 @@ export function ToolsCard() {
   );
 }
 
-/** The summit's two cards: the newsletter and Lynde Engineering. */
+/** The summit's two cards: Lynde Engineering and the upcoming newsletter. */
 export function SummitCards() {
   return (
     <div className={styles.summitCards}>
-      <article className={styles.card}>
-        <B i={0}><Num label="Newsletter" /></B>
-        <B i={1} as="h3" className={styles.cardTitle}>Come along</B>
-        <B i={2}><Newsletter /></B>
-      </article>
       <article className={`${styles.card} ${styles.dark}`}>
         <B i={0.5}><Num label="Lynde Engineering" /></B>
         <B i={1.5} as="h3" className={styles.cardTitle}>Work with me</B>
         <B i={2.5} as="p" className={styles.lede}>{CONSULTING.pitch}</B>
         <B i={3.5} className={styles.ctaRow}>
           <a className={styles.cta} href={CONSULTING.book} {...ext(CONSULTING.book)}>Book a free call ↗</a>
+          <a className={styles.more} href={PERSON.links.find(link => link.label === 'Email')?.href}>Email Aidan ↗</a>
           <a className={styles.more} href={CONSULTING.more}>How I work →</a>
         </B>
+      </article>
+      <article className={styles.card}>
+        <B i={1}><Num label="Newsletter · Coming soon" /></B>
+        <B i={2} as="p" className={styles.lede}>A monthly letter about builds, routes and films.</B>
       </article>
     </div>
   );

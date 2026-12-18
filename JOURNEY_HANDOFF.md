@@ -35,15 +35,15 @@ Use the inexpensive Claude model available for isolated tasks marked **Basic**. 
 
 ### 1 · Make work easy to find
 
-- [ ] **A1 · Basic** Give the Tour opener visible Projects and Contact shortcuts using scrollToChapter and the existing chapter IDs in src/journey/Overlay.tsx. Replace the hut placeholder with useful truthful guidance. Use the print palette. Verify both links at desktop and phone widths, keyboard activation, and no click targets behind Explore.
-- [ ] **A2 · Basic** In src/journey/cards.tsx and chapters.tsx add concise verified descriptions to the featured projects. Pull only from existing detail pages. Show the problem and what Aidan shipped. Keep project deep links, roles and a clear all-projects action. Make work/contact and email easy to find before newsletter signup. Check short screens. Do not invent metrics or publish an unavailable video.
-- [ ] **A3 · Basic** In src/game/ui/ExploreEntry.tsx use section names first in the touch sheet and preserve place names as context. Check all six links and prevent E while typing or a sheet is open. Keep a keyboard-visible close action and restore focus.
+- [x] **A1 · Basic** Give the Tour opener visible Projects and Contact shortcuts using scrollToChapter and the existing chapter IDs in src/journey/Overlay.tsx. Replace the hut placeholder with useful truthful guidance. Use the print palette. Verify both links at desktop and phone widths, keyboard activation, and no click targets behind Explore.
+- [x] **A2 · Basic** In src/journey/cards.tsx and chapters.tsx add concise verified descriptions to the featured projects. Pull only from existing detail pages. Show the problem and what Aidan shipped. Keep project deep links, roles and a clear all-projects action. Make work/contact and email easy to find before newsletter signup. Check short screens. Do not invent metrics or publish an unavailable video.
+- [x] **A3 · Basic** In src/game/ui/ExploreEntry.tsx use section names first in the touch sheet and preserve place names as context. Check all six links and prevent E while typing or a sheet is open. Keep a keyboard-visible close action and restore focus.
 - [ ] **A4 · Fable or Astra** Review Overlay.tsx, Stage.tsx, progress.ts and chapters.ts together. Provide a persistent compact chapter index in Tour. Rebalance empty stretches using measured wheel traces. Keep the seamless landscape for slow readers and offer a short route to work for skimmers. A direct selection should settle on readable content without flying through several other cards. Test fast reversals, resize, reduced motion, keyboard focus and short viewports. Keep one chapter interactive at a time.
-- [ ] **A5 · Basic** After A4, audit all links, browser Back, signup validation without sending data, keyboard focus and tab order. Record real defects with viewport and steps. Check Travel pin details can be closed without exiting the parent reader.
+- [ ] **A5 · Basic** After A4, audit all links, browser Back, newsletter availability messaging without sending data, keyboard focus and tab order. Record real defects with viewport and steps. Check Travel pin details can be closed without exiting the parent reader.
 
 ### 2 · Give free roam a first minute
 
-- [ ] **B1 · Basic** In src/game/checkpoints.ts add a short, truthful, location-specific suggestion per stop. Show it in ui/GameHud.tsx immediately after dismissal while stationary. Hide on movement, other overlays and race entry. Prioritize an actionable existing prompt. No extra modal, blocking tutorial or timed text over reading.
+- [x] **B1 · Basic** In src/game/checkpoints.ts add a short, truthful, location-specific suggestion per stop. Show it in ui/GameHud.tsx immediately after dismissal while stationary. Hide on movement, other overlays and race entry. Prioritize an actionable existing prompt. No extra modal, blocking tutorial or timed text over reading.
 - [ ] **B2 · Fable or Astra** Author and verify spawn headings in checkpoints.ts and Game.openSpawn. Account for asynchronously loaded obstacles and terrain. At Stellisee face the shoreline path clear of poles. At Zermatt face a real traversable street. At Furi face the crossing, at Schwarzsee frame the chapel exit, at the hut show the climbing approach, at the summit face the open valley. Walk forward for five seconds at every spawn in both seasons. No walls, sliding, camera clipping or surprise card reopen.
 - [ ] **B3 · Fable or Astra** Build one optional 20–40 second lakeshore excursion before scaling up. Pick a visible landmark based on actual terrain, mark a few bends with restrained trail paint or cairns, give feedback on arrival and a direct Projects action. Keep steering fully manual and leaving the path harmless. Show distance and bearing to a chosen stop on the minimap with a cancel action. Retain instant travel for readers. First-time players should see where to go without H or M.
 - [ ] **B4 · Basic** After B3 stabilize the HUD at 520, 765 and 1440px. Group reading/map actions, de-emphasize worldwide downhill advertising, hide idle speed, avoid covering canopy or ground ahead. Explain Q, movement and orbit once, only when useful. Verify contrast against snow, dark roofs and water.
@@ -59,7 +59,7 @@ Use the inexpensive Claude model available for isolated tasks marked **Basic**. 
 
 ## Verification and release gates
 
-Run from repo root with Bash. The TypeScript checks and pure simulations do not require a running browser.
+Run `bash journey-tools/check-game.sh` from repo root or use the equivalent commands below. The TypeScript checks and pure simulations do not require a running browser.
 
 ```bash
 set -e
@@ -85,3 +85,5 @@ Run local ESLint on touched TS/TSX paths. Run npm run build before release with 
 
 - **7288e3d** · Tour handoff, paused checkpoint readers, quick travel, movement and camera changes, six-section reader navigation, Schwarzsee Rush with independent steering, optional sound, local best, wipeout and reset. Eleven simulation tests passed in the prior pass. Recheck after edits.
 - **Planning checkpoint** · Current visitor pass verified opening, skipped About on burst scroll, reversed, entered About, walked and biked by the lake, traveled to Projects, walked in town and selected Videos. Remaining coverage is listed above. Next up A1.
+
+- **First implementation pass** · A1–A3 and B1 implemented. The section index and instant camera seek from A4 are in. Manual scroll timing still needs review. Tested desktop Projects, Sections → Contact, About → E → dismiss → walk → Esc → About. At 390 × 844 tested all six sheet destinations and inspected Projects and Contact. This was a resized desktop browser, not touch hardware. Contact now leads with booking and email. The old form never subscribed anyone, so the newsletter is clearly marked coming soon. No provider was connected. The lake hint appeared, speed was hidden at rest. Check other stops and controller hints next. C2 now has a portable simulation runner. TypeScript and eleven tests passed. Usage snapshot after this pass was 74% weekly and 76% five-hour remaining.

@@ -53,10 +53,10 @@ export const PERSON = {
 };
 
 export const PROJECTS = [
-  { title: 'Palleto', meta: 'iOS · Founder · 2025', href: '/routes/projects/project-eleven' },
-  { title: 'Peanuts', meta: 'Legal LLM · 2025', href: '/routes/projects/project-twelve' },
-  { title: 'Slush', meta: 'P2P payments · Co-founder · 2023–25', href: '/routes/projects/project-three' },
-  { title: 'Federated Learning Demo', meta: 'ML · 2025', href: '/routes/projects/project-ten' },
+  { title: 'Palleto', summary: 'Save color palettes from everyday inspiration.', meta: 'iOS · Founder · 2025', href: '/routes/projects/project-eleven' },
+  { title: 'Peanuts', summary: 'Screen federal filings for potential class actions.', meta: 'Legal LLM · 2025', href: '/routes/projects/project-twelve' },
+  { title: 'Slush', summary: 'Split bills and settle shared expenses with friends.', meta: 'P2P payments · Co-founder · 2023–25', href: '/routes/projects/project-three' },
+  { title: 'Federated Learning Demo', summary: 'Train a shared model while keeping data local.', meta: 'ML · 2025', href: '/routes/projects/project-ten' },
 ];
 
 export const CONSULTING = {

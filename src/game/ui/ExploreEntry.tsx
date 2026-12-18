@@ -30,13 +30,16 @@ export function useDesktop() {
 
 const { starts } = layout(CHAPTERS);
 
-/** Scroll the tour to a chapter's start (the panel pins there), the way the tour's own long jumps go. */
+/** Move the camera with the reader, falling back to scroll during initial load. */
 export function scrollToChapter(id: string) {
   const i = CHAPTERS.findIndex((c) => c.id === id);
   if (i < 0) return;
   // one scroll unit is the overlay's stable viewport height (--jvh is a hundredth of it)
   const unit = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--jvh')) * 100 || innerHeight;
-  dispatchEvent(new CustomEvent('journey:scrollTo', { detail: ((starts[i] + 4) / 100) * unit }));
+  if (dispatchEvent(new CustomEvent('journey:chapter', { detail: id, cancelable: true }))) {
+    dispatchEvent(new CustomEvent('journey:scrollTo', { detail: ((starts[i] + 4) / 100) * unit }));
+  }
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-chapter="${id}"]`)?.focus({ preventScroll: true }));
 }
 
 /** start drawing the game's map before it is needed (a hover over Explore is a good hint) */
@@ -63,7 +66,7 @@ export default function ExploreEntry() {
 
   // E enters from the tour (inside the game the input layer owns the keys)
   useEffect(() => {
-    if (!desktop || !touring) return;
+    if (!desktop || !touring || sheet) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'KeyE' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
       e.preventDefault();
@@ -71,7 +74,7 @@ export default function ExploreEntry() {
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [desktop, touring, enter]);
+  }, [desktop, touring, enter, sheet]);
 
   // a one-line teaser the first time (computers only), once the print has come in
   useEffect(() => {
@@ -91,6 +94,8 @@ export default function ExploreEntry() {
 
   return (
     <span className={styles.entry} data-tour-only="collapse" data-nodrag>
+      {desktop && <button type="button" className={styles.explore} aria-haspopup="dialog"
+        onClick={() => { setTeaser(false); setSheet(true); }}>Sections</button>}
       <button
         ref={btn}
         data-explore
@@ -104,69 +109,48 @@ export default function ExploreEntry() {
         onFocus={() => { if (desktop) warmMap(); }}
       >
         <span className={styles.glyph} aria-hidden />
-        Explore
+        {desktop === false ? 'Sections' : 'Explore'}
         {desktop && <kbd className={styles.kbd}>E</kbd>}
       </button>
-      {teaser && (
+      {teaser && desktop && !sheet && (
         <button type="button" className={styles.teaser} onClick={enter}>
           New · walk, ride and ski the map yourself
         </button>
       )}
-      {sheet && <PhoneSheet onClose={() => setSheet(false)} />}
+      {sheet && <SectionSheet desktop={!!desktop} onClose={() => setSheet(false)} />}
     </span>
   );
 }
 
-/** Phones and touch screens: the game needs a keyboard, but the checkpoints are still one tap away in the tour. */
-function PhoneSheet({ onClose }: { onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
+function SectionSheet({ desktop, onClose }: { desktop: boolean; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    addEventListener('keydown', onKey);
-    return () => { removeEventListener('keydown', onKey); prev?.focus?.(); };
-  }, [onClose]);
-  const go = (chapter: string) => { onClose(); scrollToChapter(chapter); };
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
   return createPortal(
-    <div className={styles.backdrop} onClick={onClose} data-nodrag data-lenis-prevent>
-      <div
-        ref={ref}
-        className={styles.sheet}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="explore-sheet-title"
-        tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <p className={styles.kicker}><span className={styles.dash} aria-hidden />Explore mode</p>
-        <h2 id="explore-sheet-title" className={styles.title}>Made for a keyboard</h2>
-        <p className={styles.text}>
-          Explore is a small game in this map: walk, mountain bike, ski, ride the lifts and fly a paraglider off the
-          Matterhorn. It needs a keyboard, so open this page on a computer to play.
-        </p>
-        <p className={styles.label}>Jump to a chapter</p>
-        <ul className={styles.places}>
-          {CHAPTERS.map((ch) => {
-            // the chapters that are places in the game, in the tour's order, with the checkpoint's line about them
-            const c = CHECKPOINTS.find((x) => x.chapter === ch.id);
-            if (!c) return null;
-            const line = c.blurb.split(': ').pop() ?? '';
-            return (
-              <li key={c.id}>
-                <button type="button" onClick={() => go(ch.id)}>
-                  <span className={styles.no}>{ch.n ?? ''}</span>
-                  <span className={styles.name}>{ch.label}</span>
-                  <span className={styles.blurb}>{line.charAt(0).toUpperCase() + line.slice(1)}</span>
-                  <span className={styles.arrow} aria-hidden>→</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <button type="button" className={styles.close} onClick={onClose}>Keep scrolling</button>
-      </div>
-    </div>,
+    <dialog ref={ref} className={styles.sheet} aria-labelledby="sections-title" data-nodrag data-lenis-prevent
+      onCancel={onClose} onClick={e => {
+        const box = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) onClose();
+      }}>
+      <p className={styles.kicker}><span className={styles.dash} aria-hidden />Aidan Lynde</p>
+      <h2 id="sections-title" className={styles.title}>Jump to a section</h2>
+      <ul className={styles.places}>
+        {CHECKPOINTS.map(c => (
+          <li key={c.id}>
+            <button type="button" onClick={() => { onClose(); scrollToChapter(c.chapter); }}>
+              <span className={styles.name}>{c.section}</span>
+              <span className={styles.blurb}>{c.name}</span>
+              <span className={styles.arrow} aria-hidden>→</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!desktop && <p className={styles.text}>To walk, ride or fly through the Alps, open Explore on a computer with a keyboard.</p>}
+      <button type="button" className={styles.close} onClick={onClose}>Keep scrolling</button>
+    </dialog>,
     document.body,
   );
 }
