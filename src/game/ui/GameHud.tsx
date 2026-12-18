@@ -12,6 +12,7 @@ import { commands, gameStore, live, mapContext, useGame } from '../store';
 import type { Activity } from '../types';
 import Controls from './Controls';
 import RunHud from './RunHud';
+import { SHORE, shoreDistance } from '../lakeshore';
 import { CHECKPOINTS } from '../checkpoints';
 import GameCard from './GameCard';
 import MapView from './MapView';
@@ -69,6 +70,10 @@ function Hud() {
   const busy = useGame(s => s.mode !== 'explore' || s.traveling);
   const nearby = useGame(s => s.nearby);
   const place = CHECKPOINTS.find(c => c.id === nearby);
+  const [hideWalk, setHideWalk] = useState(false);
+  const shore = nearby === 'stellisee' && !hideWalk && (activity === 'foot' || activity === 'bike' || activity === 'ski');
+  const distance = useRef<HTMLSpanElement>(null);
+  const [reached, setReached] = useState(false);
   const hint = useRef<HTMLDivElement>(null);
   const speed = useRef<HTMLSpanElement>(null);
   useEffect(() => { (document.activeElement as HTMLElement | null)?.blur?.(); }, []);
@@ -111,11 +116,19 @@ function Hud() {
   // speed, from live, written straight into the DOM
   useEffect(() => {
     if (run || busy || card || help || mapOpen) return;
+    let metres = -1;
     let raf = 0, last = '';
     const x = live.pos[0], z = live.pos[2];
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const t = String(Math.round(Math.abs(live.speed) * 3.6));
+      if (shore) {
+        const d = shoreDistance(live.pos[0], live.pos[2]);
+        const next = Math.ceil(d);
+        if (next !== metres && distance.current) distance.current.textContent = String(next);
+        metres = next;
+        if (reached ? d > SHORE.radius + 5 : d <= SHORE.radius) setReached(!reached);
+      }
       if (hint.current && !hint.current.hidden && (Math.abs(live.speed) > .25 || Math.hypot(live.pos[0]-x, live.pos[2]-z) > .5)) {
         hint.current.hidden = true;
       }
@@ -127,7 +140,7 @@ function Hud() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [run, mapOpen, help, card, busy, nearby]);
+  }, [run, mapOpen, help, card, busy, nearby, shore, reached]);
 
   if (run) return <RunHud run={run} />;
   const sport: Activity = season === 'winter' ? 'ski' : 'bike';
@@ -158,7 +171,13 @@ function Hud() {
       </div>
 
       <div className={styles.right} data-hud data-nodrag>
-        {activity !== 'glide' && <Minimap art={art} season={season} discovered={discovered} checkpoints={checkpoints} onOpen={openMap} />}
+        {activity !== 'glide' && <Minimap shore={shore} art={art} season={season} discovered={discovered} checkpoints={checkpoints} onOpen={openMap} />}
+        {shore && <div className={styles.walk}>
+          {reached ? <button type="button" className={styles.chip} onClick={() => commands.send({ type: 'travel', checkpoint: 'zermatt' })}>
+            ✓ Shore · Projects →
+          </button> : <span>⚑ Shore · <span ref={distance} /> m</span>}
+          <button type="button" aria-label="Hide shore walk" className={styles.chip} onClick={() => setHideWalk(true)}>×</button>
+        </div>}
         <div className={styles.under}>
           <span className={styles.speed} aria-label="Speed">
             <span ref={speed}>0</span><span className={styles.unit}> km/h</span>
@@ -194,7 +213,7 @@ function Hud() {
         </button>
       </div>
 
-      {place && !prompt && activity === 'foot' && (
+      {place && (place.id !== 'stellisee' || (shore && !reached)) && !prompt && activity === 'foot' && (
         <div key={place.id} ref={hint} className={styles.prompt} role="status">
           <kbd>WASD</kbd>{place.hint}
         </div>

@@ -221,7 +221,7 @@ export class Game {
       } else if (ui.helpOpen) {
         if (c.type === 'help') gameStore.set({ helpOpen: c.open });
       } else if (c.type === 'map') gameStore.set({ mapOpen: c.open });
-      else if (c.type === 'travel' && ui.mapOpen) this.travel(c.checkpoint, time);
+      else if (c.type === 'travel') this.travel(c.checkpoint, time);
       else if (ui.mapOpen) continue;
       else if (c.type === 'help') gameStore.set({ helpOpen: c.open });
       else if (c.type === 'read' && ui.nearby) this.read(ui.nearby);

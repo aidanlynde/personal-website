@@ -1,6 +1,8 @@
 // Deterministic controller checks. Compile to CommonJS with tsc and run with node --test.
 import { readFileSync } from 'node:fs';
 import { buildCheckpoints } from '../src/game/checkpoints';
+import { SHORE, shoreDistance } from '../src/game/lakeshore';
+import { WALK } from '../src/game/player/foot';
 import { Buildings, pushOut } from '../src/game/trails/geom';
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
@@ -75,4 +77,16 @@ test('Zermatt arrival keeps the camera and first 36 metres clear of buildings', 
     const x = pos[0] + d * Math.sin(yaw), z = pos[2] - d * Math.cos(yaw);
     buildings.near(x, z, 1.5, f => assert.equal(pushOut(x, z, 1.5, f.ring), null, 'blocked at ' + d + ' m'));
   }
+});
+
+test('the initial lake heading reaches the flag in a short walk inside About', () => {
+  const lake = buildCheckpoints(null, [0, 0, 0], () => 0).find(c => c.id === 'stellisee');
+  assert.ok(lake);
+  const { pos, yaw } = lake.spawn;
+  const along = (SHORE.x - pos[0]) * Math.sin(yaw) - (SHORE.z - pos[2]) * Math.cos(yaw);
+  const x = pos[0] + along * Math.sin(yaw), z = pos[2] - along * Math.cos(yaw);
+  assert.ok(shoreDistance(x, z) < SHORE.radius);
+  assert.ok(Math.hypot(x, z) < lake.radius);
+  assert.ok(Math.hypot(SHORE.x, SHORE.z) + SHORE.radius < lake.radius);
+  assert.ok(along / WALK >= 20 && along / WALK <= 40);
 });

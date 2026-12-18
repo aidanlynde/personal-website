@@ -828,3 +828,15 @@
   .sections { grid-template-columns: repeat(3, 1fr); }
   .cardBar { flex-wrap: wrap; }
 }
+
+.walk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 11px;
+  padding-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.walk button { padding-inline: 6px; }

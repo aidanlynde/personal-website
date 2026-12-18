@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { Osm } from '../../journey/osm';
 import type { Checkpoint, GameData, Lift, Obstacles, Season, Vec3 } from '../types';
 import { forward, rightOf } from '../types';
+import { SHORE } from '../lakeshore';
 import * as S from './shaders';
 
 type HeightFn = (x: number, z: number) => number;
@@ -311,12 +312,21 @@ export class TrailsLayer {
     for (const r of [this.pistes, this.bikes, this.cables, this.threads]) r.build(ground);
 
     this.markers = [new Markers(signShape(), this.markMat, signs), new Markers(sockShape(), this.markMat, socks)];
+    // A short walk with low, banded posts. The last flag is scenery, excluded
+    // from checkpoint discovery and the high beacons.
+    const waymark = merge([[post(1.55), 0], [new THREE.CylinderGeometry(.11, .11, .3, 6).translate(0, 1.2, 0), 2]]);
+    this.markers.push(new Markers(waymark, this.markMat, [
+      { x: 11, z: -9, rot: 0, state: [1, 1] },
+      { x: 21, z: -27, rot: 0, state: [1, 1] },
+      { x: 29, z: -48, rot: 0, state: [1, 1] },
+    ]));
+    flags.push({ x: SHORE.x, z: SHORE.z, rot: -1.2, state: [0, 0] });
     this.flags = new Markers(flagShape(), this.markMat, flags);
     this.markers.push(this.flags);
     for (const m of this.markers) { m.drape(ground); this.object.add(m.mesh); }
     const bg = new THREE.BufferGeometry();
     bg.setAttribute('position', new THREE.Float32BufferAttribute(beaconPos, 3));
-    bg.setAttribute('aFound', new THREE.Float32BufferAttribute(new Float32Array(flags.length), 1));
+    bg.setAttribute('aFound', new THREE.Float32BufferAttribute(new Float32Array(checkpoints.length), 1));
     this.beacons = new THREE.Points(bg, this.beaconMat);
     this.beacons.frustumCulled = false;
     this.beacons.renderOrder = 8;

@@ -14,7 +14,7 @@ export type CheckpointInfo = Pick<Checkpoint, 'id' | 'chapter' | 'name' | 'blurb
 };
 
 export const CHECKPOINTS: CheckpointInfo[] = [
-  { id: 'stellisee', hint: 'Follow the lakeshore', section: 'About', chapter: 'about', name: 'Stellisee', place: 'The lake · 2 538 m', blurb: 'Where it starts: who I am' },
+  { id: 'stellisee', hint: 'Follow the posts to the flag', section: 'About', chapter: 'about', name: 'Stellisee', place: 'The lake · 2 538 m', blurb: 'Where it starts: who I am' },
   { id: 'zermatt', hint: 'Walk between the chalets', section: 'Projects', chapter: 'projects', name: 'Zermatt', place: 'St. Mauritius church · 1 608 m', blurb: 'The village: things I have built' },
   { id: 'furi', hint: 'Explore the edge of the gorge', section: 'Videos', chapter: 'videos', name: 'Furi', place: 'The gorge bridge · 1 925 m', blurb: 'Over the gorge: the films in the making' },
   { id: 'schwarzsee', hint: 'Explore the chapel by the lake', section: 'Tools', chapter: 'tools', name: 'Schwarzsee', place: 'Maria zum Schnee chapel · 2 552 m', blurb: 'The chapel by the lake: tools I have shipped' },
@@ -24,6 +24,7 @@ export const CHECKPOINTS: CheckpointInfo[] = [
 
 // Spawn and look target in baked world coordinates. Keep the original POI for discovery.
 const approaches: Partial<Record<string, [number, number, number, number]>> = {
+  stellisee: [3.2, 1.3, 31.1, -63.3], // Look along the shore toward the trail pennant
   zermatt: [2819.4, -3208, 2792.5, -3198.2], // Street south of St. Mauritius
   furi: [1431.8, -5814.8, 1425, -5776], // Path 654 on the rim, clear of the ravine floor
 };
@@ -36,7 +37,7 @@ export function buildCheckpoints(osm: Osm | null, summit: Vec3, groundAt: (x: nu
     return p ? [p.x, p.y, p.z] : null;
   };
   const where: Record<string, { at: () => Vec3 | null; radius: number }> = {
-    stellisee: { at: () => [0, 0.8, 0], radius: 70 },
+    stellisee: { at: () => [0, 0.8, 0], radius: 85 },
     zermatt: { at: () => P('church'), radius: 80 },
     furi: { at: () => P('viewpoint', /Furi/), radius: 70 },
     schwarzsee: { at: () => P('chapel', /Schwarzsee/), radius: 80 },

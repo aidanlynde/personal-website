@@ -3,6 +3,7 @@
 // centre so more of the way ahead shows, checkpoints (and pointers at the rim for ones out of view), a north tick.
 // It reads `live` in its own requestAnimationFrame and only redraws when something moved: no React render per frame.
 import { useEffect, useRef } from 'react';
+import { SHORE } from '../lakeshore';
 import { live } from '../store';
 import type { Activity, Checkpoint, Season } from '../types';
 import { bearingOf, drawCheckpoint, drawMap, drawPlayer, INK, mono, toMap, toScreen, type MapArt, type View } from './mapArt';
@@ -12,14 +13,14 @@ const SIZE = 196;
 /** metres across the minimap, by activity (it eases between them) */
 const SPAN: Record<Activity, number> = { foot: 950, bike: 1500, ski: 1600, glide: 3000, climb: 800, lift: 2400 };
 
-export default function Minimap({ art, season, discovered, checkpoints, onOpen }: {
-  art: MapArt | null; season: Season; discovered: string[]; checkpoints: Checkpoint[]; onOpen: () => void;
+export default function Minimap({ art, season, discovered, shore, checkpoints, onOpen }: {
+  shore: boolean; art: MapArt | null; season: Season; discovered: string[]; checkpoints: Checkpoint[]; onOpen: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const props = useRef({ art, season, discovered, checkpoints });
-  props.current = { art, season, discovered, checkpoints };
+  const props = useRef({ art, season, discovered, shore, checkpoints });
+  props.current = { art, season, discovered, shore, checkpoints };
   const dirty = useRef(true);
-  useEffect(() => { dirty.current = true; }, [art, season, discovered, checkpoints]);
+  useEffect(() => { dirty.current = true; }, [art, season, discovered, shore, checkpoints]);
 
   useEffect(() => {
     const cv = canvas.current!;
@@ -45,7 +46,7 @@ export default function Minimap({ art, season, discovered, checkpoints, onOpen }
         g.fillText('DRAWING THE MAP', SIZE / 2, SIZE / 2); g.globalAlpha = 1;
         return;
       }
-      const want = SIZE / (SPAN[live.activity] ?? 1200);
+      const want = SIZE / (props.current.shore ? 210 : SPAN[live.activity] ?? 1200);
       k = k ? k + (want - k) * (1 - Math.exp(-elapsed * 5)) : want;
       const [pu, pv] = toMap(a.frame, live.pos[0], live.pos[2]);
       const camB = bearingOf(a.frame, live.camYaw);
@@ -67,6 +68,15 @@ export default function Minimap({ art, season, discovered, checkpoints, onOpen }
         g.beginPath(); g.moveTo(4, 0); g.lineTo(-3, -3.5); g.lineTo(-3, 3.5); g.closePath();
         g.fillStyle = got ? INK.ink : INK.paper; g.strokeStyle = INK.ink; g.lineWidth = 1.2; g.fill(); g.stroke();
         g.restore();
+      }
+      if (props.current.shore) {
+        const [x, y] = toScreen(vw, ...toMap(a.frame, SHORE.x, SHORE.z));
+        g.save();
+        g.strokeStyle = INK.ink; g.lineWidth = 1.5; g.setLineDash([3, 3]);
+        g.beginPath(); g.moveTo(vw.ox, vw.oy); g.lineTo(x, y); g.stroke();
+        g.setLineDash([]); g.fillStyle = INK.paper;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 14); g.lineTo(x + 11, y - 10); g.lineTo(x, y - 6);
+        g.fill(); g.stroke(); g.restore();
       }
       drawPlayer(g, vw.ox, vw.oy, bearingOf(a.frame, live.yaw) - camB, 8);
       // north: a tick and an N where north meets the rim
