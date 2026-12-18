@@ -1,0 +1,87 @@
+# Journey delivery plan · start here
+
+> **Resume note** · Local branch `claude/nice-fermi-15b9ek`. Commit `7288e3d` is the playable checkpoint. Read the log at the bottom before picking work. The first priority is a visitor finding Aidan’s work, then having an interesting first minute on the mountain. Keep the printed Alps and quiet exploration. Leave race expansion parked.
+
+This is the execution order for the current pass. GAME_PLAN.md describes the original architecture. JOURNEY_PLAYTEST.md records earlier behavior, including bugs already fixed. Check the current build before treating those as open issues. The ordinary homepage and /journey are separate routes. Keep the homepage intact.
+
+## Run and resume
+
+1. In the same checkout run `git status -sb` and `git log -5 --oneline`. Preserve existing changes. These checkpoints are local. A different machine needs the commits transferred first. Avoid checking out an older remote over this work. Leave archived Blender work alone.
+2. Use the repo Node environment and existing dependencies. Start `npm run dev -- --hostname 127.0.0.1 --port 3001` if needed. Open http://127.0.0.1:3001/journey in a WebGL-capable desktop browser. Verify Summer. Tour scrolls. E opens Explore, Esc closes a reader or returns to Tour, M opens the map, H shows controls, Q changes sport, WASD moves. A fine pointer and width of at least 520px enable play. On touch, test chapter access instead.
+3. Pick one unchecked task, inspect the named files and reproduce first. Make a focused change, run the checks below, play it, record what changed and what remains, and commit only relevant paths. Check the local HEAD and working tree before handing off. No model needs to redeploy, rebake terrain, change dependencies or add a backend for these tasks.
+4. **Usage** · At handoff planning the account meter showed 80% weekly and 90% five-hour remaining. This is a snapshot shared across tasks. Recheck the provider meter at milestones. If low, finish the current safe slice, log failing checks and commit. Do not spend a reset or buy credits. No secrets or account IDs in the log.
+
+## Findings from the visitor pass
+
+- At 765 × 725 the first screen explains Aidan’s role beautifully. The most obvious interaction is Explore. I could not jump straight to work or contact from that opening. The document measured roughly 86 viewport heights. A wheel burst from 2.6 to 6.8 screens left me looking at scenery at both ends. I had to reverse to 4.3 to read About. The chapter ticks give little hint of the time commitment.
+- Entering Explore on About correctly paused and displayed About, but I had to dismiss the same information I had just read. Preserve the explicit reader on arrival requested by Aidan. Give it a useful next step and a clear dismissal. The six section buttons are worth keeping.
+- Walking the lake offered a dashed line and a pole. Cycling brought me right up to it. The map put Projects 4.3 km away and Contact 11.8 km away. At 22 km/h even a straight trip to Projects would take almost 12 minutes. A minimap by itself cannot explain why someone should go there.
+- Quick travel from the bike to Projects correctly opened the card. Closing it put me on foot facing plain buildings and an empty slope. There was no obvious street or activity. Project names, roles and years gave me little basis to choose a case study. At the summit the newsletter gets first billing even when I choose Contact.
+- Earlier passes reached all six stops, both race lines, the summit glide and a wipeout. This is one evaluator on a local build. Do not infer production FPS, touch behavior or visitor conversion from it.
+
+## Model routing
+
+Use the inexpensive Claude model available for isolated tasks marked **Basic**. Give it the ticket ID, file boundary and acceptance check. Reserve **Fable or Astra** for coupled changes involving movement, timing, camera, spatial reasoning, artistic direction or diagnosis across files. These are work assignments, not claims about provider benchmarks. A single model can work serially. Avoid simultaneous edits to Game, Stage, Overlay or shared CSS.
+
+**Starter prompt for a basic model**
+
+> Read JOURNEY_HANDOFF.md and the last two commits. Pick the first open Basic ticket whose dependencies are complete. Reproduce, implement only that ticket, run the specified tests and inspect the result in the browser. Commit with the ticket ID and append a brief handoff. If the fix needs shared game state or shader changes, document the repro for Fable or Astra.
+
+**Starter prompt for Fable or Astra**
+
+> Read the latest status and pick the first open advanced ticket. Trace the current state transitions and measure the problem before changing it. Preserve the reader, bookmark and race contracts. Compare the same route before and after. Commit a tested slice, record the result, and break remaining isolated work into Basic tasks.
+
+## Ordered backlog and acceptance checks
+
+### 1 · Make work easy to find
+
+- [ ] **A1 · Basic** Give the Tour opener visible Projects and Contact shortcuts using scrollToChapter and the existing chapter IDs in src/journey/Overlay.tsx. Replace the hut placeholder with useful truthful guidance. Use the print palette. Verify both links at desktop and phone widths, keyboard activation, and no click targets behind Explore.
+- [ ] **A2 · Basic** In src/journey/cards.tsx and chapters.tsx add concise verified descriptions to the featured projects. Pull only from existing detail pages. Show the problem and what Aidan shipped. Keep project deep links, roles and a clear all-projects action. Make work/contact and email easy to find before newsletter signup. Check short screens. Do not invent metrics or publish an unavailable video.
+- [ ] **A3 · Basic** In src/game/ui/ExploreEntry.tsx use section names first in the touch sheet and preserve place names as context. Check all six links and prevent E while typing or a sheet is open. Keep a keyboard-visible close action and restore focus.
+- [ ] **A4 · Fable or Astra** Review Overlay.tsx, Stage.tsx, progress.ts and chapters.ts together. Provide a persistent compact chapter index in Tour. Rebalance empty stretches using measured wheel traces. Keep the seamless landscape for slow readers and offer a short route to work for skimmers. A direct selection should settle on readable content without flying through several other cards. Test fast reversals, resize, reduced motion, keyboard focus and short viewports. Keep one chapter interactive at a time.
+- [ ] **A5 · Basic** After A4, audit all links, browser Back, signup validation without sending data, keyboard focus and tab order. Record real defects with viewport and steps. Check Travel pin details can be closed without exiting the parent reader.
+
+### 2 · Give free roam a first minute
+
+- [ ] **B1 · Basic** In src/game/checkpoints.ts add a short, truthful, location-specific suggestion per stop. Show it in ui/GameHud.tsx immediately after dismissal while stationary. Hide on movement, other overlays and race entry. Prioritize an actionable existing prompt. No extra modal, blocking tutorial or timed text over reading.
+- [ ] **B2 · Fable or Astra** Author and verify spawn headings in checkpoints.ts and Game.openSpawn. Account for asynchronously loaded obstacles and terrain. At Stellisee face the shoreline path clear of poles. At Zermatt face a real traversable street. At Furi face the crossing, at Schwarzsee frame the chapel exit, at the hut show the climbing approach, at the summit face the open valley. Walk forward for five seconds at every spawn in both seasons. No walls, sliding, camera clipping or surprise card reopen.
+- [ ] **B3 · Fable or Astra** Build one optional 20–40 second lakeshore excursion before scaling up. Pick a visible landmark based on actual terrain, mark a few bends with restrained trail paint or cairns, give feedback on arrival and a direct Projects action. Keep steering fully manual and leaving the path harmless. Show distance and bearing to a chosen stop on the minimap with a cancel action. Retain instant travel for readers. First-time players should see where to go without H or M.
+- [ ] **B4 · Basic** After B3 stabilize the HUD at 520, 765 and 1440px. Group reading/map actions, de-emphasize worldwide downhill advertising, hide idle speed, avoid covering canopy or ground ahead. Explain Q, movement and orbit once, only when useful. Verify contrast against snow, dark roofs and water.
+- [ ] **B5 · Fable or Astra** Tune the free bike separately from the race. Compare acceleration, countersteering, braking, slope transitions and camera lag on the lake and in town. Walk and ride across tile seams, inspect obstacle resolution and recover from stuck positions. Preserve 120 Hz fixed steps and direct input over assistance. Compare with the existing handling tests. Do not import race steering, timers or wipeouts into roaming.
+- [ ] **B6 · Fable or Astra** Once the lake loop is fun, repeat the pattern selectively. Try a town street to a project, Furi bridge crossing, hut climb into summit glide and landing, winter carve and lift return. Verify the route start and finish exist before adding text. Each needs one visible goal, a way out, and one optional connection to content. No portfolio locks or grind.
+
+### 3 · Protect the handoffs and ship cleanly
+
+- [ ] **C1 · Fable or Astra** Fix only reproduced handoff defects. Game.ts owns transitions and command draining. Stage owns the tour bookmark in viewport units. Overlay owns Lenis, inert and visibility. Explicit travel opens exactly one paused reader. Esc dismisses it once, proximity revisits allow Read again, and moving fast never steals focus. Default Back restores the entry point even after multiple jumps. View in tour explicitly seeks the corresponding chapter. Travel belongs to the hut in Explore and appears early in Tour. Test held input, rapid E/M/Esc, resize during pause, season switch, tab blur and repeated mode changes.
+- [ ] **C2 · Basic** Keep controller tests reproducible on a clean checkout. Add narrowly scoped regression cases for any fixes. Check journey-tools scripts against current accessible names and remove machine-specific browser paths where practical. Keep screenshots and temporary output out of Git.
+- [ ] **C3 · Fable or Astra** Profile a production build separately from dev. Capture three cold and three warm traces for entry, travel, movement, flight and retry. Record device, resolution, p50/p95 frame interval, longest stall and input-to-first-turn. Aim for p95 under 18 ms at 60 Hz and response under 50 ms. Isolate minimap, play tile uploads, reflection, shader passes and world layers before trading away detail. Inspect dark valley artifacts during flight and dispose resources on repeated mounts.
+- [ ] **C4 · Basic + human review** Run the matrix below and report defects by severity. Ask five unfamiliar visitors to identify Aidan’s work, open a project, find contact, start moving and return to their reading spot. Target four of five without coaching, with work reachable within 15 seconds. Record voluntary repeats and wrong turns, not just completions. Do not claim these sessions happened until run.
+
+## Verification and release gates
+
+Run from repo root with Bash. The TypeScript checks and pure simulations do not require a running browser.
+
+```bash
+set -e
+node_modules/.bin/tsc --noEmit --pretty false
+out=$(mktemp -d)
+node_modules/.bin/tsc --module commonjs --target es2020 --skipLibCheck --resolveJsonModule --esModuleInterop --outDir "$out" journey-tools/handling.test.ts journey-tools/downhill.test.ts
+NODE_PATH="$PWD/node_modules" node --test "$out"/journey-tools/*.test.js
+git diff --check
+git diff --cached --check
+```
+
+Run local ESLint on touched TS/TSX paths. Run npm run build before release with the dev server stopped or in an isolated checkout to avoid .next conflicts. Record environmental failures separately. No production release is requested.
+
+| Scenario | Pass condition |
+| --- | --- |
+| Tour from first paint | Identity and direct work path visible. Slow, burst and reversed scroll never leave a ghost card. Keyboard reaches visible content only. |
+| About → E → Projects → Travel → Contact → Esc → Back | One paused reader, usable links, no HUD over it. Back returns to About. Repeat with View in tour and expect Contact instead. |
+| Free movement | Walk, bike, orbit, brake, switch sport, climb, glide, ski and take a lift. No unexpected input after dismissing a menu. Revisit a stop and use Read again. |
+| Optional summer race | Launch from reader and free roam. Steer both branches, time a jump, verify gate feedback, pause, R, rock strike, off-trail tumble and return to start. Finish saves a local best. Exit restores original free-roam position. |
+| Layout and resilience | 390 × 844 touch sheet, 520 × 650, 765 × 725, 1440 × 900, reduced motion, zoom, keyboard, controller, unavailable storage and slow tiles. No clipped actions or error spam. |
+
+## Progress log
+
+- **7288e3d** · Tour handoff, paused checkpoint readers, quick travel, movement and camera changes, six-section reader navigation, Schwarzsee Rush with independent steering, optional sound, local best, wipeout and reset. Eleven simulation tests passed in the prior pass. Recheck after edits.
+- **Planning checkpoint** · Current visitor pass verified opening, skipped About on burst scroll, reversed, entered About, walked and biked by the lake, traveled to Projects, walked in town and selected Videos. Remaining coverage is listed above. Next up A1.
