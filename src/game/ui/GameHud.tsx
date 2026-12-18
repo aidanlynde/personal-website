@@ -151,14 +151,14 @@ function Hud() {
         <button type="button" className={styles.chip} onClick={(e) => { release(e); commands.send({ type: 'leave' }); }}>
           <span aria-hidden>←</span> Back to tour <kbd>Esc</kbd>
         </button>
-        {season === 'summer' && <button type="button" className={styles.chip} onClick={e => { release(e); commands.send({ type: 'run' }); }}>Ride downhill ↘</button>}
-        {place && <button type="button" className={styles.chip} onClick={() => commands.send({ type: 'read' })}>
+        {!ride && season === 'summer' && <button type="button" className={styles.chip} onClick={e => { release(e); commands.send({ type: 'run' }); }}>Ride downhill ↘</button>}
+        {!ride && place && <button type="button" className={styles.chip} onClick={() => commands.send({ type: 'read' })}>
           ◆ Read · {place.section}
         </button>}
       </div>
 
       <div className={styles.right} data-hud data-nodrag>
-        <Minimap art={art} season={season} discovered={discovered} checkpoints={checkpoints} onOpen={openMap} />
+        {activity !== 'glide' && <Minimap art={art} season={season} discovered={discovered} checkpoints={checkpoints} onOpen={openMap} />}
         <div className={styles.under}>
           <span className={styles.speed} aria-label="Speed">
             <span ref={speed}>0</span><span className={styles.unit}> km/h</span>

@@ -15,12 +15,18 @@ export type CheckpointInfo = Pick<Checkpoint, 'id' | 'chapter' | 'name' | 'blurb
 
 export const CHECKPOINTS: CheckpointInfo[] = [
   { id: 'stellisee', hint: 'Follow the lakeshore', section: 'About', chapter: 'about', name: 'Stellisee', place: 'The lake · 2 538 m', blurb: 'Where it starts: who I am' },
-  { id: 'zermatt', hint: 'Find the church in the village', section: 'Projects', chapter: 'projects', name: 'Zermatt', place: 'St. Mauritius church · 1 608 m', blurb: 'The village: things I have built' },
-  { id: 'furi', hint: 'Look for the gorge crossing', section: 'Videos', chapter: 'videos', name: 'Furi', place: 'The gorge bridge · 1 925 m', blurb: 'Over the gorge: the films in the making' },
+  { id: 'zermatt', hint: 'Walk between the chalets', section: 'Projects', chapter: 'projects', name: 'Zermatt', place: 'St. Mauritius church · 1 608 m', blurb: 'The village: things I have built' },
+  { id: 'furi', hint: 'Explore the edge of the gorge', section: 'Videos', chapter: 'videos', name: 'Furi', place: 'The gorge bridge · 1 925 m', blurb: 'Over the gorge: the films in the making' },
   { id: 'schwarzsee', hint: 'Explore the chapel by the lake', section: 'Tools', chapter: 'tools', name: 'Schwarzsee', place: 'Maria zum Schnee chapel · 2 552 m', blurb: 'The chapel by the lake: tools I have shipped' },
   { id: 'hut', hint: 'Look up toward the ridge', section: 'Travel', chapter: 'travel', name: 'Hörnli Hut', place: 'Base camp · 3 260 m', blurb: 'Before the ridge: where I have travelled' },
   { id: 'summit', hint: 'Look out over the valley', section: 'Contact', chapter: 'summit', name: 'Matterhorn', place: 'The summit · 4 478 m', blurb: 'The top: Lynde Engineering, and how to work with me' },
 ];
+
+// Spawn and look target in baked world coordinates. Keep the original POI for discovery.
+const approaches: Partial<Record<string, [number, number, number, number]>> = {
+  zermatt: [2819.4, -3208, 2792.5, -3198.2], // Street south of St. Mauritius
+  furi: [1431.8, -5814.8, 1425, -5776], // Path 654 on the rim, clear of the ravine floor
+};
 
 const findPoi = (osm: Osm, kind: string, name?: RegExp) => osm.pois.find((p) => p.kind === kind && (!name || name.test(p.name)));
 
@@ -42,6 +48,13 @@ export function buildCheckpoints(osm: Osm | null, summit: Vec3, groundAt: (x: nu
     const w = where[s.id], p = w?.at();
     if (!p) continue;
     const pos: Vec3 = [p[0], groundAt(p[0], p[2]), p[2]];
+    const approach = approaches[s.id];
+    if (approach) {
+      const [x, z, targetX, targetZ] = approach;
+      const yaw = yawOf([targetX - x, 0, targetZ - z]);
+      out.push({ ...s, pos, radius: w.radius, spawn: { pos: [x, groundAt(x, z), z], yaw } });
+      continue;
+    }
     // spawn a little way off, facing the place (and the Matterhorn behind it where that works)
     const toPeak: Vec3 = [summit[0] - pos[0], 0, summit[2] - pos[2]];
     const yaw = s.id === 'summit' ? yawOf([pos[0] - 0, 0, pos[2] - 0]) + Math.PI : yawOf(toPeak);

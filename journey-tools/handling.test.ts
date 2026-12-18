@@ -1,4 +1,7 @@
 // Deterministic controller checks. Compile to CommonJS with tsc and run with node --test.
+import { readFileSync } from 'node:fs';
+import { buildCheckpoints } from '../src/game/checkpoints';
+import { Buildings, pushOut } from '../src/game/trails/geom';
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { Player } from '../src/game/player/Player';
@@ -59,3 +62,17 @@ for (const activity of ['bike', 'ski'] as const) {
     }
   });
 }
+
+
+test('Zermatt arrival keeps the camera and first 36 metres clear of buildings', () => {
+  const osm = JSON.parse(readFileSync('public/journey/osm.json', 'utf8'));
+  const buildings = new Buildings(osm.buildings, () => 0);
+  const town = buildCheckpoints(osm, [0,0,0], () => 0).find(c => c.id === 'zermatt');
+  assert.ok(town);
+  const { pos, yaw } = town.spawn;
+  assert.ok(Math.hypot(pos[0]-town.pos[0], pos[2]-town.pos[2]) < town.radius);
+  for (let d = -6; d <= 36; d++) {
+    const x = pos[0] + d * Math.sin(yaw), z = pos[2] - d * Math.cos(yaw);
+    buildings.near(x, z, 1.5, f => assert.equal(pushOut(x, z, 1.5, f.ring), null, 'blocked at ' + d + ' m'));
+  }
+});
