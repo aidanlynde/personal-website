@@ -59,6 +59,25 @@ test('every mountain jump has a rideable approach and a clean backflip landing',
   for (const season of ['winter', 'summer'] as const) {
     obstacles.season = season;
     const world: World3 = { ground, trails, obstacles, season, time: 0 };
+    // Carry the speed from preceding jumps. A 38 m test approach alone can
+    // miss a hard landing several metres further down the slope.
+    for (const line of LINES) for (const boost of [false, true]) {
+      const player = new Player();
+      player.spawn([line.x, 0, line.z], line.yaw, world, season === 'winter' ? 'ski' : 'bike');
+      const label = [line.name, season, boost ? 'tuck' : 'normal'].join(' ');
+      let distance = 0, landed = 0;
+      player.onLanding = () => { landed++; };
+      for (let frame = 0; frame < 2400 && distance < 405; frame++) {
+        player.update(1/60, {
+          move: [0, 1], look: [0, 0], throttle: 1, boost, brake: false, jump: false, interact: false,
+          switchActivity: false, back: false, reset: false, map: false, source: 'keyboard',
+        }, world);
+        const [x, , z] = player.state.pos;
+        distance = (x-line.x)*Math.sin(line.yaw) - (z-line.z)*Math.cos(line.yaw);
+        assert.equal(player.state.pose.crash, 0, label);
+      }
+      assert.ok(distance >= 405 && landed >= 2, label);
+    }
     for (const lip of PARK) for (const boost of [false, true]) {
       const player = new Player();
       const label = [season, lip.x, lip.z, boost ? 'tuck' : 'normal'].join(' ');

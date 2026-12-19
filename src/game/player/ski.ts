@@ -2,7 +2,7 @@
 // the velocity follows the skis (carving, radius from the sidecut and the edge angle); past it the skis skid with
 // lateral friction growing to a full skid by ~11 deg, which scrubs speed. S swings them across for a hockey stop,
 // Shift tucks (less drag, wider turns), W skates on the flat. Jumps and landings as the bike, a little kinder.
-import { hitsLip, launchSpeed } from '../jumps';
+import { hitsLip, launchSpeed, rampHeight } from '../jumps';
 import type { Surface } from '../types';
 import { forward, rightOf, yawOf } from '../types';
 import { approach, clamp, collide, DEG, ease, G, grad, leanFor, lerp, smooth, vertical, wrap, type Ctx, type Kin, type Outcome } from './common';
@@ -96,7 +96,12 @@ export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
     k.yaw = wrap(k.yaw + k.yawRate * h);
   }
   const lip = k.grounded && hitsLip(k.pos, k.vel, h);
-  if ((lip || c.hop) && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + (lip ? launchSpeed(lip, k.vel, c.hop) : 4.9); k.takeoff = lip || undefined; k.hopping = true; k.grounded = false; }
+  // On the curved face, hold Space through the lip for an extra pop.
+  if (k.grounded && (lip || (c.hop && !rampHeight(k.pos[0], k.pos[2])))) {
+    k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + (lip ? launchSpeed(lip, k.vel, inp.jump) : 4.9);
+    k.takeoff = lip || undefined;
+    k.hopping = true; k.grounded = false;
+  }
 
   k.pos[0] += k.vel[0] * h; k.pos[2] += k.vel[2] * h;
   if (collide(k, w, 0.45) > 5) return 'crash';

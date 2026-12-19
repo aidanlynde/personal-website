@@ -15,13 +15,13 @@ function line(name: string, hint: string, x: number, z: number, yaw: number, fea
 // Local metres down the fall line and across it. Paired lips are alternative lines.
 export const LINES = [
   line('Meadow Flow', 'Warm up on rollers · split left for air', 800, -560, .7919, [
-    [42, 0, 6], [112, -5, 8], [118, 6, 5.6], [189, 1, 6.8], [258, 0, 6], [342, -2, 8],
+    [42, 0, 6], [112, -5, 8], [118, 6, 5.6], [189, 1, 6.8], [258, 0, 6], [336, -2, 8],
   ]),
   line('Double Take', 'Choose a side · cross back for the double', -440, -4040, 1.0644, [
     [48, 0, 7], [128, -9, 8.4, -.11], [128, 9, 6, .11], [210, -14, 6], [201, 14, 7.8], [266, -4, 6], [284, 7, 7], [358, 0, 8.5],
   ]),
   line('High Wire', 'Long gaps · tuck for the big drops', 1120, -9200, 1.1746, [
-    [50, 0, 8], [147, 0, 8.7], [235, -8, 9, -.12], [245, 6, 6.4], [336, -4, 9],
+    [46, 0, 8], [147, 0, 8.7], [235, -8, 9, -.12], [245, 6, 6.4], [336, -4, 9],
   ]),
   line('The Switch', 'Carve right then swing wide left', 2520, 560, .9874, [
     [40, 0, 6.2], [117, 12, 7.4, .13], [182, 18, 5.6], [259, 4, 7, -.23], [345, -18, 8.3, -.24],

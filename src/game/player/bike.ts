@@ -1,7 +1,7 @@
 // Mountain bike (summer): gravity along the slope, pedalling that fades with speed, rolling resistance by surface,
 // drag, brakes, grip-limited steering that drifts when you ask for more than the tyres have, airtime off lips,
 // crashes on hard landings and head-on hits. The rider owns the line even when crossing a mapped trail.
-import { hitsLip, launchSpeed } from '../jumps';
+import { hitsLip, launchSpeed, rampHeight } from '../jumps';
 import type { Surface } from '../types';
 import { forward, rightOf, yawOf } from '../types';
 import { approach, clamp, collide, DEG, ease, G, grad, leanFor, vertical, wrap, type Ctx, type Kin, type Outcome } from './common';
@@ -60,7 +60,12 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
     k.yaw = wrap(k.yaw + k.yawRate * h);
   }
   const lip = k.grounded && hitsLip(k.pos, k.vel, h);
-  if ((lip || c.hop) && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + (lip ? launchSpeed(lip, k.vel, c.hop) : 4.8); k.takeoff = lip || undefined; k.hopping = true; k.grounded = false; }
+  // On the curved face, hold Space through the lip for an extra pop.
+  if (k.grounded && (lip || (c.hop && !rampHeight(k.pos[0], k.pos[2])))) {
+    k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + (lip ? launchSpeed(lip, k.vel, inp.jump) : 4.8);
+    k.takeoff = lip || undefined;
+    k.hopping = true; k.grounded = false;
+  }
 
   k.pos[0] += k.vel[0] * h; k.pos[2] += k.vel[2] * h;
   // head-on into a wall or a trunk over ~4 m/s is a crash; a glancing blow slides along it

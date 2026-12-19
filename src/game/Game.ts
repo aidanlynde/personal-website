@@ -252,7 +252,7 @@ export class Game {
       } else if (c.type === 'map') gameStore.set({ mapOpen: c.open, mapLines: !!c.lines });
       else if (c.type === 'station') {
         // Approach the Tuftern terminal along the Kumme gondola axis.
-        this.moveTo(this.openSpawn([3233, 0, -558], -2.63), time, null, null);
+        this.moveTo({ pos: [3210.2, 0, -522.6], yaw: .62 }, time, null, null);
       }
       else if (c.type === 'line') this.drop(c.name, time);
       else if (c.type === 'travel') this.travel(c.checkpoint, time);

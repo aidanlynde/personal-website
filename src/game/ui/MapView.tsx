@@ -247,7 +247,7 @@ export default function MapView({ art, season, discovered, checkpoints, startLin
           <button className={styles.chip} aria-pressed={lines} onClick={() => setLines(true)}>Jump lines</button>
         </div>
         {lines ? <>
-          <p className={styles.mapHint}>{season === 'winter' ? 'Ski' : 'Bike'} between the flags. Two stripes mean big air. Chain J / K tricks before landing.</p>
+          <p className={styles.mapHint}>{season === 'winter' ? 'Ski' : 'Bike'} between the flags. Two stripes mean big air. Hold Space on the ramp for extra pop. Tap J / K or hold to chain.</p>
           <ol className={styles.mapList}>
             {LINES.map(l => {
               const pb = bestLine(l.name, season);

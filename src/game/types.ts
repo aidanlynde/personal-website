@@ -108,6 +108,7 @@ export interface Obstacles {
 
 export type InputState = {
   trick?: 'spin' | 'flip';
+  heldTrick?: 'spin' | 'flip';
   /** stick or WASD: x right, y forward, each -1..1 */
   move: Vec2;
   /** held: run / tuck / speed bar */

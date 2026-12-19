@@ -115,6 +115,7 @@ export class Input {
     let my = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
     let boost = k('ShiftLeft', 'ShiftRight'), brake = k('KeyS', 'ArrowDown'), jump = k('Space') || e.has('Space');
     let throttle = k('KeyW', 'ArrowUp') ? 1 : 0, brakeAmt = brake ? 1 : 0;
+    s.heldTrick = k('KeyJ') ? 'spin' : k('KeyK') ? 'flip' : undefined;
     s.trick = e.has('KeyJ') ? 'spin' : e.has('KeyK') ? 'flip' : undefined;
     let interact = e.has('KeyF') || e.has('KeyE') || e.has('Enter'), sw = e.has('KeyQ') || e.has('Tab');
     let map = e.has('KeyM'), back = e.has('Escape'), reset = e.has('KeyR');
@@ -144,6 +145,8 @@ export class Input {
       brakeAmt = Math.max(brakeAmt, lt > 0.05 ? lt : 0);
       brake ||= lt > 0.3;
       jump ||= b(PAD.A);
+      if (b(PAD.LB)) s.heldTrick = 'spin';
+      if (b(PAD.RB)) s.heldTrick = 'flip';
       if (edge(PAD.LB)) s.trick = 'spin';
       if (edge(PAD.RB)) s.trick = 'flip';
       interact ||= edge(PAD.X);

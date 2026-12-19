@@ -254,3 +254,16 @@ test('freestyle rewards linked tricks and counts each lip only once per attempt'
   assert.equal(attempt.summary().points, 700);
   assert.equal(new Freestyle(line, 'winter').summary().hits, 0);
 });
+
+test('held tricks chain, reverse on input and release without another rotation', () => {
+  const p = new Player(), line = LINES[2];
+  p.spawn([line.x, 0, line.z], line.yaw, flat, 'bike');
+  for (let i = 0; i < 400 && p.state.grounded; i++) p.update(1/60, { ...idle, move: [0,1] }, flat);
+  assert.ok(!p.state.grounded);
+  for (let i = 0; i < 20; i++) p.update(1/60, { ...idle, heldTrick: 'spin', move: [1,0] }, flat);
+  assert.ok((p.state.pose.spin ?? 0) < 0);
+  for (let i = 0; i < 30; i++) p.update(1/60, { ...idle, heldTrick: 'flip', brake: true }, flat);
+  assert.ok((p.state.pose.flip ?? 0) < 0);
+  for (let i = 0; i < 65; i++) p.update(1/60, idle, flat);
+  assert.match(p.state.prompt?.label ?? '', /Landed.*Frontflip ×2/);
+});

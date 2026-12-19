@@ -118,7 +118,10 @@ export class Player {
       if (this.crash <= 0) this.recover(w);
       return;
     }
-    const c: Ctx = { w, inp, here: this.here, hop };
+    // A/D selects spin direction while rotating, without turning the landing gear sideways.
+    const controls = !k.grounded && (this.tricks.rotating || inp.heldTrick) && inp.move[0]
+      ? { ...inp, move: [0, inp.move[1]] as [number, number] } : inp;
+    const c: Ctx = { w, inp: controls, here: this.here, hop };
     const takeoff = k.takeoff;
     let out: Outcome;
     switch (s.activity) {
@@ -129,7 +132,7 @@ export class Player {
       case 'climb': out = this.stepClimb(h, inp, w); break;
       case 'lift': out = this.stepLift(h, inp, w); break;
     }
-    if ((s.activity === 'bike' || s.activity === 'ski') && !this.tricks.step(h, k.grounded)) out = 'crash';
+    if ((s.activity === 'bike' || s.activity === 'ski') && !this.tricks.step(h, k.grounded, inp)) out = 'crash';
     // never let a NaN loose in the world
     if (!finite(k.pos) || !finite(k.vel) || !Number.isFinite(k.yaw)) { this.respawn(w); return; }
     if (out === 'crash' || out === 'tumble') {
@@ -195,7 +198,7 @@ export class Player {
   private edges(inp: InputState, w: World3) {
     const s = this.state;
     if (this.crash > 0) return;
-    if (inp.trick && (!this.k.grounded || this.hopQueued) && (s.activity === 'bike' || s.activity === 'ski')) this.tricks.start(inp.trick);
+    if (inp.trick && (!this.k.grounded || this.hopQueued) && (s.activity === 'bike' || s.activity === 'ski')) this.tricks.start(inp.trick, inp.trick === 'spin' ? inp.move[0] > .2 : inp.brake);
     if (inp.interact && this.actions[0]) { this.actions[0].run(); this.look(w); }
     if (inp.switchActivity) {
       const sport = w.season === 'winter' ? 'ski' : 'bike';
