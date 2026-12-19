@@ -1,12 +1,7 @@
-// Explore mode's map layer in the world: pistes (winter) and bike trails (summer) as ink ribbons draped on the
-// ground, cables for lifts the journey does not draw, lift-station signs, windsocks at the takeoffs and landings, and
-// a flag with a beacon over every checkpoint. All of it lives in one group under world.gameLayer; Game shows it only
-// outside tour mode. Ribbons are cut into 512 m chunks and re-draped a few at a time around the player, so they
-// follow the play terrain as its finer chunks stream in.
-import { PADS, PARK } from '../jumps';
+// Explore landmarks and lift cables. Route ink belongs on the map.
+import { PADS, PARK, rise } from '../jumps';
 import * as THREE from 'three';
-import type { Osm } from '../../journey/osm';
-import type { Checkpoint, GameData, Lift, Obstacles, Season, Vec3 } from '../types';
+import type { Checkpoint, GameData, Obstacles, Season, Vec3 } from '../types';
 import { forward, rightOf } from '../types';
 import { SHORE } from '../lakeshore';
 import * as S from './shaders';
@@ -15,12 +10,6 @@ type HeightFn = (x: number, z: number) => number;
 
 const CHUNK = 512;
 const STEP = 6; // longest ribbon segment, so the drape follows the 4 m play terrain
-
-/** piste and bike difficulty to a ribbon style (see RIBBON_FRAG) */
-function styleOf(kind: string, diff?: string) {
-  if (kind === 'piste') return diff === 'intermediate' ? 1 : diff === 'advanced' || diff === 'expert' ? 2 : diff === 'freeride' ? 3 : 0;
-  return Number(diff ?? 0) >= 2 ? 5 : 4;
-}
 
 // ------------------------------------------------------------------------------------------------ ribbons
 type Chunk = {
@@ -153,9 +142,28 @@ function merge(parts: [THREE.BufferGeometry, number][]) {
 
 const post = (h: number, r = 0.07) => new THREE.CylinderGeometry(r, r * 1.2, h, 6).translate(0, h / 2 - 0.3, 0);
 
-/** a lift sign: a post and a board, facing local +z */
-function signShape() {
-  return merge([[post(3.2), 0], [new THREE.BoxGeometry(1.5, 0.95, 0.1).translate(0, 3.1, 0), 1]]);
+// A drive terminal with an open boarding lane, ribbed roof, glazing and sheaves.
+// Local +Z faces up the cable. Extend the footings below the sloping apron.
+function stationShape() {
+  const parts: [THREE.BufferGeometry, number][] = [];
+  const box = (x: number, y: number, z: number, w: number, h: number, d: number, paint: number) =>
+    parts.push([new THREE.BoxGeometry(w,h,d).translate(x,y,z), paint]);
+  box(0, 5.5, 0, 8.8, 1.25, 11, 0);
+  box(0, 4.86, 0, 9, .23, 11.2, 5);
+  for (const side of [-1, 1]) {
+    for (const z of [-4, 0, 4]) box(side*3.6, .7, z, .56, 8.5, .56, 0);
+    parts.push([new THREE.BoxGeometry(5, .32, 12).rotateZ(-side*.23).translate(side*2.35, 6.66, 0), 5]);
+    for (let z = -5; z <= 5; z += 2)
+      parts.push([new THREE.BoxGeometry(5, .12, .1).rotateZ(-side*.23).translate(side*2.35, 6.85, z), 0]);
+    for (const z of [-4, 4]) parts.push([new THREE.CylinderGeometry(.8,.8,.3,12).rotateZ(Math.PI/2).translate(side*1.2, 4.6, z), 1]);
+    box(side*2.8, 1, 0, .1, .12, 9, 1);
+    for (const z of [-4, 4]) box(side*2.8, 0, z, .12, 2, .12, 1);
+  }
+  box(-4.8, -.4, 0, 3.5, 6.8, 6, 0);
+  box(-4.8, 2.35, 0, 3.58, 1.05, 6.1, 1);
+  box(-4.8, 3.12, 0, 3.9, .24, 6.5, 5);
+  for (const z of [-2, 0, 2]) box(-4.8, 2.35, z, 3.64, 1.12, .12, 5);
+  return merge(parts);
 }
 
 /** a windsock on a pole; the sock streams along local +z in three bands */
@@ -224,14 +232,19 @@ export class TrailsLayer {
   readonly object = new THREE.Group();
   private ribbonMat: THREE.ShaderMaterial;
   private markMat: THREE.ShaderMaterial;
-  private beaconMat: THREE.ShaderMaterial;
-  private pistes: Ribbons;
-  private bikes: Ribbons;
   private cables: Ribbons;
-  private threads: Ribbons;
+  private kickers?: THREE.InstancedMesh;
+  private drapeKickers(ground: HeightFn) {
+    if (!this.kickers) return;
+    const g = this.kickers.geometry, p = g.getAttribute('position');
+    const offset = g.getAttribute('offsetY');
+    for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)) + offset.getX(i));
+    p.needsUpdate = true;
+    g.computeVertexNormals();
+  }
+
   private markers: Markers[] = [];
   private flags: Markers | null = null;
-  private beacons: THREE.Points | null = null;
   private cps: Checkpoint[] = [];
   private found = '';
   private built = false;
@@ -247,38 +260,20 @@ export class TrailsLayer {
       glslVersion: THREE.GLSL3, vertexShader: S.MARK_VERT, fragmentShader: S.MARK_FRAG, side: THREE.DoubleSide,
       uniforms: { uSun: { value: sun }, uWinter: { value: 0 }, uTime: { value: 0 } },
     });
-    this.beaconMat = new THREE.ShaderMaterial({
-      glslVersion: THREE.GLSL3, vertexShader: S.BEACON_VERT, fragmentShader: S.BEACON_FRAG, ...blend,
-      uniforms: { uRes: { value: new THREE.Vector2(1, 1) }, uPx: { value: 1 }, uFade: { value: 1 } },
-    });
-    this.pistes = new Ribbons(this.ribbonMat);
-    this.bikes = new Ribbons(this.ribbonMat);
     this.cables = new Ribbons(this.ribbonMat, true);
-    this.threads = new Ribbons(this.ribbonMat);
-    this.object.add(this.pistes.group, this.bikes.group, this.cables.group, this.threads.group);
+    this.object.add(this.cables.group);
     this.object.visible = false;
   }
 
   /**
    * Everything from game.json and the checkpoints. ground: the height the player walks on; obstacles (optional)
-   * nudges signs and flags out of buildings; osm: the journey's own lifts, whose cables it already draws.
+   * nudges signs and flags out of buildings.
    */
-  build(data: GameData, checkpoints: Checkpoint[], ground: HeightFn, obstacles: Obstacles | null, osm: Osm | null) {
+  build(data: GameData, checkpoints: Checkpoint[], ground: HeightFn, obstacles: Obstacles | null) {
     if (this.built) return;
     this.built = true;
-    for (const t of data.trails) {
-      if (t.kind !== 'piste' && t.kind !== 'bike') continue;
-      const lift = t.kind === 'piste' ? 0.6 : 0.35;
-      (t.kind === 'piste' ? this.pistes : this.bikes).add(t.line.map((p) => [p[0], lift, p[2]]), styleOf(t.kind, t.difficulty));
-    }
-    // cables for the lifts the journey does not draw (outside its OSM box, the drag lifts, the magic carpets)
-    const drawn = (l: Lift) => !!osm?.lifts.some((o) => {
-      const a = o.line[0], b = o.line[o.line.length - 1], p = l.bottom.pos, q = l.top.pos;
-      const near = (u: Vec3, v: Vec3) => Math.hypot(u[0] - v[0], u[2] - v[2]) < 30;
-      return (near(a, p) && near(b, q)) || (near(a, q) && near(b, p));
-    });
     for (const l of data.lifts) {
-      if (l.type === 'rack_railway' || l.tunnel || !l.seasons.length || drawn(l)) continue; // no cable for dismantled ones
+      if (l.type === 'rack_railway' || l.tunnel || !l.seasons.length) continue; // no cable for dismantled ones
       const up = l.type === 't-bar' || l.type === 'drag_lift' ? (l.osmType === 'magic_carpet' ? 0.6 : 5) : l.type === 'funicular' ? 0.5 : 0;
       this.cables.add(l.line.map((p) => [p[0], p[1] + up, p[2]]), 6);
     }
@@ -292,8 +287,7 @@ export class TrailsLayer {
       const ends: [Vec3, Vec3][] = [[l.bottom.pos, [L[0][0] - L[1][0], 0, L[0][2] - L[1][2]]], [l.top.pos, [L[n - 1][0] - L[n - 2][0], 0, L[n - 1][2] - L[n - 2][2]]]];
       for (const [p, d] of ends) {
         const dl = Math.hypot(d[0], d[2]) || 1, ux = d[0] / dl, uz = d[2] / dl;
-        // out past the station, beside the line, facing back along it
-        const [x, z] = fix(p[0] + ux * 9 - uz * 5, p[2] + uz * 9 + ux * 5, 1.2);
+        const [x, z] = fix(p[0], p[2], 4.8);
         const s = signs.find((q) => Math.hypot(q.x - x, q.z - z) < 25);
         const st: [number, number] = [l.seasons.includes('summer') ? 1 : 0, l.seasons.includes('winter') ? 1 : 0];
         if (s) { s.state = [Math.max(s.state[0], st[0]), Math.max(s.state[1], st[1])]; continue; }
@@ -317,14 +311,8 @@ export class TrailsLayer {
       const [x, z] = fix(c.pos[0] + Math.cos(c.spawn.yaw) * offset, c.pos[2] + Math.sin(c.spawn.yaw) * offset, 2.5);
       return { x, z, rot: rotTo(c.spawn.pos[0] - x, c.spawn.pos[2] - z), state: [0, 0] };
     });
-    const beaconPos: number[] = [];
-    for (const f of flags) {
-      this.threads.add([[f.x, 9.8, f.z], [f.x, 44, f.z]], 6);
-      beaconPos.push(f.x, 0, f.z);
-    }
-    for (const r of [this.pistes, this.bikes, this.cables, this.threads]) r.build(ground);
-
-    this.markers = [new Markers(signShape(), this.markMat, signs), new Markers(sockShape(), this.markMat, socks)];
+    this.cables.build(ground);
+    this.markers = [new Markers(stationShape(), this.markMat, signs), new Markers(sockShape(), this.markMat, socks)];
     // A short walk with low, banded posts. The last flag is scenery, excluded
     // from checkpoint discovery and the high beacons.
     const waymark = merge([[post(1.55), 0], [new THREE.CylinderGeometry(.11, .11, .3, 6).translate(0, 1.2, 0), 2]]);
@@ -342,20 +330,35 @@ export class TrailsLayer {
       for (const z of [1, 2.1]) pad.push([new THREE.BoxGeometry(2.4, .04, .3).rotateY(-side * .32).translate(side * 1.1, .14, z), 5]);
     }
     this.markers.push(new Markers(merge(pad), this.markMat, PADS.map(({ x, z, yaw }) => ({ x, z, rot: -yaw, state: [1, 1] })), 1));
+    // One indexed mesh for all snow banks. Sample the real relief at each vertex.
+    const bank = new THREE.BufferGeometry(), coords: number[] = [], indices: number[] = [];
+    const across = [-5.5, -4.5, -3, 0, 3, 4.5, 5.5];
+    for (const lip of PARK) {
+      const s = Math.sin(lip.yaw), c = Math.cos(lip.yaw);
+      for (let back = -3; back <= 8; back++) across.forEach((r, col) => {
+        const i = coords.length / 3, j = i - across.length;
+        coords.push(lip.x + r*c - back*s, rise(lip, back, r) + .035, lip.z + r*s + back*c);
+        if (col && back > -3) indices.push(j-1, i-1, j, j, i-1, i);
+      });
+    }
+    bank.setAttribute('position', new THREE.Float32BufferAttribute(coords, 3));
+    bank.setAttribute('offsetY', new THREE.Float32BufferAttribute(coords.filter((_, i) => i%3 === 1), 1));
+    bank.setAttribute('aPart', new THREE.Float32BufferAttribute(new Float32Array(coords.length/3).fill(6), 1));
+    bank.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array([1,1]), 2));
+    bank.setIndex(indices);
+    this.kickers = new THREE.InstancedMesh(bank, this.markMat, 1);
+    this.kickers.frustumCulled = false;
+    this.drapeKickers(ground);
+    this.object.add(this.kickers);
     // Taller split pennants make the next takeoff readable over a convex slope.
     // Big-air decks get two bands. Share one instanced mesh per paint pattern.
     for (const big of [false, true]) {
-      const parts: [THREE.BufferGeometry, number][] = [
-        [new THREE.BoxGeometry(6, .85, 3).translate(0, -.3, 1.5), 0],
-      ];
+      const parts: [THREE.BufferGeometry, number][] = [];
       for (const side of [-1, 1]) {
         parts.push([post(4, .065).translate(side * 3, 0, 0), 0],
           [new THREE.BoxGeometry(.65, 2.2, .09).translate(side * 3.3, 2.65, 0), 1]);
         for (const y of big ? [2.45, 3.05] : [2.75]) {
           parts.push([new THREE.BoxGeometry(.68, .25, .12).translate(side * 3.3, y, 0), 5]);
-        }
-        for (const z of [.8, 2]) {
-          parts.push([new THREE.BoxGeometry(2.6, .04, .4).rotateY(-side * .36).translate(side * 1.2, .15, z), 5]);
         }
       }
       this.markers.push(new Markers(merge(parts), this.markMat, PARK.filter(j => (j.pop >= 7.5) === big)
@@ -365,56 +368,28 @@ export class TrailsLayer {
     this.flags = new Markers(flagShape(), this.markMat, flags);
     this.markers.push(this.flags);
     for (const m of this.markers) { m.drape(ground); this.object.add(m.mesh); }
-    const bg = new THREE.BufferGeometry();
-    bg.setAttribute('position', new THREE.Float32BufferAttribute(beaconPos, 3));
-    bg.setAttribute('aFound', new THREE.Float32BufferAttribute(new Float32Array(checkpoints.length), 1));
-    this.beacons = new THREE.Points(bg, this.beaconMat);
-    this.beacons.frustumCulled = false;
-    this.beacons.renderOrder = 8;
-    this.beacons.onBeforeRender = setScreenUniforms;
-    this.object.add(this.beacons);
-    this.drapeBeacons(ground);
   }
 
-  private drapeBeacons(ground: HeightFn) {
-    if (!this.beacons) return;
-    const P = this.beacons.geometry.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < P.count; i++) P.setY(i, ground(P.getX(i), P.getZ(i)) + 46);
-    P.needsUpdate = true;
-  }
-
-  /**
-   * Per frame. visible: outside tour mode; fade 0..1 with the camera hand-over; (x, z): the player, for re-draping;
-   * discovered: checkpoint ids found so far (their flags and beacons turn to outlines).
-   */
   update(dt: number, time: number, season: Season, visible: boolean, fade: number, x: number, z: number, ground: HeightFn, discovered: string[]) {
     this.object.visible = visible && this.built;
     if (!this.object.visible) return;
     const winter = season === 'winter';
-    this.pistes.group.visible = winter;
-    this.bikes.group.visible = !winter;
     this.ribbonMat.uniforms.uFade.value = fade;
-    this.beaconMat.uniforms.uFade.value = fade;
     this.markMat.uniforms.uWinter.value = winter ? 1 : 0;
     this.markMat.uniforms.uTime.value = time;
-    // follow the ground as finer terrain streams in: a few chunks a frame near the player, markers every second
-    (winter ? this.pistes : this.bikes).refresh(ground, x, z, 1500);
-    this.threads.refresh(ground, x, z, 200);
     this.redrapeT += dt;
-    if (this.redrapeT > 1) { this.redrapeT = 0; for (const m of this.markers) m.drape(ground); this.drapeBeacons(ground); }
+    if (this.redrapeT > 1) { this.redrapeT = 0; for (const m of this.markers) m.drape(ground); this.drapeKickers(ground); }
     const key = discovered.join(',');
-    if (key !== this.found && this.flags && this.beacons) {
+    if (key !== this.found && this.flags) {
       this.found = key;
-      const F = this.beacons.geometry.getAttribute('aFound') as THREE.BufferAttribute;
-      this.cps.forEach((c, i) => { const d = discovered.includes(c.id) ? 1 : 0; this.flags!.setState(i, d, d); F.setX(i, d); });
-      F.needsUpdate = true;
+      this.cps.forEach((c, i) => { const d = discovered.includes(c.id) ? 1 : 0; this.flags!.setState(i, d, d); });
     }
   }
 
   dispose() {
-    for (const r of [this.pistes, this.bikes, this.cables, this.threads]) r.dispose();
+    this.kickers?.geometry.dispose();
+    this.cables.dispose();
     for (const m of this.markers) m.dispose();
-    this.beacons?.geometry.dispose();
-    this.ribbonMat.dispose(); this.markMat.dispose(); this.beaconMat.dispose();
+    this.ribbonMat.dispose(); this.markMat.dispose();
   }
 }

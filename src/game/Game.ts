@@ -6,7 +6,7 @@ import type { CamState } from '../journey/camera';
 import type { Assets } from '../journey/data';
 import type { World } from '../journey/world';
 import { Freestyle } from './freestyle';
-import { LINES } from './jumps';
+import { LINES, rampHeight } from './jumps';
 import { Run } from './downhill/Run';
 import { makeTrack } from './downhill/Track';
 import { Avatar } from './avatar/Avatar';
@@ -53,7 +53,7 @@ export class Game {
   constructor(private world: World, private assets: Assets, private season: () => Season) {
     const t = world.terrain;
     this.ground = {
-      groundAt: (x, z) => t.groundAt(x, z),
+      groundAt: (x, z) => t.groundAt(x, z) + rampHeight(x, z),
       normalAt: (x, z) => {
         const e = 1.5;
         const gx = (t.groundAt(x + e, z) - t.groundAt(x - e, z)) / (2 * e), gz = (t.groundAt(x, z + e) - t.groundAt(x, z - e)) / (2 * e);
@@ -250,6 +250,10 @@ export class Game {
       } else if (ui.helpOpen) {
         if (c.type === 'help') gameStore.set({ helpOpen: c.open });
       } else if (c.type === 'map') gameStore.set({ mapOpen: c.open, mapLines: !!c.lines });
+      else if (c.type === 'station') {
+        // Approach the Tuftern terminal along the Kumme gondola axis.
+        this.moveTo(this.openSpawn([3233, 0, -558], -2.63), time, null, null);
+      }
       else if (c.type === 'line') this.drop(c.name, time);
       else if (c.type === 'travel') this.travel(c.checkpoint, time);
       else if (ui.mapOpen) continue;
@@ -397,14 +401,14 @@ export class Game {
       this.obstacles = this.worldObstacles;
       if (!data) return;
       this.trails = new TrailIndex(data, { groundAt, buildings });
-      idle(() => { if (this.trailsLayer === layer) layer.build(data, this.checkpoints, groundAt, this.obstacles, this.assets.osm); });
+      idle(() => { if (this.trailsLayer === layer) layer.build(data, this.checkpoints, (x, z) => this.world.terrain.groundAt(x, z), this.obstacles); });
     }));
   }
 
   private trailsTick(dt: number, time: number) {
     const season = this.season(), p = this.player.state.pos;
     if (this.worldObstacles) this.worldObstacles.season = season;
-    this.trailsLayer?.update(dt, time, season, !this.run && this.mode !== 'tour', this.k, p[0], p[2], (x, z) => this.ground.groundAt(x, z), gameStore.get().discovered);
+    this.trailsLayer?.update(dt, time, season, !this.run && this.mode !== 'tour', this.k, p[0], p[2], (x, z) => this.world.terrain.groundAt(x, z), gameStore.get().discovered);
   }
 
   private trailsDispose() {

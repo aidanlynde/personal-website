@@ -179,10 +179,13 @@ export class Life {
   /** materials that must drop out of the lake's reflection pass */
   get clipMats() { return [this.spriteMat, ...this.tracks.map((t) => t.mat)]; }
 
-  update(time: number, winter: number, dpr: number, right: Vec3, up: Vec3) {
+  update(time: number, winter: number, dpr: number, right: Vec3, up: Vec3, tour: boolean) {
     this.snowMat.uniforms.uTime.value = time;
     this.snowMat.uniforms.uWinter.value = winter;
     this.snowMat.uniforms.uPx.value = dpr;
+    this.sprites.visible = tour;
+    for (const track of this.tracks) track.line.visible = tour;
+    if (!tour) return;
     this.spriteMat.uniforms.uWinter.value = winter;
     this.spriteMat.uniforms.uRight.value.set(...right);
     this.spriteMat.uniforms.uUp.value.set(...up);

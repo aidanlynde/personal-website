@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { LINES, PARK, type Lip } from '../src/game/jumps';
+import { LINES, PARK, rampHeight, type Lip } from '../src/game/jumps';
 import { Player } from '../src/game/player/Player';
 import { TrailIndex } from '../src/game/trails/TrailIndex';
 import { Buildings } from '../src/game/trails/geom';
@@ -42,7 +42,7 @@ async function terrain(): Promise<Ground> {
       ? h(0) * (1-a-b) + h(1) * a + h(n) * b
       : h(n+1) * (a+b-1) + h(n) * (1-a) + h(1) * (1-b);
   }
-  return { groundAt, normalAt(x, z) {
+  return { groundAt: (x, z) => groundAt(x,z) + rampHeight(x,z), normalAt(x, z) {
     const dx = groundAt(x-1.5, z) - groundAt(x+1.5, z);
     const dz = groundAt(x, z-1.5) - groundAt(x, z+1.5);
     const length = Math.hypot(dx, 3, dz);

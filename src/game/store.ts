@@ -62,6 +62,7 @@ export type Command =
   | { type: 'leave'; chapter?: string }
   | { type: 'read' }
   | { type: 'help'; open: boolean }
+  | { type: 'station' }
   | { type: 'line'; name: string }
   | { type: 'travel'; checkpoint: string }
   | { type: 'activity'; activity: Activity }

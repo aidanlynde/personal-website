@@ -1,7 +1,7 @@
 // Mountain bike (summer): gravity along the slope, pedalling that fades with speed, rolling resistance by surface,
 // drag, brakes, grip-limited steering that drifts when you ask for more than the tyres have, airtime off lips,
 // crashes on hard landings and head-on hits. The rider owns the line even when crossing a mapped trail.
-import { hitsLip } from '../jumps';
+import { hitsLip, launchSpeed } from '../jumps';
 import type { Surface } from '../types';
 import { forward, rightOf, yawOf } from '../types';
 import { approach, clamp, collide, DEG, ease, G, grad, leanFor, vertical, wrap, type Ctx, type Kin, type Outcome } from './common';
@@ -15,7 +15,7 @@ const RIDE: Partial<Record<Surface, [number, number, number]>> = {
 export const bikeSurface = (s: Surface) => RIDE[s] ?? [0.06, 0.6, 0.45];
 
 /** drag k (1/m): terminal speed sqrt(g sin(slope) / k), about 65 km/h on a 15 deg trail */
-const DRAG = 0.008, DRAG_TUCK = 0.0055;
+const DRAG = 0.0065, DRAG_TUCK = 0.0045;
 const OMEGA_MAX = 2.4;
 
 export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
@@ -34,7 +34,7 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
   if (k.grounded) {
     // along the bike: gravity and pedalling, then the losses, which can only slow you (never push you back)
     const sprint = inp.boost && pedal > 0;
-    const push = pedal * (sprint ? 9.2 : 6.6) * clamp(1 - Math.max(0, vf) / (sprint ? 25 : 19), 0, 1);
+    const push = pedal * (sprint ? 9.2 : 6.6) * clamp(1 - Math.max(0, vf) / (sprint ? 30 : 22), 0, 1);
     vf += (-G * (gx * f[0] + gz * f[2]) / L2 + push) * h;
     const kd = inp.boost ? DRAG_TUCK : DRAG;
     const loss = (crr * G * cn + kd * vf * vf + k.brake * 1.48 * mu * G * cn) * h;
@@ -60,7 +60,7 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
     k.yaw = wrap(k.yaw + k.yawRate * h);
   }
   const lip = k.grounded && hitsLip(k.pos, k.vel, h);
-  if ((lip || c.hop) && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + (lip ? lip.pop : 4.8); k.takeoff = lip || undefined; k.hopping = true; k.grounded = false; }
+  if ((lip || c.hop) && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + (lip ? launchSpeed(lip, k.vel, c.hop) : 4.8); k.takeoff = lip || undefined; k.hopping = true; k.grounded = false; }
 
   k.pos[0] += k.vel[0] * h; k.pos[2] += k.vel[2] * h;
   // head-on into a wall or a trunk over ~4 m/s is a crash; a glancing blow slides along it
@@ -71,7 +71,7 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
   const imp = vertical(k, h, gy, gx, gz, 0.06 + 0.0005 * sp * sp);
   if (imp > 0) {
     const off = Math.abs(wrap(yawOf(k.vel) - k.yaw));
-    if (imp > Math.max(7, cushion + 2.5) || (sp > 3 && off > 45 * DEG)) return 'crash';
+    if (imp > Math.max(7, cushion + 4.5) || (sp > 3 && off > 45 * DEG)) return 'crash';
     const keep = 1 - (cushion ? 0.008 : 0.03) * imp;
     k.vel[0] *= keep; k.vel[2] *= keep;
     // land a little crooked and the bike straightens up under you

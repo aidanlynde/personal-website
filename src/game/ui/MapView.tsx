@@ -261,6 +261,7 @@ export default function MapView({ art, season, discovered, checkpoints, startLin
               </button></li>;
             })}
           </ol>
+          <button className={styles.chip} onClick={() => commands.send({ type: 'station' })}>Kumme gondola · Tuftern ↗</button>
           <p className={styles.mapCount}>T to retry · Keep riding past the flags</p>
         </> : <>
         <p className={styles.mapHint}>Choose a section to read it at its mountain stop.</p>

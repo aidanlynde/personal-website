@@ -47,3 +47,29 @@ export function hitsLip(pos: Vec3, vel: Vec3, dt: number) {
     if (along <= 0 && speed > 4 && along + speed * dt > 0 && Math.abs(x * c + z * s) <= lip.width) return lip;
   }
 }
+
+// An eight metre curved approach with feathered shoulders and a short runout.
+// Both the mesh and contact height use this cross section. Keep the underlying
+// grade for gravity so the kicker redirects speed without braking the rider.
+export function rise(lip: Lip, back: number, across: number) {
+  const edge = Math.min(1, Math.max(0, lip.width + 1 - Math.abs(across)));
+  const profile = back < 0 ? Math.max(0, 1 + back/3) : Math.max(0, 1 - back/8) ** 2;
+  return edge * profile * (lip.pop >= 7.5 ? 1.5 : 1);
+}
+
+export function rampHeight(x: number, z: number) {
+  for (const lip of PARK) {
+    const dx = x - lip.x, dz = z - lip.z;
+    if (Math.abs(dx) > 10 || Math.abs(dz) > 10) continue;
+    const s = Math.sin(lip.yaw), c = Math.cos(lip.yaw);
+    const h = rise(lip, dz*c - dx*s, dx*c + dz*s);
+    if (h) return h;
+  }
+  return 0;
+}
+
+export function launchSpeed(lip: Lip, vel: Vec3, pop: boolean) {
+  if (lip.width === 3) return lip.pop;
+  const approach = vel[0]*Math.sin(lip.yaw) - vel[2]*Math.cos(lip.yaw);
+  return lip.pop * Math.min(1.04, .41 + approach * .031) + (pop ? .85 : 0);
+}

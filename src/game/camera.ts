@@ -1,7 +1,7 @@
 // Third-person chase camera for Explore mode. Critically damped springs (fast horizontal follow, softer height changes), a
 // per-activity arm, aim led by ~0.4 s of velocity, FOV widening with speed, an arm that never enters the ground
 // (lifted first, then pulled in at once and eased back slowly), drag / right-stick orbit that recentres after ~2 s
-// idle, side views for the climb and the lifts, and a little shake on rough ground at speed.
+// idle and side views for the climb and the lifts.
 import type { Activity, CamView, Ground, InputState, PlayerState, Vec3 } from './types';
 import { forward, rightOf, yawOf } from './types';
 
@@ -59,7 +59,7 @@ export class ChaseCamera {
   /** the climb's heading, smoothed over the route's zigzags so the side view does not swing at each one */
   private route = new Spring();
   private spawns = -1;
-  private t = 0;
+
 
   /** Jump straight to the resting view behind the player (spawn, quick travel, respawn): a good first frame. */
   snap(p: PlayerState, ground: Ground) {
@@ -80,7 +80,7 @@ export class ChaseCamera {
     dt = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
     // teleported (respawn, a lift's far end): cut rather than fly across the map
     if ((p.spawns ?? 0) !== this.spawns) this.snap(p, ground);
-    this.t += dt;
+
     // orbit from drag or the right stick; recentre after ~2 s without it (slowly while standing still)
     if (input.look[0] || input.look[1]) {
       this.orbitYaw = wrap(this.orbitYaw + input.look[0]);
@@ -104,15 +104,9 @@ export class ChaseCamera {
     const pos: Vec3 = [aim[0] - Math.sin(yaw) * cp * this.dist, aim[1] + Math.sin(pitch) * this.dist, aim[2] + Math.cos(yaw) * cp * this.dist];
     pos[1] = Math.max(pos[1], ground.groundAt(pos[0], pos[2]) + 0.6);
 
-    let dir = norm([aim[0] + lead[0] - pos[0], aim[1] + lead[1] - pos[1], aim[2] + lead[2] - pos[2]]);
+    const dir = norm([aim[0] + lead[0] - pos[0], aim[1] + lead[1] - pos[1], aim[2] + lead[2] - pos[2]]);
     const right = norm([-dir[2], 0, dir[0]]);
     const up0: Vec3 = [right[1] * dir[2] - right[2] * dir[1], right[2] * dir[0] - right[0] * dir[2], right[0] * dir[1] - right[1] * dir[0]];
-    // rough ground at speed shakes the view a little
-    const a = (p.rough ?? 0) * clamp(p.speed / 12, 0, 1) * 0.002, t = this.t;
-    if (a > 0) {
-      const n1 = Math.sin(t * 31.7) + 0.6 * Math.sin(t * 47.3 + 1.3), n2 = Math.sin(t * 27.1 + 0.4) + 0.6 * Math.sin(t * 53.9 + 2.1);
-      dir = norm([dir[0] + (right[0] * n1 + up0[0] * n2) * a, dir[1] + (right[1] * n1 + up0[1] * n2) * a, dir[2] + (right[2] * n1 + up0[2] * n2) * a]);
-    }
     const roll = this.rollS.to(d.roll, 0.3, dt), cr = Math.cos(roll), sr = Math.sin(roll);
     const up = norm([up0[0] * cr + right[0] * sr, up0[1] * cr + right[1] * sr, up0[2] * cr + right[2] * sr]);
     this.yaw = yawOf(dir);
@@ -152,7 +146,7 @@ export class ChaseCamera {
         // steep descents: pitch down to see the way ahead
         w.pitch += clamp(-pose.pitch, 0, 0.6) * 0.75;
         // Look down the slope through takeoff instead of pitching up with the jump.
-        if (!p.grounded) w.lead[1] = Math.sin(pose.pitch) * Math.min(6, sp * la);
+        w.lead[1] = clamp(Math.sin(pose.pitch) * Math.min(6, sp * la), -2, 2);
         w.roll = pose.roll * 0.12;
         break;
       case 'glide':

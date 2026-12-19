@@ -103,6 +103,7 @@ void main(){
   else if (part == 1) P = open > 0.5 ? (lit ? vec4(0.0, 0.0, 0.2, 0.95) : vec4(0.0, 0.0, 0.5, 1.0))  // sign: running
                                      : (lit ? vec4(0.0, 0.0, 0.45, 0.08) : vec4(0.0, 0.0, 0.8, 0.2));// closed this season
   else if (part == 2) P = lit ? vec4(0.0, 0.0, 0.2, 0.9) : vec4(0.0, 0.0, 0.5, 1.0);             // sock: ink band
+  else if (part == 6) P = uWinter > .5 ? vec4(0., 0., lit ? .05 : .32, .04) : vec4(0., 0., .32, lit ? .17 : .42);
   else if (part == 5) P = vec4(0.0); // painted takeoff arrows and bands
   else if (part == 3) P = lit ? vec4(0.0) : vec4(0.0, 0.0, 0.35, 0.0);                           // sock: paper band
   else P = vState.x > 0.5 ? (lit ? vec4(0.0, 0.0, 0.6, 0.1) : vec4(0.0, 0.0, 0.85, 0.25))        // flag: found

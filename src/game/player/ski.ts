@@ -2,21 +2,21 @@
 // the velocity follows the skis (carving, radius from the sidecut and the edge angle); past it the skis skid with
 // lateral friction growing to a full skid by ~11 deg, which scrubs speed. S swings them across for a hockey stop,
 // Shift tucks (less drag, wider turns), W skates on the flat. Jumps and landings as the bike, a little kinder.
-import { hitsLip } from '../jumps';
+import { hitsLip, launchSpeed } from '../jumps';
 import type { Surface } from '../types';
 import { forward, rightOf, yawOf } from '../types';
 import { approach, clamp, collide, DEG, ease, G, grad, leanFor, lerp, smooth, vertical, wrap, type Ctx, type Kin, type Outcome } from './common';
 
 /** snow friction mu, extra drag from powder (1/m) and how rough it rides, by surface */
 const SNOW: Partial<Record<Surface, [number, number, number]>> = {
-  piste: [0.04, 0, 0.05], offpiste: [0.09, 0.004, 0.35], meadow: [0.09, 0.004, 0.35], glacier: [0.06, 0.001, 0.2],
+  piste: [0.04, 0, 0.05], offpiste: [0.043, 0.0015, 0.35], meadow: [0.043, 0.0015, 0.35], glacier: [0.06, 0.001, 0.2],
   forest: [0.12, 0.006, 0.5], path: [0.1, 0, 0.2], bikeTrail: [0.1, 0, 0.2], road: [0.25, 0, 0.3],
   rock: [0.35, 0, 0.9], scree: [0.3, 0, 0.8],
 };
-export const skiSurface = (s: Surface) => SNOW[s] ?? [0.09, 0.004, 0.35];
+export const skiSurface = (s: Surface) => SNOW[s] ?? [0.043, 0.0015, 0.35];
 
 /** drag k (1/m) = drag area (0.6 m^2 upright, 0.25 tucked) x 0.01 */
-const DRAG = 0.004, DRAG_TUCK = 0.002;
+const DRAG = 0.0032, DRAG_TUCK = 0.0016;
 
 /** lateral grip, in g, by the skis' angle to the travel: an edge holds, lets go past ~6 deg, full skid by 11 */
 function edgeGrip(a: number) {
@@ -49,9 +49,9 @@ export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
       omega = clamp(wrap(travel + k.stopSide * 1.35 - k.yaw) * 10, -6, 6);
     } else {
       k.stopSide = 0;
-      // carve: radius from the sidecut (15 m) and the edge angle, no tighter than ~1.15 g allows (0.7 g tucked)
+      // carve: radius from the sidecut (15 m) and the edge angle, no tighter than ~1.22 g allows (1 g tucked)
       const edge = Math.abs(k.steer) * 60 * DEG;
-      const R = Math.max(15 * Math.cos(edge) * (tuck ? 1.8 : 1), (sp * sp) / ((tuck ? 0.7 : 1.15) * G));
+      const R = Math.max(15 * Math.cos(edge) * (tuck ? 1.4 : 1), (sp * sp) / ((tuck ? 1 : 1.22) * G));
       const carve = (k.steer * sp) / R;
       // slow, you pivot the skis instead (a skid turn)
       const pivot = k.steer * 1.7 * clamp(1 - sp / 7, 0, 1);
@@ -59,6 +59,9 @@ export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
       // not steering: turn the skis back toward the travel, ending a skid
       if (Math.abs(k.steer) < 0.1 && sp > 1) omega -= Math.sign(a) * Math.min(Math.abs(a) * 6, 2.5);
     }
+    // Build edge pressure progressively, then release quickly across the fall line.
+    const response = k.brake > .3 ? .018 : omega * k.yawRate < 0 ? .025 : .055;
+    omega = lerp(k.yawRate, omega, ease(h, response));
     k.yaw = wrap(k.yaw + omega * h);
     k.yawRate = omega;
     const f = forward(k.yaw), r = rightOf(k.yaw);
@@ -68,14 +71,14 @@ export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
     vf += (-G * along / L2) * h;
     // A skate push must overcome static drag on flat snow, including the hut apron.
     if (skate && k.brake < 0.3 && vf > -0.5) {
-      const push = (tuck ? 8 : 6.4) * clamp(1 - Math.max(0, vf) / (tuck ? 24 : 18), 0, 1);
+      const push = (tuck ? 9 : 7.2) * clamp(1 - Math.max(0, vf) / (tuck ? 32 : 24), 0, 1);
       const grade = 1 - smooth(0.2, 0.65, along);
       vf += (push + mu * G * cn * clamp(1 - Math.abs(vf) / 10, 0, 1)) * grade * h;
-      k.phase += h * 2 * Math.PI * 1.1;
+      k.phase += h * 2 * Math.PI * 1.1 * (1 - smooth(4, 10, sp));
     }
-    const kd = (tuck ? DRAG_TUCK : DRAG) + powder;
+    const kd = (tuck ? DRAG_TUCK : DRAG) + powder * (tuck ? .65 : 1);
     const plough = k.brake * (sp <= 1.2 ? 5 : 3);
-    const loss = (mu * G * cn + kd * vf * vf + plough) * h;
+    const loss = (mu * G * cn + kd * vf * vf + plough + k.brake * Math.abs(vf) * .5) * h;
     vf = Math.abs(vf) <= loss ? 0 : vf - Math.sign(vf) * loss;
     // across: side-slope gravity against the edges
     // (the angle is the motion's, before the side-slope pull: standing across a slope, the edges hold)
@@ -93,7 +96,7 @@ export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
     k.yaw = wrap(k.yaw + k.yawRate * h);
   }
   const lip = k.grounded && hitsLip(k.pos, k.vel, h);
-  if ((lip || c.hop) && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + (lip ? lip.pop : 4.9); k.takeoff = lip || undefined; k.hopping = true; k.grounded = false; }
+  if ((lip || c.hop) && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + (lip ? launchSpeed(lip, k.vel, c.hop) : 4.9); k.takeoff = lip || undefined; k.hopping = true; k.grounded = false; }
 
   k.pos[0] += k.vel[0] * h; k.pos[2] += k.vel[2] * h;
   if (collide(k, w, 0.45) > 5) return 'crash';
@@ -104,7 +107,7 @@ export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
   if (imp > 0) {
     // skis are symmetric: landing switch is fine, landing sideways is not
     const off = Math.abs(wrap(2 * (yawOf(k.vel) - k.yaw))) / 2;
-    if (imp > Math.max(9, cushion + 2.5) || (sp > 4 && off > 60 * DEG)) return 'crash';
+    if (imp > Math.max(9, cushion + 4.5) || (sp > 4 && off > 60 * DEG)) return 'crash';
     const keep = 1 - (cushion ? 0.008 : 0.025) * imp;
     k.vel[0] *= keep; k.vel[2] *= keep;
     k.squash = Math.max(k.squash, clamp(imp / 7, 0, 1));
@@ -114,7 +117,7 @@ export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
   // pose: tuck, a lower stance in a skid, lean tan(phi) = v omega / g, pitch with the slope
   const stance = tuck ? 1 : lerp(0.2 + 0.25 * Math.abs(k.steer), 0.5, skid);
   k.crouch += (Math.min(1, stance + k.squash * 0.5) - k.crouch) * ease(h, 0.12);
-  k.roll += ((k.grounded ? leanFor(sp, k.yawRate, 0.9) : k.roll * 0.98) - k.roll) * ease(h, 0.1);
+  k.roll += ((k.grounded ? leanFor(sp, k.yawRate, 1.05) : k.roll * 0.98) - k.roll) * ease(h, 0.1);
   const along = gx * Math.sin(k.yaw) - gz * Math.cos(k.yaw);
   if (k.grounded) k.pitch += (Math.atan(along) - k.pitch) * ease(h, 0.08);
   return undefined;

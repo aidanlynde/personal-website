@@ -669,7 +669,9 @@ export class World {
     const wn = this.winter, wOn = wn > 0.5 ? 1 : 0;
     for (const m of this.terrainMats) { m.uniforms.uSnowLine.value = 3050 - 1700 * wn; m.uniforms.uWinter.value = wOn; }
     for (const m of this.winterMats) m.uniforms.uWinter.value = wOn;
-    this.life.update(time, wn, dpr, st.right, st.up);
+    // Re-seated route chunks share this material. Keep map ink out of the ride.
+    if (this.lineMesh) (this.lineMesh.material as THREE.Material).visible = !game;
+    this.life.update(time, wn, dpr, st.right, st.up, !game);
     this.movers?.update(time, dpr, (h * st.frustum.near) / (st.frustum.t - st.frustum.b));
     // contours come forward on the ridge (and everywhere in variant C)
     const ridge = sm(0.6, 0.75, this.progress) * (1 - 0.6 * sm(0.8, 1.0, this.progress));
