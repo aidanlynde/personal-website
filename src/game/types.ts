@@ -208,6 +208,8 @@ export type Checkpoint = {
 
 /** HUD-facing game state (React reads this through the store; per-frame numbers go through refs, not here). */
 export type GameUi = {
+  line: ReturnType<import('./freestyle').Freestyle['summary']> | null;
+  mapLines: boolean;
   run: import('./downhill/Run').Run | null;
   mode: 'tour' | 'entering' | 'explore' | 'leaving';
   activity: Activity;

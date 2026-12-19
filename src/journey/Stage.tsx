@@ -107,7 +107,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
       anchors: { shore: w.jc.stopF[1] * w.jc.LEN, town0: w.jc.sTown0, town1: w.jc.sTown1, base: w.jc.stopF[2] * w.jc.LEN, ridge: w.jc.stopF[3] * w.jc.LEN, end: w.jc.LEN },
     });
     w.winter = live.current.winter;
-    const g = new Game(w, assets);
+    const g = new Game(w, assets, () => live.current.winter ? 'winter' : 'summer');
     game.current = g;
     hook.game = g;
     // The timeline is in viewport units, so this survives resizing while exploring.

@@ -2,6 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { buildCheckpoints, shouldAutoRead } from '../src/game/checkpoints';
 import { SHORE, shoreDistance } from '../src/game/lakeshore';
+import { LINES, hitsLip } from '../src/game/jumps';
+import { Freestyle } from '../src/game/freestyle';
 import { WALK } from '../src/game/player/foot';
 import { TrailIndex } from '../src/game/trails/TrailIndex';
 import { Buildings, pushOut } from '../src/game/trails/geom';
@@ -216,7 +218,6 @@ test('starting a flip just before landing causes a crash', () => {
   assert.ok(p.state.pose.crash > 0);
 });
 
-import { LINES, hitsLip } from '../src/game/jumps';
 
 test('every park lip launches in the marked direction only, including at a shallow approach', () => {
   for (const line of LINES) for (const lip of line.jumps) {
@@ -239,4 +240,17 @@ test('a completed park landing reports its jump and number of tricks once', () =
     if (!p.state.grounded) air++;
   }
   assert.deepEqual(landed, [2]);
+});
+
+
+test('freestyle rewards linked tricks and counts each lip only once per attempt', () => {
+  const line = LINES[2], attempt = new Freestyle(line, 'winter');
+  attempt.land(line.jumps[0], 2);
+  attempt.land(line.jumps[0], 1);
+  attempt.land(LINES[0].jumps[0], 1);
+  assert.equal(attempt.summary().points, 550);
+  assert.equal(attempt.summary().hits, 1);
+  attempt.land(line.jumps[1], 0);
+  assert.equal(attempt.summary().points, 700);
+  assert.equal(new Freestyle(line, 'winter').summary().hits, 0);
 });

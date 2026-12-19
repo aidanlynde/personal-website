@@ -840,3 +840,16 @@
   font-variant-numeric: tabular-nums;
 }
 .walk button { padding-inline: 6px; }
+
+.mapModes { display: flex; gap: 6px; margin-top: 14px; }
+.mapModes button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.score {
+  display: grid;
+  gap: 7px;
+  padding: 11px;
+  background: rgba(227, 224, 214, .94);
+  border: 1px solid var(--hair);
+  font-variant-numeric: tabular-nums;
+}
+.score strong { font: 700 16px/1.2 var(--sans); letter-spacing: -.02em; text-transform: none; }
+.score button { justify-content: space-between; }

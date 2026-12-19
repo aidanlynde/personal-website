@@ -29,8 +29,8 @@ class Spring {
 /** arm per activity: metres back, camera height and aim height above the contact point, and the speed for full FOV */
 const ARMS: Record<Activity, { back: number; up: number; aim: number; top: number }> = {
   foot: { back: 5, up: 2, aim: 1.4, top: 7 },
-  bike: { back: 5, up: 1.8, aim: 1.1, top: 17 },
-  ski: { back: 6, up: 2.2, aim: 1.1, top: 22 },
+  bike: { back: 5.8, up: 3.15, aim: 1.45, top: 17 },
+  ski: { back: 6.4, up: 3.55, aim: 1.5, top: 22 },
   glide: { back: 12, up: 5.6, aim: 3.4, top: 40 },
   climb: { back: 10, up: 3, aim: 1.2, top: Infinity },
   lift: { back: 26, up: 4, aim: 0, top: Infinity },
@@ -150,7 +150,9 @@ export class ChaseCamera {
           w.lead = [f[0] * ahead, w.lead[1], f[2] * ahead];
         } else w.yaw = sp > 2 || pose.airborne ? travel : p.yaw;
         // steep descents: pitch down to see the way ahead
-        w.pitch += clamp(-pose.pitch, 0, 0.6) * 0.6;
+        w.pitch += clamp(-pose.pitch, 0, 0.6) * 0.75;
+        // Look down the slope through takeoff instead of pitching up with the jump.
+        if (!p.grounded) w.lead[1] = Math.sin(pose.pitch) * Math.min(6, sp * la);
         w.roll = pose.roll * 0.12;
         break;
       case 'glide':

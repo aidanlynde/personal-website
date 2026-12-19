@@ -16,7 +16,7 @@ function same(a: unknown, b: unknown) {
 }
 
 let state: GameUi = {
-  run: null, mode: 'tour', activity: 'foot', prompt: null, can: {}, card: null, discovered: [], mapOpen: false, helpOpen: false, traveling: false, nearby: null,
+  line: null, mapLines: false, run: null, mode: 'tour', activity: 'foot', prompt: null, can: {}, card: null, discovered: [], mapOpen: false, helpOpen: false, traveling: false, nearby: null,
 };
 const listeners = new Set<Listener>();
 
@@ -62,10 +62,11 @@ export type Command =
   | { type: 'leave'; chapter?: string }
   | { type: 'read' }
   | { type: 'help'; open: boolean }
+  | { type: 'line'; name: string }
   | { type: 'travel'; checkpoint: string }
   | { type: 'activity'; activity: Activity }
   | { type: 'closeCard' }
-  | { type: 'map'; open: boolean };
+  | { type: 'map'; open: boolean; lines?: boolean };
 
 const queue: Command[] = [];
 export const commands = {

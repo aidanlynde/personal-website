@@ -12,6 +12,7 @@ import { commands, gameStore, live, mapContext, useGame } from '../store';
 import type { Activity } from '../types';
 import Controls from './Controls';
 import RunHud from './RunHud';
+import { LINES } from '../jumps';
 import { SHORE, shoreDistance } from '../lakeshore';
 import { CHECKPOINTS } from '../checkpoints';
 import GameCard from './GameCard';
@@ -59,6 +60,9 @@ function Hud() {
   const activity = useGame((s) => s.activity);
   const can = useGame((s) => s.can);
   const prompt = useGame((s) => s.prompt);
+  const line = useGame(s => s.line);
+  const mapLines = useGame(s => s.mapLines);
+  const next = useRef<HTMLSpanElement>(null);
   const run = useGame(s => s.run);
   const card = useGame((s) => s.card);
   const mapOpen = useGame((s) => s.mapOpen);
@@ -87,6 +91,10 @@ function Hud() {
       if (ui.run || ui.card || ui.traveling || ui.mode !== 'explore') return;
       const t = e.target instanceof HTMLElement ? e.target : null;
       if (t?.closest('input, textarea, select, [contenteditable]')) return;
+      if (!ui.mapOpen && !ui.helpOpen && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (e.code === 'KeyL') commands.send({ type: 'map', open: true, lines: true });
+        if (e.code === 'KeyT' && ui.line) commands.send({ type: 'line', name: ui.line.name });
+      }
       if ((e.code === 'KeyH' || e.key === '?') && !e.metaKey && !e.ctrlKey && !e.altKey) {
         if (e.repeat) return;
         if (!ui.mapOpen) commands.send({ type: 'help', open: !ui.helpOpen });
@@ -116,12 +124,31 @@ function Hud() {
   // speed, from live, written straight into the DOM
   useEffect(() => {
     if (run || busy || card || help || mapOpen) return;
+    const route = LINES.find(l => l.name === line?.name);
     let metres = -1;
     let raf = 0, last = '';
     const x = live.pos[0], z = live.pos[2];
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const t = String(Math.round(Math.abs(live.speed) * 3.6));
+      if (route && next.current) {
+        const s = Math.sin(route.yaw), c = Math.cos(route.yaw);
+        const x = live.pos[0], z = live.pos[2];
+        // At a split, prefer the lip on the rider's side of the slope.
+        let ahead: typeof route.jumps[number] | undefined;
+        let nearest = Infinity;
+        for (const j of route.jumps) {
+          const along = (j.x-x)*s - (j.z-z)*c;
+          const side = (j.x-x)*c + (j.z-z)*s;
+          if (along <= 0 || Math.abs(side) > 65) continue;
+          const cost = along + 2 * Math.abs(side);
+          if (cost < nearest) { nearest = cost; ahead = j; }
+        }
+        const d = ahead ? Math.round(Math.hypot(ahead.x-x, ahead.z-z)) : -1;
+        const side = ahead ? (ahead.x-x)*c + (ahead.z-z)*s : 0;
+        const label = !ahead ? 'Open mountain' : (side < -4 ? '↖' : side > 4 ? '↗' : '↑') + ' ' + d + ' m';
+        if (label !== next.current.textContent) next.current.textContent = label;
+      }
       if (shore) {
         const d = shoreDistance(live.pos[0], live.pos[2]);
         const next = Math.ceil(d);
@@ -140,7 +167,7 @@ function Hud() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [run, mapOpen, help, card, busy, nearby, shore, reached]);
+  }, [run, mapOpen, help, card, busy, nearby, shore, reached, line?.name]);
 
   if (run) return <RunHud run={run} />;
   const sport: Activity = season === 'winter' ? 'ski' : 'bike';
@@ -153,7 +180,7 @@ function Hud() {
   if (busy) return null;
   if (card) return <div className={styles.hud}><GameCard summer={season === 'summer'} id={card} /></div>;
   if (mapOpen) return <div className={styles.hud}>
-    <MapView art={art} season={season} discovered={discovered} checkpoints={checkpoints} />
+    <MapView startLines={mapLines} art={art} season={season} discovered={discovered} checkpoints={checkpoints} />
   </div>;
   if (help) return <div className={styles.hud}>
     <Controls activity={activity} season={season} onClose={closeHelp} />
@@ -164,14 +191,21 @@ function Hud() {
         <button type="button" className={styles.chip} onClick={(e) => { release(e); commands.send({ type: 'leave' }); }}>
           <span aria-hidden>←</span> Back to tour <kbd>Esc</kbd>
         </button>
-        {!ride && season === 'summer' && <button type="button" className={styles.chip} onClick={e => { release(e); commands.send({ type: 'run' }); }}>Ride downhill ↘</button>}
+        <button type="button" className={styles.chip} onClick={() => commands.send({ type: 'map', open: true, lines: true })}>Jump lines <kbd>L</kbd></button>
+        {line && <div className={styles.score}>
+          <strong>{line.name}</strong>
+          <span>{line.points} pts · Best {line.best}</span>
+          <span>{line.hits} landed · <span ref={next} /></span>
+          <button type="button" className={styles.chip} onClick={() => commands.send({ type: 'line', name: line.name })}>Retry <kbd>T</kbd></button>
+        </div>}
+        {!line && !ride && season === 'summer' && <button type="button" className={styles.chip} onClick={e => { release(e); commands.send({ type: 'run' }); }}>Ride downhill ↘</button>}
         {!ride && place && <button type="button" className={styles.chip} onClick={() => commands.send({ type: 'read' })}>
           ◆ Read · {place.section}
         </button>}
       </div>
 
       <div className={styles.right} data-hud data-nodrag>
-        {activity !== 'glide' && <Minimap shore={shore} art={art} season={season} discovered={discovered} checkpoints={checkpoints} onOpen={openMap} />}
+        {activity !== 'glide' && <Minimap park={!!line} shore={shore} art={art} season={season} discovered={discovered} checkpoints={checkpoints} onOpen={openMap} />}
         {shore && <div className={styles.walk}>
           {reached ? <button type="button" className={styles.chip} onClick={() => commands.send({ type: 'travel', checkpoint: 'zermatt' })}>
             ✓ Shore · Projects →
@@ -213,7 +247,8 @@ function Hud() {
         </button>
       </div>
 
-      {place && (place.id !== 'stellisee' || (shore && !reached)) && !prompt && activity === 'foot' && (
+      {line && !prompt && <div key={line.name} ref={hint} className={styles.prompt}><kbd>W</kbd>Drop in · Shift to tuck · J / K tricks</div>}
+      {!line && place && (place.id !== 'stellisee' || (shore && !reached)) && !prompt && activity === 'foot' && (
         <div key={place.id} ref={hint} className={styles.prompt} role="status">
           <kbd>WASD</kbd>{place.hint}
         </div>

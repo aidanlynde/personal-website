@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { personalBest } from '../downhill/Run';
 import { timeLabel } from '../downhill/course';
+import { LINES } from '../jumps';
+import { bestLine } from '../freestyle';
 import { CHECKPOINTS } from '../checkpoints';
 import { commands, live } from '../store';
 import type { Checkpoint, Season } from '../types';
@@ -13,9 +15,11 @@ import styles from './hud.module.css';
 
 const listWidth = (width: number) => width <= 600 ? 258 : 316;
 
-export default function MapView({ art, season, discovered, checkpoints }: {
+export default function MapView({ art, season, discovered, checkpoints, startLines }: {
+  startLines: boolean;
   art: MapArt | null; season: Season; discovered: string[]; checkpoints: Checkpoint[];
 }) {
+  const [lines, setLines] = useState(startLines);
   const root = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -28,8 +32,8 @@ export default function MapView({ art, season, discovered, checkpoints }: {
   const [hot, setHot] = useState<string | null>(null);
   const hotRef = useRef<string | null>(null);
   hotRef.current = hot;
-  const props = useRef({ art, season, discovered, checkpoints });
-  props.current = { art, season, discovered, checkpoints };
+  const props = useRef({ art, season, discovered, checkpoints, lines });
+  props.current = { art, season, discovered, checkpoints, lines };
 
   const fitK = useCallback(() => {
     const a = props.current.art, { w, h } = size.current;
@@ -51,7 +55,13 @@ export default function MapView({ art, season, discovered, checkpoints }: {
     });
     drawMap(g, a, vw, { season: props.current.season, dpr, labels: true, boundary: true, avoid });
     // checkpoints: canvas diamonds under DOM buttons (which carry the names and the clicks)
-    for (const c of props.current.checkpoints) {
+    if (props.current.lines) for (const line of LINES) {
+      const [x, y] = toScreen(vw, ...toMap(a.frame, line.x, line.z));
+      const el = markers.current[line.name];
+      if (el) el.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+      drawCheckpoint(g, x, y, true, 6.5, hotRef.current === line.name);
+    }
+    else for (const c of props.current.checkpoints) {
       const [cu, cv2] = toMap(a.frame, c.pos[0], c.pos[2]);
       const [x, y] = toScreen(vw, cu, cv2);
       drawCheckpoint(g, x, y, props.current.discovered.includes(c.id), 6.5, hotRef.current === c.id);
@@ -103,7 +113,7 @@ export default function MapView({ art, season, discovered, checkpoints }: {
       v.k = fitK(); v.cu = (art.playBox[0] + art.playBox[2]) / 2; v.cv = (art.playBox[1] + art.playBox[3]) / 2;
     }
     redraw();
-  }, [art, season, discovered, checkpoints, hot, fitK, redraw]);
+  }, [art, season, discovered, checkpoints, hot, lines, fitK, redraw]);
 
   const zoomAt = useCallback((f: number, x?: number, y?: number) => {
     const v = view.current;
@@ -196,7 +206,12 @@ export default function MapView({ art, season, discovered, checkpoints }: {
     <div ref={root} className={styles.map} role="dialog" aria-modal="true" aria-label="Map and quick travel" tabIndex={-1} data-hud data-nodrag data-lenis-prevent>
       <div ref={wrap} className={styles.mapCanvas}>
         <canvas ref={canvas} aria-hidden />
-        {checkpoints.map((c) => {
+        {lines && art && LINES.map(l => <button key={l.name} ref={el => { markers.current[l.name] = el; }}
+          className={styles.marker} type="button" aria-label={'Drop at ' + l.name}
+          onClick={() => commands.send({ type: 'line', name: l.name })}>
+          <span className={styles.markerName}>{l.name}</span>
+        </button>)}
+        {!lines && checkpoints.map((c) => {
           const info = CHECKPOINTS.find((x) => x.id === c.id);
           const found = discovered.includes(c.id);
           return (
@@ -227,6 +242,27 @@ export default function MapView({ art, season, discovered, checkpoints }: {
       <aside className={styles.mapSide}>
         <p className={styles.kicker}><span className={styles.dash} aria-hidden />Map · Zermatt</p>
         <h2 className={styles.mapTitle}>Quick travel</h2>
+        <div className={styles.mapModes}>
+          <button className={styles.chip} aria-pressed={!lines} onClick={() => setLines(false)}>Sections</button>
+          <button className={styles.chip} aria-pressed={lines} onClick={() => setLines(true)}>Jump lines</button>
+        </div>
+        {lines ? <>
+          <p className={styles.mapHint}>{season === 'winter' ? 'Ski' : 'Bike'} between the flags. Two stripes mean big air. Chain J / K tricks before landing.</p>
+          <ol className={styles.mapList}>
+            {LINES.map(l => {
+              const pb = bestLine(l.name, season);
+              return <li key={l.name}><button type="button" onMouseEnter={() => setHot(l.name)} onMouseLeave={() => setHot(null)}
+                onFocus={() => setHot(l.name)} onBlur={() => setHot(null)}
+                onClick={() => commands.send({ type: 'line', name: l.name })}>
+                <span aria-hidden>↘</span>
+                <span className={styles.itemName}>{l.name}</span>
+                <span className={styles.itemMeta}>{pb ? 'Best ' + pb : l.jumps.length + ' jumps'}</span>
+                <span className={styles.itemBlurb}>{l.hint}</span>
+              </button></li>;
+            })}
+          </ol>
+          <p className={styles.mapCount}>T to retry · Keep riding past the flags</p>
+        </> : <>
         <p className={styles.mapHint}>Choose a section to read it at its mountain stop.</p>
         <ol className={styles.mapList}>
           {CHECKPOINTS.map((info) => {
@@ -254,6 +290,7 @@ export default function MapView({ art, season, discovered, checkpoints }: {
           })}
         </ol>
         <p className={styles.mapCount}>{discovered.length} of {checkpoints.length} discovered</p>
+        </>}
       </aside>
 
       <div className={styles.mapTools}>
