@@ -160,7 +160,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
     const exploring = !!g && g.mode !== 'tour';
     if (scrollY > 4) L.scrolled = true;
     if (!exploring) L.x = (Math.max(0, scrollY) / scrollUnit()) * 100;
-    if (L.horn && !hook.hornReady) { w.addStage2(L.horn.horn, L.horn.outer); hook.hornReady = true; }
+    if (L.horn && !hook.hornReady) { hook.hornReady = w.addStage2(L.horn.horn, L.horn.outer); }
 
     // print-run intro: the plates print light -> mid -> shade -> key, each waiting on real loading progress of the
     // peak tile; scrolling hurries it along

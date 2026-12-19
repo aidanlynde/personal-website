@@ -137,3 +137,7 @@ Run local ESLint on touched TS/TSX paths. Run npm run build before release with 
 
 - W on skis had a hard 4 m/s cutoff. Replaced with progressive thrust and faster tuck, increased pedal power and grip response, strengthened both brakes and raised hop height. Tuned steering after the original steering regression failed at the new bike speed. Flat six-second simulations now reach 45.7 km/h on bike and 42.2 km/h skiing. All 22 tests passed.
 - Fresh production copy on port 3102. Confirmed visible ice and scroll cue. Repeat E → Esc → Q → W 6.3 s gave 42 km/h versus 14 before. Measured 8.3 / 8.5 / 9.3 ms on the ski stretch, then jumped and braked. First Tour sample showed 8.3 / 10.3 / 241.7 ms so opening hitch remains.
+
+### Terrain streaming
+
+- Split summit geometry and normal generation into batches and refit only the affected outer terrain. Production reload at 1294×1087 recorded 8.3 / 10.4 / 83.8 ms. Still a visible opening spike. This is a single warm sample, so repeat cold and warm runs before drawing conclusions.

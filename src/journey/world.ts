@@ -341,17 +341,25 @@ export class World {
   }
 
   /** Builds (or rebuilds) one terrain tile's mesh; returns its mask texture. */
-  private addTile(n: TileName, data: TileData, maskTex?: THREE.Texture) {
-    const kind = { near: 0, horn: 1, far: 2, outer: 3 }[n];
+  private meshSteps(n: TileName, terrain: Terrain) {
     const info = this.assets.route.tiles[n], r = MESH_RES[this.tier][n];
     const nz = Math.max(2, Math.round(r * Math.min(1, (info.maxZ - info.minZ) / (info.maxX - info.minX))));
     const nx = Math.max(2, Math.round((nz * (info.maxX - info.minX)) / (info.maxZ - info.minZ)));
-    const g = this.terrain.geometry(n, nx, nz);
-    const old = this.tileMeshes[n];
-    if (old) { old.geometry.dispose(); old.geometry = g; this.disposables.push(g); return maskTex!; }
-    const tex = maskTex ?? dataTexture(data.mask);
+    return terrain.geometrySteps(n, nx, nz);
+  }
+
+  private addTile(n: TileName, data: TileData, prepared?: THREE.BufferGeometry) {
+    const kind = { near: 0, horn: 1, far: 2, outer: 3 }[n];
+    let g = prepared;
+    if (!g) {
+      const build = this.meshSteps(n, this.terrain);
+      let result = build.next();
+      while (!result.done) result = build.next();
+      g = result.value;
+    }
+    const tex = dataTexture(data.mask);
     const m = mat(S.TERRAIN_VERT, S.TERRAIN_FRAG, {
-      uMask: { value: tex }, uRect: { value: rectOf(info) }, uSun: { value: this.sun },
+      uMask: { value: tex }, uRect: { value: rectOf(data.tile.info) }, uSun: { value: this.sun },
       uLakeAbs: { value: this.assets.route.lakeAbs }, uContour: { value: 0.15 }, uClip: { value: 0 },
       uMaskKind: { value: kind }, uHatch: { value: 1 }, uSnowLine: { value: 3050 }, uLinePx: { value: 1 }, uWinter: { value: 0 },
     });
@@ -542,15 +550,34 @@ export class World {
 
   /** Stage 2, once it has streamed in: the peak at full resolution (the far tile is rebuilt to sit under it)
    *  and the coarse outer ring out to the horizon. */
+  private detailBuild?: Generator<void, void>;
+
   addStage2(horn: TileData, outer: TileData | null) {
-    if (this.terrain.tiles.horn) return;
+    const build = this.detailBuild ??= this.streamDetail(horn, outer);
+    const deadline = performance.now() + 2;
+    do {
+      if (build.next().done) return true;
+    } while (performance.now() < deadline);
+    return false;
+  }
+
+  private *streamDetail(horn: TileData, outer: TileData | null) {
+    // Publish heights and triangles together. Never expose a half-built tile
+    // to a player who has already entered Explore while the peak streams.
+    const staging = new Terrain({ ...this.terrain.tiles, horn: horn.tile });
+    const peak = yield* this.meshSteps('horn', staging);
     this.terrain.tiles.horn = horn.tile;
-    this.addTile('horn', horn);
-    const farMat = this.tileMeshes.far!.material as THREE.ShaderMaterial;
-    this.addTile('far', this.assets.far, farMat.uniforms.uMask.value);
+    this.terrain.meshes.horn = staging.meshes.horn;
+    this.addTile('horn', horn, peak);
+    // Only the rectangle under the new peak changes on the far mesh.
+    this.terrain.refitter('far', horn.tile.info, this.terrain.play)?.apply(this.tileMeshes.far!.geometry);
     if (outer) {
+      yield;
+      staging.tiles.outer = outer.tile;
+      const horizon = yield* this.meshSteps('outer', staging);
       this.terrain.tiles.outer = outer.tile;
-      this.addTile('outer', outer);
+      this.terrain.meshes.outer = staging.meshes.outer;
+      this.addTile('outer', outer, horizon);
     }
     // the hut, now that the ground under it is exact; the camera frames its establishing shot on it
     const osm = this.assets.osm, hp = osm && poi(osm, 'hut', /Hörnli/);

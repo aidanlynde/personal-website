@@ -88,18 +88,24 @@ export class Terrain {
   }
 
   /** Builds one tile's geometry (see vertexY). */
-  geometry(n: TileName, nx: number, nz: number): THREE.BufferGeometry {
+  *geometrySteps(n: TileName, nx: number, nz: number): Generator<void, THREE.BufferGeometry> {
     const t = this.tiles[n]!, I = t.info;
     const pos = new Float32Array(nx * nz * 3), nrm = new Float32Array(nx * nz * 3), hh = new Float32Array(nx * nz);
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const x = lerp(I.minX, I.maxX, i / (nx - 1)), z = lerp(I.minZ, I.maxZ, j / (nz - 1));
-      const y = this.vertexY(n, x, z);
-      const k = j * nx + i;
-      hh[k] = y;
-      pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
+    for (let j = 0; j < nz; j++) {
+      if (j % 16 === 0) yield;
+      for (let i = 0; i < nx; i++) {
+        const x = lerp(I.minX, I.maxX, i / (nx - 1)), z = lerp(I.minZ, I.maxZ, j / (nz - 1));
+        const y = this.vertexY(n, x, z);
+        const k = j * nx + i;
+        hh[k] = y;
+        pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
+      }
     }
     const dx = (I.maxX - I.minX) / (nx - 1), dz = (I.maxZ - I.minZ) / (nz - 1);
-    this.normals(hh, nx, nz, dx, dz, nrm, 0, nx - 1, 0, nz - 1);
+    for (let start = 0; start < nz; start += 32) {
+      yield;
+      this.normals(hh, nx, nz, dx, dz, nrm, 0, nx - 1, start, Math.min(nz - 1, start + 31));
+    }
     const idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
     let q = 0;
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
@@ -112,7 +118,10 @@ export class Terrain {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
-    g.computeBoundingSphere();
+    // All terrain meshes disable frustum culling. Avoid a second full CPU scan
+    // when Three sorts opaque meshes by the centre of their bounding sphere.
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3((I.minX + I.maxX) / 2, 0, (I.minZ + I.maxZ) / 2),
+      Math.hypot((I.maxX - I.minX) / 2, 5000, (I.maxZ - I.minZ) / 2));
     return g;
   }
 
