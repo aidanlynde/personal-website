@@ -14,15 +14,15 @@ const SIZE = 196;
 /** metres across the minimap, by activity (it eases between them) */
 const SPAN: Record<Activity, number> = { foot: 950, bike: 1500, ski: 1600, glide: 3000, climb: 800, lift: 2400 };
 
-export default function Minimap({ art, season, discovered, shore, checkpoints, onOpen, park }: {
-  park: boolean;
+export default function Minimap({ art, season, discovered, shore, checkpoints, onOpen }: {
+
   shore: boolean; art: MapArt | null; season: Season; discovered: string[]; checkpoints: Checkpoint[]; onOpen: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const props = useRef({ art, season, discovered, shore, checkpoints, park });
-  props.current = { art, season, discovered, shore, checkpoints, park };
+  const props = useRef({ art, season, discovered, shore, checkpoints });
+  props.current = { art, season, discovered, shore, checkpoints };
   const dirty = useRef(true);
-  useEffect(() => { dirty.current = true; }, [art, season, discovered, shore, checkpoints, park]);
+  useEffect(() => { dirty.current = true; }, [art, season, discovered, shore, checkpoints]);
 
   useEffect(() => {
     const cv = canvas.current!;
@@ -48,7 +48,8 @@ export default function Minimap({ art, season, discovered, shore, checkpoints, o
         g.fillText('DRAWING THE MAP', SIZE / 2, SIZE / 2); g.globalAlpha = 1;
         return;
       }
-      const want = SIZE / (props.current.park ? 185 : props.current.shore ? 210 : SPAN[live.activity] ?? 1200);
+      const nearby = JUMPS.some(j => Math.hypot(j.x-live.pos[0], j.z-live.pos[2]) < 130);
+      const want = SIZE / (nearby ? 185 : props.current.shore ? 210 : SPAN[live.activity] ?? 1200);
       k = k ? k + (want - k) * (1 - Math.exp(-elapsed * 5)) : want;
       const [pu, pv] = toMap(a.frame, live.pos[0], live.pos[2]);
       const camB = bearingOf(a.frame, live.camYaw);
@@ -58,7 +59,7 @@ export default function Minimap({ art, season, discovered, shore, checkpoints, o
       const vw: View = { cu: pu, cv: pv, k, rot: -camB, ox: SIZE / 2, oy: SIZE * 0.58, w: SIZE, h: SIZE };
       drawMap(g, a, vw, { season: s, dpr });
       // checkpoints, and a pointer on the rim toward each one out of view
-      if (!props.current.park) for (const c of cps) {
+      if (!nearby) for (const c of cps) {
         const [cu, cv2] = toMap(a.frame, c.pos[0], c.pos[2]);
         const [x, y] = toScreen(vw, cu, cv2), got = found.includes(c.id);
         const m = 10;
@@ -80,7 +81,7 @@ export default function Minimap({ art, season, discovered, shore, checkpoints, o
         g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 14); g.lineTo(x + 11, y - 10); g.lineTo(x, y - 6);
         g.fill(); g.stroke(); g.restore();
       }
-      if (props.current.park || props.current.shore) for (const lip of JUMPS) {
+      if (nearby || props.current.shore) for (const lip of JUMPS) {
         const [x, y] = toScreen(vw, ...toMap(a.frame, lip.x, lip.z));
         if (x < -8 || y < -8 || x > SIZE + 8 || y > SIZE + 8) continue;
         g.save();

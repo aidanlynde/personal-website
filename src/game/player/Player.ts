@@ -373,7 +373,7 @@ export class Player {
     const airborne = this.crash <= 0 && act === 'glide' && this.wing && this.wing.launch <= 0;
     if (airborne && this.wing) {
       const wing = this.wing;
-      acts.push({ kind: 'glide', dist: 0, prompt: { key: 'F', label: wing.diving ? 'Deploy wing' : 'Skydive · Shift to dive' }, run: () => {
+      acts.push({ kind: 'glide', dist: 0, prompt: { key: 'F', label: wing.diving ? 'Deploy wing · A/D steer' : 'Skydive · Shift to dive' }, run: () => {
         wing.diving = !wing.diving;
         wing.open = wing.diving ? 0 : 1;
         wing.grace = 0;
@@ -422,7 +422,7 @@ export class Player {
     p.crash = this.crash > 0 ? Math.max(0.01, 1 - this.crash / CRASH_T) : 0;
     const wg = this.wing;
     p.wing = act === 'glide' && wg
-      ? { bank: wg.bank, brakeL: wg.brakeL, brakeR: wg.brakeR, open: this.crash > 0 ? this.crash / CRASH_T : wg.open }
+      ? { diving: wg.diving, bank: wg.bank, brakeL: wg.brakeL, brakeR: wg.brakeR, open: this.crash > 0 ? this.crash / CRASH_T : wg.open }
       : this.fold > 0 ? { bank: 0, brakeL: 1, brakeR: 1, open: this.fold } : undefined;
     p.climb = act === 'climb' && this.climb ? { reach: this.climb.reach, partner: this.climb.partner() } : undefined;
     p.lift = act === 'lift' && this.ride ? { kind: this.ride.lift.type, yaw: this.ride.yaw() } : undefined;

@@ -151,7 +151,14 @@ export class ChaseCamera {
         break;
       case 'glide':
         w.yaw = p.yaw; w.yawHalf = 0.14;
-        w.pitch += clamp(-v[1] / 65, 0, 0.85);
+        if (pose.wing?.diving) {
+          // Compensate for the vertical spring lag in freefall. Aim just past
+          // the body along the velocity vector, keeping the landing in view.
+          w.pivot = [p.pos[0] + v[0]*.05, p.pos[1] + 1 + v[1]*.11, p.pos[2] + v[2]*.05];
+          w.pitch = clamp(Math.atan2(-v[1], Math.max(sp, 1)) + .18, .32, 1.28);
+          w.lead = [v[0]*.09, v[1]*.09, v[2]*.09];
+          w.dist = 9;
+        } else w.pitch += clamp(-v[1] / 65, 0, 0.85);
         w.roll = (pose.wing?.bank ?? 0) * 0.3;
         w.near = 0.5;
         break;

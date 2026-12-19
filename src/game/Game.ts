@@ -5,8 +5,7 @@
 import type { CamState } from '../journey/camera';
 import type { Assets } from '../journey/data';
 import type { World } from '../journey/world';
-import { Freestyle } from './freestyle';
-import { LINES, rampHeight } from './jumps';
+import { rampHeight } from './jumps';
 import { Run } from './downhill/Run';
 import { makeTrack } from './downhill/Track';
 import { Avatar } from './avatar/Avatar';
@@ -43,8 +42,6 @@ export class Game {
   private discovered = new Set<string>();
   private cardAt: string | null = null;
   private destination: string | null = null;
-  private freestyle: Freestyle | null = null;
-  private waiting = false;
   private remote = false;
   private reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   onEnter: (() => string | undefined) | null = null;
@@ -60,11 +57,6 @@ export class Game {
         return norm([-gx, 1, -gz]);
       },
     };
-    this.player.onLanding = (lip, moves) => {
-      if (!this.freestyle) return;
-      this.freestyle.land(lip, moves);
-      gameStore.set({ line: this.freestyle.summary() });
-    };
     this.avatar = new Avatar(world.sunDir, { ground: this.ground, winter: () => world.winter });
     world.gameLayer.add(this.avatar.object);
     this.checkpoints = buildCheckpoints(assets.osm, assets.route.summit, (x, z) => t.groundAt(x, z));
@@ -74,7 +66,7 @@ export class Game {
       checkpoints: this.checkpoints, trails: () => this.trails,
     });
     // a new game starts in the tour, whatever an earlier one (before a hot reload) left in the HUD's store
-    gameStore.set({ line: null, mapLines: false, run: null, mode: 'tour', card: null, nearby: null, helpOpen: false, traveling: false, mapOpen: false, prompt: null, discovered: [] });
+    gameStore.set({ run: null, mode: 'tour', card: null, nearby: null, helpOpen: false, traveling: false, mapOpen: false, prompt: null, discovered: [] });
     // ---- end HUD map context
     // the trails, lifts and obstacles (game.json, ~1 MB) load only once Explore is about to be used: never for the tour
   }
@@ -124,9 +116,6 @@ export class Game {
       this.remote = distance > 350;
       this.lift = hopLift(distance);
     }
-    this.freestyle = null;
-    this.waiting = false;
-    gameStore.set({ line: null });
     this.destination = this.cardAt = null;
     this.hop = null;
     this.mode = 'leaving';
@@ -138,31 +127,22 @@ export class Game {
   travel(id: string, time: number) {
     const c = this.checkpoints.find((x) => x.id === id);
     if (!c || this.mode !== 'explore') return;
-    this.moveTo(this.openSpawn(c.spawn.pos, c.spawn.yaw), time, id, null);
+    this.moveTo(this.openSpawn(c.spawn.pos, c.spawn.yaw), time, id);
   }
 
-  private drop(name: string, time: number) {
-    const line = LINES.find(l => l.name === name);
-    if (!line) return;
-    const { x, z, yaw } = line;
-    this.moveTo({ pos: [x, this.ground.groundAt(x, z), z], yaw }, time, null, new Freestyle(line, this.season()));
-  }
-
-  private moveTo(sp: { pos: Vec3; yaw: number }, time: number, destination: string | null, freestyle: Freestyle | null) {
+  private moveTo(sp: { pos: Vec3; yaw: number }, time: number, destination: string | null) {
     this.destination = destination;
-    this.freestyle = freestyle;
-    this.waiting = !!freestyle;
     this.playSettled = false;
     const from = this.last;
     this.avatar.resetCrash();
-    this.player.spawn(sp.pos, sp.yaw, this.w3(time), freestyle ? (this.season() === 'winter' ? 'ski' : 'bike') : 'foot');
+    this.player.spawn(sp.pos, sp.yaw, this.w3(time), 'foot');
     this.camera.snap(this.player.state, this.ground);
     if (from) {
       const d = Math.hypot(from.pos[0] - sp.pos[0], from.pos[2] - sp.pos[2]);
       this.hop = { from, t: 0, dur: this.reduced ? 0.001 : 0.68, lift: hopLift(d) };
     }
     this.cardAt = null;
-    gameStore.set({ line: freestyle?.summary() ?? null, mapOpen: false, card: null, traveling: !!this.hop, nearby: null });
+    gameStore.set({ mapOpen: false, card: null, traveling: !!this.hop, nearby: null });
   }
 
   /** A checkpoint's spawn, nudged so you never arrive inside a building or nose to a wall: out of any footprint, then
@@ -249,12 +229,11 @@ export class Game {
         else if (c.type === 'travel') this.travel(c.checkpoint, time);
       } else if (ui.helpOpen) {
         if (c.type === 'help') gameStore.set({ helpOpen: c.open });
-      } else if (c.type === 'map') gameStore.set({ mapOpen: c.open, mapLines: !!c.lines });
+      } else if (c.type === 'map') gameStore.set({ mapOpen: c.open });
       else if (c.type === 'station') {
         // Approach the Tuftern terminal along the Kumme gondola axis.
-        this.moveTo({ pos: [3210.2, 0, -522.6], yaw: .62 }, time, null, null);
+        this.moveTo({ pos: [3210.2, 0, -522.6], yaw: .62 }, time, null);
       }
-      else if (c.type === 'line') this.drop(c.name, time);
       else if (c.type === 'travel') this.travel(c.checkpoint, time);
       else if (ui.mapOpen) continue;
       else if (c.type === 'help') gameStore.set({ helpOpen: c.open });
@@ -307,18 +286,10 @@ export class Game {
         else this.leave();
         playing = false;
       } else if (inp.map && !ui.card && !ui.helpOpen && this.mode === 'explore' && !this.hop) {
-        gameStore.set({ mapOpen: !ui.mapOpen, mapLines: false });
+        gameStore.set({ mapOpen: !ui.mapOpen });
         playing = false;
       }
-      if (this.freestyle && this.freestyle.season !== w3.season) {
-        this.freestyle = null;
-        this.waiting = false;
-        gameStore.set({ line: null });
-      }
-      if (playing) {
-        if (inp.move[0] || inp.move[1] || inp.jump || inp.switchActivity || inp.reset || inp.interact || this.player.state.activity === 'foot') this.waiting = false;
-        if (!this.waiting) this.player.update(dt, inp, w3);
-      }
+      if (playing) this.player.update(dt, inp, w3);
       else this.input.reset();
     }
     const ps = this.player.state;
@@ -437,7 +408,7 @@ export class Game {
     const ps = this.player.state, p = ps.pos;
     this.play.update(p[0], p[2]);
     const settled = this.play.settledAt(p[0], p[2]);
-    if (settled && !this.playSettled && ps.activity !== 'glide' && (this.mode === 'entering' || this.hop || this.waiting || (gameStore.get().card && ps.activity === 'foot' && ps.speed === 0))) this.player.spawn(p, ps.yaw, this.w3(time), ps.activity);
+    if (settled && !this.playSettled && ps.activity !== 'glide' && (this.mode === 'entering' || this.hop || (gameStore.get().card && ps.activity === 'foot' && ps.speed === 0))) this.player.spawn(p, ps.yaw, this.w3(time), ps.activity);
     this.playSettled = settled;
   }
   // ---- end play terrain

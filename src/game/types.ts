@@ -152,7 +152,7 @@ export type AvatarPose = {
   /** 0..1 while tumbling after a crash */
   crash: number;
   /** paraglider: wing bank (radians) and brake toggles 0..1 */
-  wing?: { bank: number; brakeL: number; brakeR: number; open: number };
+  wing?: { diving?: boolean; bank: number; brakeL: number; brakeR: number; open: number };
   /** climbing: hand-over-hand cycle and the rope partner's position */
   climb?: { reach: number; partner: Vec3 | null };
   /** riding a lift: the cabin / chair position and heading (the avatar sits in it) */
@@ -209,8 +209,6 @@ export type Checkpoint = {
 
 /** HUD-facing game state (React reads this through the store; per-frame numbers go through refs, not here). */
 export type GameUi = {
-  line: ReturnType<import('./freestyle').Freestyle['summary']> | null;
-  mapLines: boolean;
   run: import('./downhill/Run').Run | null;
   mode: 'tour' | 'entering' | 'explore' | 'leaving';
   activity: Activity;

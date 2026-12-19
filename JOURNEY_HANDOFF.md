@@ -189,3 +189,7 @@ Run local ESLint on touched TS/TSX paths. Run npm run build before release with 
 - Final production build on port 3112. Verified unobstructed gabled station, booth, open entry and Ride Kumme prompt. A summer bike S+K frontflip scored 250. Restored the winter Tour. Build, targeted ESLint, typecheck and 31 tests passed. Desktop Explore requires a wide enough viewport. This run used 960 × 725.
 - **Next Fable or Astra** · Compare standalone RAF cadence with Journey in a second browser on the same display. Check camera height over convex terrain, then refine trick release timing and edge grip across bumpy transitions. **Cheaper models** · Check station foundations and alignment on steep or built-up sites, add controller prompts and record missed jumps by season. The shared terminals are visual models, not new collision buildings. The rendered ramps are a height overlay on the DEM, with game-assisted launches at the lip.
 - **Usage snapshot** · 8% five-hour and 48% weekly left. Preserve the separate training work.
+
+### Current direction supersedes the jump challenge plan
+
+Open-world first. Removed jump selection, scoring, bests, L/T shortcuts and retry UI. Keep the terrain features as ordinary scenery and rideable jumps. Minimap detects them by proximity. Kumme is available directly in M. Future work should scatter more terrain features on natural checkpoint approaches and lift exits. Avoid new challenge menus. Skydive now tracks the body and velocity with compensation for vertical lag. 30 tests passed. Usage 3% five-hour, 47% weekly.
