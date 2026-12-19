@@ -190,3 +190,28 @@ test('summit launch, cut, redeploy, equip skis and reopen in one descent', () =>
   assert.equal(p.state.activity, 'glide');
   assert.ok(!p.state.grounded);
 });
+
+for (const activity of ['ski', 'bike'] as const) {
+  test(activity + ' launches off the lake pad and chains two tricks without steering the camera', () => {
+    const w: World3 = { ...flat, season: activity === 'ski' ? 'winter' : 'summer' };
+    const p = new Player();
+    p.spawn([3.2, 0, 1.3], .408, w, activity);
+    let air = 0, peak = 0;
+    for (let i = 0; i < 480; i++) {
+      p.update(1 / 60, { ...idle, move: [0, 1], trick: air === 1 ? 'spin' : air === 35 ? 'flip' : undefined }, w);
+      if (!p.state.grounded) air++;
+      else if (air) break;
+      peak = Math.max(peak, p.state.pos[1]);
+      assert.ok(Math.abs(p.state.yaw - .408) < .01);
+    }
+    assert.ok(peak > 1.9);
+    assert.match(p.state.prompt?.label ?? '', /Landed.*×2/);
+  });
+}
+
+test('starting a flip just before landing causes a crash', () => {
+  const p = new Player();
+  p.spawn([0, 0, 0], 0, flat, 'bike');
+  for (let i = 0; i < 64; i++) p.update(1 / 60, { ...idle, jump: i === 0, trick: i === 48 ? 'flip' : undefined }, flat);
+  assert.ok(p.state.pose.crash > 0);
+});

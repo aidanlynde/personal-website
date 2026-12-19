@@ -8,11 +8,11 @@ import type { InputState } from './types';
 
 const GAME_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight',
-  'KeyF', 'KeyE', 'KeyQ', 'KeyM', 'KeyR', 'Escape', 'Enter', 'Tab',
+  'KeyJ', 'KeyK', 'KeyF', 'KeyE', 'KeyQ', 'KeyM', 'KeyR', 'Escape', 'Enter', 'Tab',
 ]);
 const DEAD = 0.15;
 /** standard-mapping button indices */
-const PAD = { A: 0, X: 2, Y: 3, LT: 6, RT: 7, VIEW: 8, MENU: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const PAD = { A: 0, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
 /** a radial deadzone, rescaled so the stick still reaches 1 at the rim */
 function radial(x: number, y: number): [number, number] {
@@ -115,6 +115,7 @@ export class Input {
     let my = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
     let boost = k('ShiftLeft', 'ShiftRight'), brake = k('KeyS', 'ArrowDown'), jump = k('Space') || e.has('Space');
     let throttle = k('KeyW', 'ArrowUp') ? 1 : 0, brakeAmt = brake ? 1 : 0;
+    s.trick = e.has('KeyJ') ? 'spin' : e.has('KeyK') ? 'flip' : undefined;
     let interact = e.has('KeyF') || e.has('KeyE') || e.has('Enter'), sw = e.has('KeyQ') || e.has('Tab');
     let map = e.has('KeyM'), back = e.has('Escape'), reset = e.has('KeyR');
     let lx = this.lookAcc[0], ly = this.lookAcc[1];
@@ -143,6 +144,8 @@ export class Input {
       brakeAmt = Math.max(brakeAmt, lt > 0.05 ? lt : 0);
       brake ||= lt > 0.3;
       jump ||= b(PAD.A);
+      if (edge(PAD.LB)) s.trick = 'spin';
+      if (edge(PAD.RB)) s.trick = 'flip';
       interact ||= edge(PAD.X);
       sw ||= edge(PAD.Y);
       map ||= edge(PAD.VIEW);

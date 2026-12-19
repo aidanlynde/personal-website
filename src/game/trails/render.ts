@@ -3,6 +3,7 @@
 // a flag with a beacon over every checkpoint. All of it lives in one group under world.gameLayer; Game shows it only
 // outside tour mode. Ribbons are cut into 512 m chunks and re-draped a few at a time around the player, so they
 // follow the play terrain as its finer chunks stream in.
+import { JUMPS } from '../jumps';
 import * as THREE from 'three';
 import type { Osm } from '../../journey/osm';
 import type { Checkpoint, GameData, Lift, Obstacles, Season, Vec3 } from '../types';
@@ -183,7 +184,7 @@ class Markers {
   readonly mesh: THREE.InstancedMesh;
   private state: THREE.InstancedBufferAttribute;
   private o = new THREE.Object3D();
-  constructor(geo: THREE.BufferGeometry, mat: THREE.ShaderMaterial, readonly items: Placed[]) {
+  constructor(geo: THREE.BufferGeometry, mat: THREE.ShaderMaterial, readonly items: Placed[], private fitDeck = false) {
     this.state = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, items.length) * 2), 2);
     geo.setAttribute('aState', this.state);
     this.mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, items.length));
@@ -195,6 +196,16 @@ class Markers {
   drape(ground: HeightFn) {
     this.items.forEach((it, i) => {
       this.o.position.set(it.x, ground(it.x, it.z), it.z); this.o.rotation.set(0, it.rot, 0); this.o.updateMatrix();
+      if (this.fitDeck) {
+        // Fit the deck to the hillside without tilting the two vertical poles.
+        const m = this.o.matrix.elements;
+        const sample = (x: number, z: number) => ground(it.x + m[0]*x + m[8]*z, it.z + m[2]*x + m[10]*z);
+        m[1] = (sample(3, 1.5) - sample(-3, 1.5)) / 6;
+        m[9] = (sample(0, 3) - m[13]) / 3;
+        for (let x = -3; x <= 3; x += 1.5) for (let z = 0; z <= 3; z += 1.5) {
+          m[13] = Math.max(m[13], sample(x, z) - m[1]*x - m[9]*z);
+        }
+      }
       this.mesh.setMatrixAt(i, this.o.matrix);
     });
     this.mesh.instanceMatrix.needsUpdate = true;
@@ -320,6 +331,15 @@ export class TrailsLayer {
       { x: 21, z: -27, rot: 0, state: [1, 1] },
       { x: 29, z: -48, rot: 0, state: [1, 1] },
     ]));
+    const pad: [THREE.BufferGeometry, number][] = [
+      [new THREE.BoxGeometry(6, .6, 3).translate(0, -.18, 1.5), 0],
+    ];
+    for (const side of [-1, 1]) {
+      pad.push([post(1.6).translate(side * 3, 0, 0), 0],
+        [new THREE.BoxGeometry(.35, .6, .15).translate(side * 3, 1.4, 0), 2]);
+      for (const z of [1, 2.1]) pad.push([new THREE.BoxGeometry(2.4, .04, .3).rotateY(-side * .32).translate(side * 1.1, .14, z), 3]);
+    }
+    this.markers.push(new Markers(merge(pad), this.markMat, JUMPS.map(({ x, z, yaw }) => ({ x, z, rot: -yaw, state: [1, 1] })), true));
     flags.push({ x: SHORE.x, z: SHORE.z, rot: -1.2, state: [0, 0] });
     this.flags = new Markers(flagShape(), this.markMat, flags);
     this.markers.push(this.flags);

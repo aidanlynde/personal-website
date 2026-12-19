@@ -107,6 +107,7 @@ export interface Obstacles {
 // ---------------------------------------------------------------- input
 
 export type InputState = {
+  trick?: 'spin' | 'flip';
   /** stick or WASD: x right, y forward, each -1..1 */
   move: Vec2;
   /** held: run / tuck / speed bar */
@@ -128,6 +129,7 @@ export type InputState = {
 
 /** Everything the avatar needs to draw and animate the player this frame. */
 export type AvatarPose = {
+  flip?: number; spin?: number;
   activity: Activity;
   /** contact point: feet, wheels or ski base (glide: the pilot's harness) */
   pos: Vec3;
@@ -157,7 +159,7 @@ export type AvatarPose = {
 };
 
 /** An interaction the HUD offers ("F  Ride Matterhorn Express to Schwarzsee"). */
-export type Prompt = { key: 'F' | 'Q' | 'M' | 'Space'; label: string };
+export type Prompt = { key: 'J / K' | 'F' | 'Q' | 'M' | 'Space'; label: string };
 
 export type PlayerState = {
   activity: Activity;

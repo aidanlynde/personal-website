@@ -132,7 +132,11 @@ export class Avatar {
     // ---- the player's group: at the contact point, facing the heading
     const g = this.me.group;
     g.position.set(P.pos[0], P.pos[1], P.pos[2]);
-    g.rotation.set(0, -P.yaw, 0);
+    g.rotation.set(P.flip ?? 0, -P.yaw + (P.spin ?? 0), 0, 'YXZ');
+    if (P.flip) {
+      g.position.y += 1;
+      g.position.sub(this.v.set(0, 1, 0).applyQuaternion(g.quaternion));
+    }
     g.updateMatrixWorld();
 
     // ---- the bike first: the rider's hands and feet go to its grips and pedals
@@ -286,7 +290,7 @@ export class Avatar {
     for (const a of ACTS) { rx += SHADOW[a][0] * this.w[a]; rz += SHADOW[a][1] * this.w[a]; }
     const k = 0.48 * (1 - sm(0.2, this.w.glide > 0.5 ? 22 : 7, h)) * (1 - this.w.lift) * (1 - this.w.climb * 0.4);
     sh.k.value = k;
-    sh.mesh.visible = k > 0.02;
+    sh.mesh.visible = !P.flip && k > 0.02;
     if (!sh.mesh.visible) return;
     const grow = 1 + h * 0.06;
     // a tumble throws the body off its root: follow the hips over the slope plane so it lands on its shadow

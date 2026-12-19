@@ -8,8 +8,8 @@ const K = ({ k }: { k: string }) => <kbd className={styles.key}>{k}</kbd>;
 
 const ACTS: { a: Activity; name: string; keys: [string, string][]; season?: Season }[] = [
   { a: 'foot', name: 'On foot', keys: [['W A S D', 'walk'], ['Shift', 'run'], ['Space', 'hop']] },
-  { a: 'bike', name: 'Bike', season: 'summer', keys: [['W', 'pedal'], ['S', 'brake'], ['A D', 'steer'], ['Shift', 'tuck'], ['Space', 'bunny hop']] },
-  { a: 'ski', name: 'Ski', season: 'winter', keys: [['A D', 'carve'], ['S', 'skid, stop'], ['Shift', 'tuck'], ['W', 'skate'], ['Space', 'hop']] },
+  { a: 'bike', name: 'Bike', season: 'summer', keys: [['W', 'pedal'], ['S', 'brake'], ['A D', 'steer'], ['Shift', 'tuck'], ['Space', 'bunny hop'], ['J / K', '360 / backflip in air']] },
+  { a: 'ski', name: 'Ski', season: 'winter', keys: [['A D', 'carve'], ['S', 'skid, stop'], ['Shift', 'tuck'], ['W', 'skate'], ['Space', 'hop'], ['J / K', '360 / backflip in air']] },
   { a: 'glide', name: 'Paraglide', keys: [['A D', 'bank'], ['W', 'accelerate'], ['Shift', 'dive'], ['S', 'flare'], ['F', 'skydive / deploy'], ['Q', 'equip for landing']] },
   { a: 'climb', name: 'Climb', keys: [['W S', 'up, down'], ['Shift', 'faster']] },
   { a: 'lift', name: 'Lift', keys: [['Space', 'skip ahead']] },
@@ -46,7 +46,7 @@ export default function Controls({ activity, season, onClose }: { activity: Acti
           </tbody>
         </table>
       </div>
-      <p className={styles.helpPad}>Gamepad: left stick moves · RT pedal / speed bar · LT brake · A hop · X interact · Y switch · View map · Menu back · right stick looks.</p>
+      <p className={styles.helpPad}>Gamepad: left stick moves · RT pedal / speed bar · LT brake · A hop · LB/RB tricks · X interact · Y switch · View map · Menu back · right stick looks.</p>
     </section>
   );
 }
