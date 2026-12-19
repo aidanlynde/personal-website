@@ -189,11 +189,13 @@ export class Player {
     if (inp.interact && this.actions[0]) { this.actions[0].run(); this.look(w); }
     if (inp.switchActivity) {
       const sport = w.season === 'winter' ? 'ski' : 'bike';
-      if (s.activity === 'foot') { if (s.can[sport]) this.become(sport); }
+      if (s.activity === 'glide' && this.wing && this.wing.launch <= 0) this.become(sport);
+      else if (s.activity === 'foot') { if (s.can[sport]) this.become(sport); }
       else if (s.can.foot) this.become('foot');
     }
     if (inp.reset && s.activity !== 'lift') this.respawn(w);
     // the season toggled while riding swaps the bike for skis (or back); riding onto snow in summer gets you off
+    if (!this.k.grounded) return;
     if (s.activity === 'bike' && (w.season === 'winter' || this.k.pos[1] > SNOW_Y || SNOW.has(this.here.surf))) this.become(this.allowed('ski', w) ? 'ski' : 'foot');
     else if (s.activity === 'ski' && w.season === 'summer') this.become(this.allowed('bike', w) ? 'bike' : 'foot');
   }
@@ -235,6 +237,24 @@ export class Player {
     k.yawRate = 0;
     this.prev = [...k.pos];
     this.prevYaw = k.yaw;
+  }
+
+  launchSummit(w: World3) {
+    this.startGlide(null, w);
+    this.k.pos[1] += 24;
+    this.prev = [...this.k.pos];
+    this.prevYaw = this.k.yaw;
+    this.deploy();
+    this.look(w);
+    this.publish();
+  }
+
+  private deploy() {
+    const k = this.k;
+    this.state.activity = 'glide';
+    this.wing = { ...newWing(), launch: 0, V: Math.max(12, Math.hypot(k.vel[0], k.vel[2])), open: 1 };
+    k.grounded = false;
+    k.hopping = false;
   }
 
   private startGlide(yaw: number | null, w: World3) {
@@ -335,13 +355,24 @@ export class Player {
       }
     }
     if (act === 'climb' && this.climb?.atTop) acts.push({ kind: 'glide', dist: 0, prompt: { key: 'F', label: 'Launch paraglider' }, run: () => this.startGlide(null, w) });
+    const airborne = this.crash <= 0 && act === 'glide' && this.wing && this.wing.launch <= 0;
+    if (airborne && this.wing) {
+      const wing = this.wing;
+      acts.push({ kind: 'glide', dist: 0, prompt: { key: 'F', label: wing.diving ? 'Deploy wing' : 'Skydive · Shift to dive' }, run: () => {
+        wing.diving = !wing.diving;
+        wing.open = wing.diving ? 0 : 1;
+        wing.grace = 0;
+      } });
+    } else if ((act === 'bike' || act === 'ski') && !k.grounded && this.crash <= 0 && k.pos[1] - w.ground.groundAt(x, z) > 3) {
+      acts.push({ kind: 'glide', dist: 0, prompt: { key: 'F', label: 'Deploy wing' }, run: () => this.deploy() });
+    }
     acts.sort((p, q) => p.dist - q.dist);
     this.actions = acts;
     s.prompt = act === 'lift' ? { key: 'Space', label: 'Skip ahead' } : acts[0]?.prompt ?? null;
     s.can = {
       foot: free || (act === 'climb' && !!this.climb?.atTop),
-      bike: free && this.allowed('bike', w),
-      ski: free && this.allowed('ski', w),
+      bike: !!airborne || free && this.allowed('bike', w),
+      ski: !!airborne || free && this.allowed('ski', w),
       lift: acts.some((p) => p.kind === 'lift'),
       climb: acts.some((p) => p.kind === 'climb'),
       glide: acts.some((p) => p.kind === 'glide'),

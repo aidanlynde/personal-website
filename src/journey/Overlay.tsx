@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CHAPTERS, PERSON } from './chapters';
 import { layout } from './progress';
 import { AboutCard, Clock, ProjectsCard, SummitCards, ToolsCard, TravelCard, VideosCard } from './cards';
+import { commands } from '@/game/store';
 import ExploreEntry, { scrollToChapter, useDesktop } from '@/game/ui/ExploreEntry';
 import styles from './overlay.module.css';
 
@@ -288,7 +289,7 @@ export default function Overlay() {
             <p className={styles.meta}><span className={styles.chip}>09</span><span className={styles.chip}>Matterhorn · 4 478 m</span></p>
             <h2 className={styles.display} data-tone="light">Summit</h2>
           </div>
-          {desktop && <button className={styles.play} type="button" onClick={() => root.current?.querySelector<HTMLButtonElement>('[data-explore]')?.click()}>Play the game ↗</button>}
+          {desktop && <button className={styles.play} type="button" onClick={() => commands.send({ type: 'enter', fly: true })}>Play the game · Fly down ↗</button>}
           <SummitCards />
         </div>
       ))}

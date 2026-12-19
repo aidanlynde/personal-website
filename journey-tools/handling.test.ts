@@ -167,3 +167,26 @@ for (const activity of ['bike', 'ski'] as const) {
     assert.ok(p.state.speed < 0.2);
   });
 }
+
+test('summit launch, cut, redeploy, equip skis and reopen in one descent', () => {
+  const p = new Player();
+  const w: World3 = { ...flat, season: 'winter' };
+  p.spawn([0, 0, 0], 0, w);
+  p.launchSummit(w);
+  const press = (action: Partial<InputState>) => p.update(1 / 60, { ...idle, ...action }, w);
+  for (let i = 0; i < 60; i++) press({ move: [0, 1] });
+  assert.ok(p.state.speed > 26);
+  press({ interact: true });
+  assert.equal(p.state.pose.wing?.open, 0);
+  for (let i = 0; i < 30; i++) press({});
+  assert.ok(p.state.vel[1] < -10);
+  press({ interact: true });
+  assert.equal(p.state.pose.wing?.open, 1);
+  const speed = p.state.speed;
+  press({ switchActivity: true });
+  assert.equal(p.state.activity, 'ski');
+  assert.ok(Math.abs(p.state.speed - speed) < 1);
+  press({ interact: true });
+  assert.equal(p.state.activity, 'glide');
+  assert.ok(!p.state.grounded);
+});

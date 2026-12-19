@@ -145,8 +145,8 @@ function Hud() {
   if (run) return <RunHud run={run} />;
   const sport: Activity = season === 'winter' ? 'ski' : 'bike';
   const ride = activity === 'glide' || activity === 'climb' || activity === 'lift';
-  const qTarget: Activity | null = activity === 'foot' ? sport : activity === sport ? 'foot' : null;
-  const chips: Activity[] = ['foot', sport];
+  const qTarget: Activity | null = activity === 'foot' || activity === 'glide' ? sport : activity === sport ? 'foot' : null;
+  const chips: Activity[] = activity === 'glide' ? ['ski', 'bike'] : ['foot', sport];
   const setActivity = (a: Activity) => commands.send({ type: 'activity', activity: a });
   const openMap = () => commands.send({ type: 'map', open: !gameStore.get().mapOpen });
 

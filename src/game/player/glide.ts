@@ -1,4 +1,4 @@
-// Paragliding: a game-tuned wing (trim 37 km/h, min sink 1.1 m/s at 30, stall ~24, speed bar to 50; glide ~7),
+// Paragliding: a game-tuned wing (cruise, dive, freefall and flare),
 // bank that follows the controls with a pendulum lag, sink growing in turns, a constant SW wind, ridge lift on
 // windward slopes and a handful of thermals over sunny slopes. Flare with S near the ground; touch down gently and
 // walk away, harder and you tumble (no damage). Terrain and trees cannot be flown through.
@@ -68,7 +68,7 @@ export function air(x: number, y: number, z: number, g: Ground, season: Season):
 /** Vertical air speed at a point (m/s, + up), for anyone who wants to show it. */
 export const airAt = (x: number, y: number, z: number, g: Ground, season: Season) => air(x, y, z, g, season).w;
 
-export const TRIM = 37 / 3.6, MIN_SINK_V = 30 / 3.6, STALL = 24 / 3.6, BAR = 50 / 3.6;
+export const TRIM = 21, MIN_SINK_V = 9, STALL = 6, BAR = 40;
 /** seconds to inflate the wing and run off */
 export const LAUNCH = 1.4;
 
@@ -81,12 +81,13 @@ export function sinkAt(V: number) {
 
 export type Wing = {
   /** airspeed, m/s; bank, radians; how open the canopy is 0..1 */
+  diving: boolean;
   V: number; bank: number; open: number;
   /** seconds of inflation left, then a moment of grace where the ground only lifts you (still running) */
   launch: number; grace: number;
   brakeL: number; brakeR: number;
 };
-export const newWing = (): Wing => ({ V: 0, bank: 0, open: 0, launch: LAUNCH, grace: 0, brakeL: 0, brakeR: 0 });
+export const newWing = (): Wing => ({ diving: false, V: 0, bank: 0, open: 0, launch: LAUNCH, grace: 0, brakeL: 0, brakeR: 0 });
 
 export function stepGlide(k: Kin, wg: Wing, h: number, c: Ctx): Outcome {
   const { w, inp } = c, g = w.ground;
@@ -115,24 +116,21 @@ export function stepGlide(k: Kin, wg: Wing, h: number, c: Ctx): Outcome {
   const agl = k.pos[1] - Math.max(g.groundAt(k.pos[0], k.pos[2]), roofHere ?? -Infinity);
 
   // airspeed: trim, speed bar, brakes; the flare (brakes near the ground) slows the wing faster and deeper
-  const flare = k.brake > 0.5 && agl < 8;
-  const Vt = k.brake > 0.02 ? lerp(TRIM, flare ? 5.2 : 7.2, k.brake) : lerp(TRIM, BAR, bar);
-  const V0 = wg.V;
-  wg.V += (Vt - wg.V) * ease(h, flare ? 0.7 : 1.3);
-  wg.V = Math.max(wg.V, flare ? 5 : STALL);
-  const dVdt = (wg.V - V0) / h;
-  // bank follows the input with the pendulum's ~0.6 s lag; turn rate g tan(bank) / V; sink x n^1.5. A turn on the
-  // speed bar winds up into a spiral dive (~63 deg, ~8 m/s down): the summit is 1.9 km above the valley at glide 7
-  wg.bank += (k.steer * (0.75 + 0.35 * bar) - wg.bank) * ease(h, 0.32);
-  const n = 1 / Math.max(0.3, Math.cos(wg.bank));
-  const omega = (G * Math.tan(wg.bank)) / Math.max(4, wg.V);
+  const flare = k.brake > 0.5 && agl < 16;
+  const dive = wg.diving;
+  const target = dive ? 24 + bar * 15 : lerp(lerp(TRIM, BAR, bar), flare ? 5.2 : 9, k.brake);
+  wg.V += (target - wg.V) * ease(h, flare ? 0.32 : 0.74);
+  wg.bank += (k.steer * (0.85 + 0.24 * bar) - wg.bank) * ease(h, 0.19);
+  const omega = G * Math.tan(wg.bank) / clamp(wg.V, 9, 18);
   k.yaw = wrap(k.yaw + omega * h);
   k.yawRate = omega;
-  // vertical: the polar, the energy traded by speeding up or slowing down (that is the flare), and the air itself
   const a = air(k.pos[0], k.pos[1], k.pos[2], g, w.season);
-  // in the flare the wing flies below its stall speed on ground effect and the round-out: it does not drop out
-  const vy = -(flare ? Math.min(sinkAt(wg.V), 1.6) : sinkAt(wg.V)) * n ** 1.5 - (0.85 * wg.V * dVdt) / G + a.w;
-  k.vel[1] += (vy - k.vel[1]) * ease(h, 0.35);
+  // Shift trades height for a steep approach. Cutting the wing leaves gravity
+  // in charge until the player redeploys it. Flaring never adds energy.
+  const sink = sinkAt(wg.V) + Math.abs(wg.bank) * 4 + (inp.boost ? 22 : bar * 4);
+  const vy = flare ? -1.1 : a.w - sink;
+  if (dive) k.vel[1] = Math.max(-62, k.vel[1] - G * h);
+  else k.vel[1] += (vy - k.vel[1]) * ease(h, flare ? 0.13 : 0.32);
   const f = forward(k.yaw);
   k.vel[0] = f[0] * wg.V + a.wind[0];
   k.vel[2] = f[2] * wg.V + a.wind[2];
@@ -150,18 +148,18 @@ export function stepGlide(k: Kin, wg: Wing, h: number, c: Ctx): Outcome {
   // the ground (or a roof): a gentle touchdown puts you on your feet, a hard one tumbles you
   const floor = roof !== null ? Math.max(gy, roof) : gy;
   if (k.pos[1] <= floor) {
-    if (wg.grace > 0) { k.pos[1] = floor + 0.05; k.vel[1] = Math.max(0, k.vel[1]); }
+    if (wg.grace > 0 && !dive) { k.pos[1] = floor + 0.05; k.vel[1] = Math.max(0, k.vel[1]); }
     else {
       const [gx, gz] = grad(g, k.pos[0], k.pos[2]);
       const impact = (gx * k.vel[0] + gz * k.vel[2] - k.vel[1]) / Math.sqrt(1 + gx * gx + gz * gz);
       k.pos[1] = floor;
       k.grounded = true;
-      return impact < 2 && Math.hypot(k.vel[0], k.vel[2]) < 8.5 ? 'land' : 'crash';
+      return !dive && impact < 3 && Math.hypot(k.vel[0], k.vel[2]) < 8.5 ? 'land' : 'crash';
     }
   }
   // pose: the pilot swings with the wing, nose down on the bar, back on the brakes
   k.roll += (wg.bank * 0.9 - k.roll) * ease(h, 0.1);
-  k.pitch += (-0.15 * bar + 0.2 * k.brake - k.pitch) * ease(h, 0.3);
+  k.pitch += ((dive ? -1.25 : -0.15 * bar + 0.2 * k.brake) - k.pitch) * ease(h, 0.3);
   k.crouch = 0.3 * k.brake;
   k.phase += h * 1.5;
   return undefined;

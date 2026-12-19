@@ -31,7 +31,7 @@ const ARMS: Record<Activity, { back: number; up: number; aim: number; top: numbe
   foot: { back: 5, up: 2, aim: 1.4, top: 7 },
   bike: { back: 5, up: 1.8, aim: 1.1, top: 17 },
   ski: { back: 6, up: 2.2, aim: 1.1, top: 22 },
-  glide: { back: 12, up: 4.6, aim: 3.4, top: 16 },
+  glide: { back: 12, up: 5.6, aim: 3.4, top: 40 },
   climb: { back: 10, up: 3, aim: 1.2, top: Infinity },
   lift: { back: 26, up: 4, aim: 0, top: Infinity },
 };
@@ -154,7 +154,8 @@ export class ChaseCamera {
         w.roll = pose.roll * 0.12;
         break;
       case 'glide':
-        w.yaw = p.yaw; w.yawHalf = 0.22;
+        w.yaw = p.yaw; w.yawHalf = 0.14;
+        w.pitch += clamp(-v[1] / 65, 0, 0.85);
         w.roll = (pose.wing?.bank ?? 0) * 0.3;
         w.near = 0.5;
         break;

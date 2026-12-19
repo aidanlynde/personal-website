@@ -74,11 +74,11 @@ export class Game {
   private w3(time: number): World3 { return { ground: this.ground, trails: this.trails, obstacles: this.obstacles, season: this.season(), time, camYaw: this.camera.yaw }; }
 
   /** A visible chapter has a designated checkpoint. Between chapters, use the trail under the camera. */
-  enter(tour: CamState, time: number) {
+  enter(tour: CamState, time: number, fly = false) {
     if (this.mode !== 'tour') return;
     const chapter = this.onEnter?.();
-    const place = chapter === 'title' ? 'stellisee' : chapter;
-    const checkpoint = this.checkpoints.find(c => c.chapter === chapter || c.id === place);
+    const place = fly ? 'summit' : chapter === 'title' ? 'stellisee' : chapter;
+    const checkpoint = this.checkpoints.find(c => c.id === place || (!fly && c.chapter === chapter));
     this.destination = checkpoint?.id ?? null;
     this.cardAt = null;
     this.playSettled = false;
@@ -89,6 +89,10 @@ export class Game {
     const yaw = Math.hypot(d[0], d[2]) > 0.5 ? yawOf(d) : yawOf(tour.dir);
     const spawn = checkpoint ? this.openSpawn(checkpoint.spawn.pos, checkpoint.spawn.yaw) : { pos: p, yaw };
     this.player.spawn(spawn.pos, spawn.yaw, this.w3(time));
+    if (fly && checkpoint?.id === 'summit') {
+      this.destination = null;
+      this.player.launchSummit(this.w3(time));
+    }
     this.camera.snap(this.player.state, this.ground);
     const distance = Math.hypot(tour.pos[0] - spawn.pos[0], tour.pos[2] - spawn.pos[2]);
     this.remote = distance > 350;
@@ -206,7 +210,7 @@ export class Game {
     for (const c of commands.drain()) {
       const ui = gameStore.get();
       if (c.type === 'prefetch') this.trailsInit();
-      else if (c.type === 'enter') this.enter(tour(), time);
+      else if (c.type === 'enter') this.enter(tour(), time, c.fly);
       else if (this.run) {
         if (c.type === 'quitRun') this.quitRun();
         else if (c.type === 'restart') this.startRun(true);
@@ -392,7 +396,7 @@ export class Game {
     const ps = this.player.state, p = ps.pos;
     this.play.update(p[0], p[2]);
     const settled = this.play.settledAt(p[0], p[2]);
-    if (settled && !this.playSettled && (this.mode === 'entering' || this.hop || (gameStore.get().card && ps.activity === 'foot' && ps.speed === 0))) this.player.spawn(p, ps.yaw, this.w3(time), ps.activity);
+    if (settled && !this.playSettled && ps.activity !== 'glide' && (this.mode === 'entering' || this.hop || (gameStore.get().card && ps.activity === 'foot' && ps.speed === 0))) this.player.spawn(p, ps.yaw, this.w3(time), ps.activity);
     this.playSettled = settled;
   }
   // ---- end play terrain

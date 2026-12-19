@@ -56,7 +56,7 @@ export const live = {
  */
 export type Command =
   | { type: 'run' | 'restart' | 'quitRun' | 'toggleRun' }
-  | { type: 'enter' }
+  | { type: 'enter'; fly?: boolean }
   /** a hint that Explore is about to be used (hover / focus on its button): start loading the game's data */
   | { type: 'prefetch' }
   | { type: 'leave'; chapter?: string }

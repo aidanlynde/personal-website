@@ -141,3 +141,8 @@ Run local ESLint on touched TS/TSX paths. Run npm run build before release with 
 ### Terrain streaming
 
 - Split summit geometry and normal generation into batches and refit only the affected outer terrain. Production reload at 1294×1087 recorded 8.3 / 10.4 / 83.8 ms. Still a visible opening spike. This is a single warm sample, so repeat cold and warm runs before drawing conclusions.
+
+### Summit flight
+
+- Play at the summit launches into flight. E keeps the checkpoint reader. Fixed a production bug where terrain refinement reset the flying player to foot and opened Contact instead. F cuts or redeploys the wing, Q equips seasonal gear, HUD selects either sport in flight. W accelerates, Shift dives, S flares.
+- Verified in production on port 3104. Cut, redeployed, switched gear and deployed again. Shift+W descended 107 m in 4.2 seconds at up to 131 km/h horizontal speed. Esc returned to Tour. Opening 8.3 / 9.9 / 87.3 ms, launch 8.2 / 12.6 / 60.1 ms, sustained dive 8.3 / 9.1 / 9.6 ms. 23 tests passed.
