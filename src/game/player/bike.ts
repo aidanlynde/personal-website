@@ -33,10 +33,10 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
   if (k.grounded) {
     // along the bike: gravity and pedalling, then the losses, which can only slow you (never push you back)
     const sprint = inp.boost && pedal > 0;
-    const push = pedal * (sprint ? 6.1 : 4.6) * clamp(1 - Math.max(0, vf) / (sprint ? 14 : 11), 0, 1);
+    const push = pedal * (sprint ? 9.2 : 6.6) * clamp(1 - Math.max(0, vf) / (sprint ? 25 : 19), 0, 1);
     vf += (-G * (gx * f[0] + gz * f[2]) / L2 + push) * h;
     const kd = inp.boost && pedal === 0 ? DRAG_TUCK : DRAG;
-    const loss = (crr * G * cn + kd * vf * vf + k.brake * 0.98 * mu * G * cn) * h;
+    const loss = (crr * G * cn + kd * vf * vf + k.brake * 1.48 * mu * G * cn) * h;
     vf = Math.abs(vf) <= loss ? 0 : vf - Math.sign(vf) * loss;
     // across: side-slope gravity against the tyres' grip; more than the grip and you drift
     vr += (-G * (gx * r[0] + gz * r[2]) / L2) * h;
@@ -44,7 +44,7 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
     vr = Math.abs(vr) <= grip ? 0 : vr - Math.sign(vr) * grip;
     // steering: yaw rate up to what the grip holds at this speed (a little past it with the rear brake on: skids)
     const v = Math.abs(vf);
-    const cap = Math.min(OMEGA_MAX, (mu * G * (1.28 + k.brake * 0.18)) / Math.max(v, 0.5));
+    const cap = Math.min(OMEGA_MAX, (mu * G * (1.28 + 0.79 * clamp((v - 4) / 6, 0, 1) + k.brake * 0.18)) / Math.max(v, 0.5));
     const omega = k.steer * cap * (vf < -0.2 ? -1 : 1) * clamp(0.3 + v, 0, 1);
     k.yaw = wrap(k.yaw + omega * h);
     k.yawRate = omega;
@@ -58,7 +58,7 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
     k.yawRate = k.steer * 2;
     k.yaw = wrap(k.yaw + k.yawRate * h);
   }
-  if (c.hop && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + 3.4; k.hopping = true; k.grounded = false; }
+  if (c.hop && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + 4.8; k.hopping = true; k.grounded = false; }
 
   k.pos[0] += k.vel[0] * h; k.pos[2] += k.vel[2] * h;
   // head-on into a wall or a trunk over ~4 m/s is a crash; a glancing blow slides along it

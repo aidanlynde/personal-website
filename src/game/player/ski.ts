@@ -15,7 +15,7 @@ const SNOW: Partial<Record<Surface, [number, number, number]>> = {
 export const skiSurface = (s: Surface) => SNOW[s] ?? [0.09, 0.004, 0.35];
 
 /** drag k (1/m) = drag area (0.6 m^2 upright, 0.25 tucked) x 0.01 */
-const DRAG = 0.006, DRAG_TUCK = 0.0025;
+const DRAG = 0.004, DRAG_TUCK = 0.002;
 
 /** lateral grip, in g, by the skis' angle to the travel: an edge holds, lets go past ~6 deg, full skid by 11 */
 function edgeGrip(a: number) {
@@ -66,19 +66,21 @@ export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
     const along = gx * f[0] + gz * f[2];
     vf += (-G * along / L2) * h;
     // A skate push must overcome static drag on flat snow, including the hut apron.
-    if (skate && k.brake < 0.3 && Math.abs(along) < 0.22 && vf > -0.5 && vf < 4) {
-      vf += (2.6 + mu * G * cn) * h;
+    if (skate && k.brake < 0.3 && vf > -0.5) {
+      const push = (tuck ? 8 : 6.4) * clamp(1 - Math.max(0, vf) / (tuck ? 24 : 18), 0, 1);
+      const grade = 1 - smooth(0.2, 0.65, along);
+      vf += (push + mu * G * cn * clamp(1 - Math.abs(vf) / 10, 0, 1)) * grade * h;
       k.phase += h * 2 * Math.PI * 1.1;
     }
     const kd = (tuck ? DRAG_TUCK : DRAG) + powder;
-    const plough = k.brake > 0.3 && sp <= 1.2 ? 2 : 0;
+    const plough = k.brake * (sp <= 1.2 ? 5 : 3);
     const loss = (mu * G * cn + kd * vf * vf + plough) * h;
     vf = Math.abs(vf) <= loss ? 0 : vf - Math.sign(vf) * loss;
     // across: side-slope gravity against the edges
     // (the angle is the motion's, before the side-slope pull: standing across a slope, the edges hold)
     const ang = sp < 0.5 ? 0 : Math.atan2(Math.abs(vr), Math.abs(vf) + 1e-3);
     vr += (-G * (gx * r[0] + gz * r[2]) / L2) * h;
-    const cap = (edgeGrip(ang) * G * cn + kd * vr * vr) * h;
+    const cap = ((edgeGrip(ang) + 0.36 * k.brake) * G * cn + kd * vr * vr) * h;
     vr = Math.abs(vr) <= cap ? 0 : vr - Math.sign(vr) * cap;
     k.vel[0] = vf * f[0] + vr * r[0];
     k.vel[2] = vf * f[2] + vr * r[2];
@@ -89,7 +91,7 @@ export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
     k.yawRate = k.steer * 2.5;
     k.yaw = wrap(k.yaw + k.yawRate * h);
   }
-  if (c.hop && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + 3.0; k.hopping = true; k.grounded = false; }
+  if (c.hop && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + 4.9; k.hopping = true; k.grounded = false; }
 
   k.pos[0] += k.vel[0] * h; k.pos[2] += k.vel[2] * h;
   if (collide(k, w, 0.45) > 5) return 'crash';

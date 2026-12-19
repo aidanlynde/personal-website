@@ -147,3 +147,23 @@ test('a reader interrupts only a first discovery at walking pace', () => {
   assert.equal(shouldAutoRead('hut', seen, { ...walker, grounded: false }), false);
   assert.equal(shouldAutoRead('hut', seen, { ...walker, activity: 'bike' }), false);
 });
+
+for (const activity of ['bike', 'ski'] as const) {
+  test(activity + ' sustains speed on flats, clears a hop and brakes', () => {
+    const w: World3 = { ...flat, season: activity === 'ski' ? 'winter' : 'summer' };
+    const p = new Player();
+    p.spawn([0, 0, 0], 0, w, activity);
+    const push: InputState = { ...idle, move: [0, 1] };
+    for (let i = 0; i < 360; i++) p.update(1 / 60, push, w);
+    console.log(activity, 'flat km/h', p.state.speed * 3.6);
+    assert.ok(p.state.speed > 10);
+    let height = 0;
+    for (let i = 0; i < 90; i++) {
+      p.update(1 / 60, { ...idle, jump: i === 0 }, w);
+      height = Math.max(p.state.pos[1], height);
+    }
+    assert.ok(height > 1 && p.state.grounded && !p.state.pose.crash);
+    for (let i = 0; i < 130; i++) p.update(1 / 60, { ...idle, brake: true }, w);
+    assert.ok(p.state.speed < 0.2);
+  });
+}
