@@ -1,0 +1,855 @@
+/* Explore mode's HUD, in the tour's language: the print's paper and ink only, monospace uppercase chips with a
+   hairline (like the season toggle), cards with registration ticks, nothing louder. The minimap and the map are the
+   print as a Swiss map (mapArt.ts). */
+
+.hud {
+  --ink: #15171b;
+  --paper: #e3e0d6;
+  --hair: rgba(21, 23, 27, 0.14);
+  --mono: var(--font-geist-mono), ui-monospace, 'SF Mono', Menlo, monospace;
+  --sans: var(--font-geist-sans), 'Helvetica Neue', Helvetica, sans-serif;
+  --gutter: clamp(16px, 3.2vw, 48px);
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  color: var(--ink);
+  font: 500 10px/1.2 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  animation: hudIn 0.2s var(--ease) both;
+  transition: opacity 0.3s var(--ease);
+}
+@keyframes hudIn {
+  from {
+    opacity: 0;
+  }
+}
+.hud p,
+.hud h2,
+.hud h3 {
+  color: inherit;
+}
+.hud kbd {
+  min-width: 9px;
+  padding: 1px 4px;
+  border: 1px solid currentColor;
+  font: inherit;
+  letter-spacing: 0;
+  text-align: center;
+  opacity: 0.6;
+}
+
+/* ------------------------------------------------------------------ chips and buttons */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px 5px 9px;
+  border: 1px solid var(--hair);
+  background: rgba(227, 224, 214, 0.94);
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.25s, color 0.25s;
+}
+.chip:hover,
+.chip:focus-visible {
+  background: var(--ink);
+  color: var(--paper);
+}
+.hud button:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 500 10.5px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.dash {
+  width: 22px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.4;
+}
+.diamond {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+  transform: rotate(45deg);
+}
+.diamondOn {
+  background: var(--ink);
+}
+
+/* ------------------------------------------------------------------ frame */
+.topLeft {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  top: calc(max(14px, env(safe-area-inset-top)) + 50px);
+  pointer-events: auto;
+}
+.right {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 38px);
+  right: calc(var(--gutter) + 14px);
+  width: 198px;
+  pointer-events: auto;
+}
+.minimap {
+  position: relative;
+  display: block;
+  box-sizing: content-box;
+  width: 196px;
+  height: 196px;
+  padding: 0;
+  border: 1px solid var(--hair);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 24px 50px -34px rgba(21, 23, 27, 0.5);
+  cursor: pointer;
+}
+.minimap canvas {
+  display: block;
+}
+.minimap::before,
+.help::before,
+.mapSide::before {
+  /* registration ticks at the corners, as on the tour's cards */
+  content: '';
+  position: absolute;
+  inset: -5px;
+  pointer-events: none;
+  background:
+    linear-gradient(currentColor, currentColor) left top / 9px 1px no-repeat,
+    linear-gradient(currentColor, currentColor) left top / 1px 9px no-repeat,
+    linear-gradient(currentColor, currentColor) right bottom / 9px 1px no-repeat,
+    linear-gradient(currentColor, currentColor) right bottom / 1px 9px no-repeat;
+  opacity: 0.45;
+}
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+}
+.speed {
+  white-space: nowrap;
+  padding: 3px 8px 4px;
+  background: rgba(227, 224, 214, 0.9);
+  font: 600 16px/1 var(--sans);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+}
+.unit {
+  font: 500 9.5px var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+.bottomLeft {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+.acts {
+  display: flex;
+  padding: 2px;
+  background: rgba(227, 224, 214, 0.94);
+  border: 1px solid var(--hair);
+}
+.act {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity 0.25s, background 0.25s, color 0.25s;
+}
+.act:hover:not(:disabled) {
+  opacity: 1;
+}
+.act:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+.actOn,
+.actOn:disabled {
+  background: var(--ink);
+  color: var(--paper);
+  opacity: 1;
+}
+.prompt {
+  position: absolute;
+  left: 50%;
+  bottom: max(64px, calc(env(safe-area-inset-bottom) + 52px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px 9px 10px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: rise 0.4s var(--ease) both;
+}
+.prompt[hidden] { display: none; }
+.prompt kbd {
+  padding: 2px 6px;
+  opacity: 1;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+/* ------------------------------------------------------------------ checkpoint card */
+.cardPanel {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(490px, calc(100vw - 44px));
+  max-height: calc(100dvh - 52px);
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+  overflow: visible;
+  pointer-events: auto;
+  cursor: auto;
+  animation: cardIn 0.28s var(--ease) both;
+}
+.cardPanel::backdrop {
+  background: rgba(21, 23, 27, 0.28);
+  backdrop-filter: blur(5px);
+  pointer-events: auto;
+}
+.cardWide {
+  width: min(730px, calc(100vw - 44px));
+}
+.start {
+  padding: 12px 16px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 11px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.start:hover {
+  background: #303c38;
+}
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0);
+  }
+}
+.cardBar {
+  justify-content: space-between;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cardWhere {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 9px;
+  background: rgba(227, 224, 214, 0.94);
+  border: 1px solid var(--hair);
+}
+.cardScroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  /* room for the card's registration ticks and shadow */
+  padding: 6px;
+  margin: -6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(21, 23, 27, 0.35) transparent;
+}
+/* the tour's card styles (overlay.module.css) expect the overlay's variables and type around them */
+.cardHost {
+  --ink: #15171b;
+  --paper: #e3e0d6;
+  --hair: rgba(21, 23, 27, 0.14);
+  --mono: var(--font-geist-mono), ui-monospace, 'SF Mono', Menlo, monospace;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  position: relative;
+  color: var(--ink);
+  font: 400 16px/normal var(--sans);
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: auto;
+}
+.cardHost p,
+.cardHost h2,
+.cardHost h3 {
+  color: inherit;
+}
+.cardHost article[class] {
+  width: 100%;
+  transform: none;
+}
+/* the game's build: lines arrive one after another as the card opens */
+.build {
+  animation: buildIn 0.3s var(--ease) both;
+  animation-delay: calc(0.03s + var(--i) * 0.035s);
+}
+@keyframes buildIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+}
+
+/* ------------------------------------------------------------------ controls card */
+.help {
+  max-height: calc(100dvh - 84px);
+  overflow-y: auto;
+  position: absolute;
+  left: 50%;
+  bottom: max(64px, calc(env(safe-area-inset-bottom) + 52px));
+  box-sizing: border-box;
+  width: min(660px, calc(100vw - 32px));
+  padding: 16px 20px;
+  border: 1px solid var(--hair);
+  background: rgba(227, 224, 214, 0.96);
+  box-shadow: 0 30px 70px -40px rgba(21, 23, 27, 0.45);
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: auto;
+  animation: rise 0.5s var(--ease) both;
+}
+.helpHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.helpGrid {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 18px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+.helpKeys {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.helpKeys li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.helpKeys li span,
+.helpActs td span {
+  font: 400 12.5px/1.3 var(--sans);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.key {
+  display: inline-block;
+  min-width: 14px;
+  padding: 2px 5px;
+  border: 1px solid var(--hair);
+  border-bottom-width: 2px;
+  background: rgba(255, 255, 255, 0.35);
+  font: 500 9.5px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-align: center;
+  white-space: nowrap;
+}
+.hud kbd.key {
+  opacity: 1;
+  border-color: rgba(21, 23, 27, 0.3);
+}
+.helpActs {
+  border-collapse: collapse;
+  align-self: start;
+}
+.helpActs th {
+  padding: 5px 12px 5px 0;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: baseline;
+  opacity: 0.55;
+}
+.helpActs td {
+  padding: 5px 0;
+}
+.helpActs td span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-right: 12px;
+}
+.helpActs tr + tr th,
+.helpActs tr + tr td {
+  border-top: 1px solid var(--hair);
+}
+.helpNow th {
+  opacity: 1;
+}
+.helpNow th::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  background: var(--ink);
+  transform: rotate(45deg) translateY(-1px);
+}
+.helpPad {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+  font: 400 11.5px/1.4 var(--sans);
+  letter-spacing: normal;
+  text-transform: none;
+  opacity: 0.65;
+}
+
+/* ------------------------------------------------------------------ the full map */
+.map {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: var(--paper);
+  pointer-events: auto;
+  outline: none;
+  cursor: auto;
+  animation: mapIn 0.35s var(--ease) both;
+}
+@keyframes mapIn {
+  from {
+    opacity: 0;
+  }
+}
+.mapCanvas {
+  position: absolute;
+  inset: 0;
+  /* its own stacking context: a highlighted marker never rises over the list or the tools */
+  z-index: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+.mapCanvas[data-dragging] {
+  cursor: grabbing;
+}
+.mapCanvas canvas {
+  display: block;
+}
+.mapWait {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  opacity: 0.55;
+}
+.marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.markerName {
+  pointer-events: none;
+  position: absolute;
+  left: 22px;
+  top: 4px;
+  padding: 3px 6px;
+  background: rgba(227, 224, 214, 0.92);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.markerHot {
+  z-index: 2;
+}
+.markerHot .markerName {
+  background: var(--ink);
+  color: var(--paper);
+}
+.markerTip {
+  pointer-events: none;
+  position: absolute;
+  left: 22px;
+  top: 28px;
+  display: none;
+  box-sizing: border-box;
+  width: 230px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  background: rgba(227, 224, 214, 0.97);
+  box-shadow: 0 20px 40px -28px rgba(21, 23, 27, 0.5);
+  font: 400 12.5px/1.4 var(--sans);
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+.markerHot .markerTip {
+  display: grid;
+  gap: 4px;
+}
+.markerPlace,
+.markerGo {
+  font: 500 9.5px/1.3 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.markerGo {
+  margin-top: 4px;
+  opacity: 1;
+}
+.mapSide {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 300px;
+  padding: 18px 18px 14px;
+  border: 1px solid var(--hair);
+  background: rgba(227, 224, 214, 0.96);
+  box-shadow: 0 30px 70px -40px rgba(21, 23, 27, 0.45);
+}
+.mapTitle {
+  margin: 14px 0 0;
+  font: 750 30px/0.98 var(--sans);
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+}
+.mapHint {
+  margin: 8px 0 0;
+  font: 400 13px/1.45 var(--sans);
+  letter-spacing: normal;
+  text-transform: none;
+  opacity: 0.72;
+}
+.mapList {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hair);
+}
+.mapList button {
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  grid-template-areas: 'd name meta' '. blurb blurb';
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  padding: 10px 4px 11px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+  cursor: pointer;
+  transition: padding 0.3s var(--ease), background 0.2s;
+}
+.mapList button:hover,
+.mapList .mapItemHot {
+  padding-left: 8px;
+  background: rgba(21, 23, 27, 0.045);
+}
+.mapList .diamond {
+  grid-area: d;
+}
+.itemName {
+  grid-area: name;
+  font: 650 15px/1.2 var(--sans);
+  letter-spacing: -0.015em;
+  text-transform: none;
+}
+.itemMeta {
+  grid-area: meta;
+  font-size: 9.5px;
+  opacity: 0.55;
+}
+.itemBlurb {
+  grid-area: blurb;
+  margin-top: 3px;
+  font: 400 12.5px/1.35 var(--sans);
+  letter-spacing: normal;
+  text-transform: none;
+  opacity: 0.72;
+}
+.mapCount {
+  margin: auto 0 0;
+  padding-top: 12px;
+  opacity: 0.55;
+}
+.mapTools {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.compass {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--hair);
+  border-radius: 50%;
+  background: rgba(227, 224, 214, 0.94);
+}
+.compass svg {
+  width: 34px;
+  height: 34px;
+}
+.compass span {
+  position: absolute;
+  top: -15px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.mapZoom {
+  position: absolute;
+  right: 16px;
+  top: 76px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--hair);
+  background: rgba(227, 224, 214, 0.94);
+}
+.mapZoom button {
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 500 15px/1 var(--mono);
+  cursor: pointer;
+}
+.mapZoom button + button {
+  border-top: 1px solid var(--hair);
+}
+.mapZoom button:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.mapFoot {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: rgba(227, 224, 214, 0.9);
+}
+.scaleBar {
+  height: 4px;
+  border: 1px solid var(--ink);
+  border-top: 0;
+}
+.legend {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  border: 1px solid var(--hair);
+  background: rgba(227, 224, 214, 0.94);
+  font-size: 9.5px;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.legend i {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+}
+.legend i.diamond {
+  width: 8px;
+  margin: 0 5px;
+}
+.lgPlayer {
+  height: 10px;
+  background: var(--ink);
+  clip-path: polygon(50% 0, 86% 100%, 50% 72%, 14% 100%);
+}
+.lgLine {
+  height: 3px;
+}
+.lgPath {
+  height: 0;
+  border-top: 1.5px dashed var(--ink);
+}
+.lgLift {
+  height: 7px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) center / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 4px, var(--ink) 4px 5px) center / 100% 7px no-repeat;
+}
+.lgWing {
+  height: 6px;
+  border-top: 1.5px solid var(--ink);
+  border-radius: 50% 50% 0 0;
+}
+.lgBound {
+  height: 0;
+  border-top: 1px dashed rgba(21, 23, 27, 0.6);
+}
+.attrib {
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud,
+  .hud * {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 1040px) {
+  .bottomLeft { bottom: 38px; }
+  .prompt { bottom: 82px; }
+}
+
+@media (max-width: 800px) {
+  .mapFoot { width: calc(100% - 352px); }
+  .attrib { text-align: right; }
+  .legend, .marker:not(.markerHot) .markerName { display: none; }
+  .right { transform: scale(0.76); transform-origin: top right; }
+}
+
+@media (max-width: 600px) {
+  .right { right: 14px; transform: scale(0.66); }
+  .helpGrid { grid-template-columns: 1fr; }
+  .mapSide { width: 242px; }
+  .mapFoot { width: calc(100% - 286px); }
+  .mapItemHot { padding-left: 4px; }
+  .prompt { max-width: 90vw; white-space: normal; }
+}
+
+.sections {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  padding: 4px;
+  background: var(--paper);
+}
+.sections button {
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 600 13px/1.2 var(--sans);
+  padding: 9px 2px;
+}
+.sections button:hover { background: var(--hair); }
+.sections button[aria-current] { background: var(--ink); color: var(--paper); }
+@media (max-width: 480px) {
+  .sections { grid-template-columns: repeat(3, 1fr); }
+  .cardBar { flex-wrap: wrap; }
+}
+
+.walk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 11px;
+  padding-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.walk button { padding-inline: 6px; }
+
+.mapModes { display: flex; gap: 6px; margin-top: 14px; }
+.mapModes button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.score {
+  display: grid;
+  gap: 7px;
+  padding: 11px;
+  background: rgba(227, 224, 214, .94);
+  border: 1px solid var(--hair);
+  font-variant-numeric: tabular-nums;
+}
+.score strong { font: 700 16px/1.2 var(--sans); letter-spacing: -.02em; text-transform: none; }
+.score button { justify-content: space-between; }

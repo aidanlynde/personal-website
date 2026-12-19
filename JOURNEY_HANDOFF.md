@@ -1,0 +1,176 @@
+# Journey delivery plan · start here
+
+> **Resume note** · Local branch `claude/nice-fermi-15b9ek`. Commit `7288e3d` is the playable checkpoint. Read the log at the bottom before picking work. The first priority is a visitor finding Aidan’s work, then having an interesting first minute on the mountain. Keep the printed Alps and quiet exploration. Leave race expansion parked.
+
+This is the execution order for the current pass. GAME_PLAN.md describes the original architecture. JOURNEY_PLAYTEST.md records earlier behavior, including bugs already fixed. Check the current build before treating those as open issues. The ordinary homepage and /journey are separate routes. Keep the homepage intact.
+
+## Run and resume
+
+1. In the same checkout run `git status -sb` and `git log -5 --oneline`. Preserve existing changes. These checkpoints are local. A different machine needs the commits transferred first. Avoid checking out an older remote over this work. Leave archived Blender work alone.
+2. Use the repo Node environment and existing dependencies. Start `npm run dev -- --hostname 127.0.0.1 --port 3001` if needed. Open http://127.0.0.1:3001/journey in a WebGL-capable desktop browser. Verify Summer. Tour scrolls. E opens Explore, Esc closes a reader or returns to Tour, M opens the map, H shows controls, Q changes sport, WASD moves. A fine pointer and width of at least 520px enable play. On touch, test chapter access instead.
+3. Pick one unchecked task, inspect the named files and reproduce first. Make a focused change, run the checks below, play it, record what changed and what remains, and commit only relevant paths. Check the local HEAD and working tree before handing off. No model needs to redeploy, rebake terrain, change dependencies or add a backend for these tasks.
+4. **Usage** · At handoff planning the account meter showed 80% weekly and 90% five-hour remaining. This is a snapshot shared across tasks. Recheck the provider meter at milestones. If low, finish the current safe slice, log failing checks and commit. Do not spend a reset or buy credits. No secrets or account IDs in the log.
+
+## Findings from the visitor pass
+
+- At 765 × 725 the first screen explains Aidan’s role beautifully. The most obvious interaction is Explore. I could not jump straight to work or contact from that opening. The document measured roughly 86 viewport heights. A wheel burst from 2.6 to 6.8 screens left me looking at scenery at both ends. I had to reverse to 4.3 to read About. The chapter ticks give little hint of the time commitment.
+- Entering Explore on About correctly paused and displayed About, but I had to dismiss the same information I had just read. Preserve the explicit reader on arrival requested by Aidan. Give it a useful next step and a clear dismissal. The six section buttons are worth keeping.
+- Walking the lake offered a dashed line and a pole. Cycling brought me right up to it. The map put Projects 4.3 km away and Contact 11.8 km away. At 22 km/h even a straight trip to Projects would take almost 12 minutes. A minimap by itself cannot explain why someone should go there.
+- Quick travel from the bike to Projects correctly opened the card. Closing it put me on foot facing plain buildings and an empty slope. There was no obvious street or activity. Project names, roles and years gave me little basis to choose a case study. At the summit the newsletter gets first billing even when I choose Contact.
+- Earlier passes reached all six stops, both race lines, the summit glide and a wipeout. This is one evaluator on a local build. Do not infer production FPS, touch behavior or visitor conversion from it.
+
+## Model routing
+
+Use the inexpensive Claude model available for isolated tasks marked **Basic**. Give it the ticket ID, file boundary and acceptance check. Reserve **Fable or Astra** for coupled changes involving movement, timing, camera, spatial reasoning, artistic direction or diagnosis across files. These are work assignments, not claims about provider benchmarks. A single model can work serially. Avoid simultaneous edits to Game, Stage, Overlay or shared CSS.
+
+**Starter prompt for a basic model**
+
+> Read JOURNEY_HANDOFF.md and the last two commits. Pick the first open Basic ticket whose dependencies are complete. Reproduce, implement only that ticket, run the specified tests and inspect the result in the browser. Commit with the ticket ID and append a brief handoff. If the fix needs shared game state or shader changes, document the repro for Fable or Astra.
+
+**Starter prompt for Fable or Astra**
+
+> Read the latest status and pick the first open advanced ticket. Trace the current state transitions and measure the problem before changing it. Preserve the reader, bookmark and race contracts. Compare the same route before and after. Commit a tested slice, record the result, and break remaining isolated work into Basic tasks.
+
+## Ordered backlog and acceptance checks
+
+### 1 · Make work easy to find
+
+- [x] **A1 · Basic** Give the Tour opener visible Projects and Contact shortcuts using scrollToChapter and the existing chapter IDs in src/journey/Overlay.tsx. Replace the hut placeholder with useful truthful guidance. Use the print palette. Verify both links at desktop and phone widths, keyboard activation, and no click targets behind Explore.
+- [x] **A2 · Basic** In src/journey/cards.tsx and chapters.tsx add concise verified descriptions to the featured projects. Pull only from existing detail pages. Show the problem and what Aidan shipped. Keep project deep links, roles and a clear all-projects action. Make work/contact and email easy to find before newsletter signup. Check short screens. Do not invent metrics or publish an unavailable video.
+- [x] **A3 · Basic** In src/game/ui/ExploreEntry.tsx use section names first in the touch sheet and preserve place names as context. Check all six links and prevent E while typing or a sheet is open. Keep a keyboard-visible close action and restore focus.
+- [ ] **A4 · Fable or Astra** Review Overlay.tsx, Stage.tsx, progress.ts and chapters.ts together. Provide a persistent compact chapter index in Tour. Rebalance empty stretches using measured wheel traces. Keep the seamless landscape for slow readers and offer a short route to work for skimmers. A direct selection should settle on readable content without flying through several other cards. Test fast reversals, resize, reduced motion, keyboard focus and short viewports. Keep one chapter interactive at a time.
+- [ ] **A5 · Basic** After A4, audit all links, browser Back, newsletter availability messaging without sending data, keyboard focus and tab order. Record real defects with viewport and steps. Check Travel pin details can be closed without exiting the parent reader.
+
+### 2 · Give free roam a first minute
+
+- [x] **B1 · Basic** In src/game/checkpoints.ts add a short, truthful, location-specific suggestion per stop. Show it in ui/GameHud.tsx immediately after dismissal while stationary. Hide on movement, other overlays and race entry. Prioritize an actionable existing prompt. No extra modal, blocking tutorial or timed text over reading.
+- [ ] **B2 · Fable or Astra** Author and verify spawn headings in checkpoints.ts and Game.openSpawn. Account for asynchronously loaded obstacles and terrain. At Stellisee face the shoreline path clear of poles. At Zermatt face a real traversable street. At Furi face the crossing, at Schwarzsee frame the chapel exit, at the hut show the climbing approach, at the summit face the open valley. Walk forward for five seconds at every spawn in both seasons. No walls, sliding, camera clipping or surprise card reopen.
+- [ ] **B3 · Fable or Astra** Build one optional 20–40 second lakeshore excursion before scaling up. Pick a visible landmark based on actual terrain, mark a few bends with restrained trail paint or cairns, give feedback on arrival and a direct Projects action. Keep steering fully manual and leaving the path harmless. Show distance and bearing to a chosen stop on the minimap with a cancel action. Retain instant travel for readers. First-time players should see where to go without H or M.
+- [ ] **B4 · Basic** After B3 stabilize the HUD at 520, 765 and 1440px. Group reading/map actions, de-emphasize worldwide downhill advertising, hide idle speed, avoid covering canopy or ground ahead. Explain Q, movement and orbit once, only when useful. Verify contrast against snow, dark roofs and water.
+- [ ] **B5 · Fable or Astra** Tune the free bike separately from the race. Compare acceleration, countersteering, braking, slope transitions and camera lag on the lake and in town. Walk and ride across tile seams, inspect obstacle resolution and recover from stuck positions. Preserve 120 Hz fixed steps and direct input over assistance. Compare with the existing handling tests. Do not import race steering, timers or wipeouts into roaming.
+- [ ] **B6 · Fable or Astra** Once the lake loop is fun, repeat the pattern selectively. Try a town street to a project, Furi bridge crossing, hut climb into summit glide and landing, winter carve and lift return. Verify the route start and finish exist before adding text. Each needs one visible goal, a way out, and one optional connection to content. No portfolio locks or grind.
+
+### 3 · Protect the handoffs and ship cleanly
+
+- [ ] **C1 · Fable or Astra** Fix only reproduced handoff defects. Game.ts owns transitions and command draining. Stage owns the tour bookmark in viewport units. Overlay owns Lenis, inert and visibility. Explicit travel opens exactly one paused reader. Esc dismisses it once, proximity revisits allow Read again, and moving fast never steals focus. Default Back restores the entry point even after multiple jumps. View in tour explicitly seeks the corresponding chapter. Travel belongs to the hut in Explore and appears early in Tour. Test held input, rapid E/M/Esc, resize during pause, season switch, tab blur and repeated mode changes.
+- [ ] **C2 · Basic** Keep controller tests reproducible on a clean checkout. Add narrowly scoped regression cases for any fixes. Check journey-tools scripts against current accessible names and remove machine-specific browser paths where practical. Keep screenshots and temporary output out of Git.
+- [ ] **C3 · Fable or Astra** Profile a production build separately from dev. Capture three cold and three warm traces for entry, travel, movement, flight and retry. Record device, resolution, p50/p95 frame interval, longest stall and input-to-first-turn. Aim for p95 under 18 ms at 60 Hz and response under 50 ms. Isolate minimap, play tile uploads, reflection, shader passes and world layers before trading away detail. Inspect dark valley artifacts during flight and dispose resources on repeated mounts.
+- [ ] **C4 · Basic + human review** Run the matrix below and report defects by severity. Ask five unfamiliar visitors to identify Aidan’s work, open a project, find contact, start moving and return to their reading spot. Target four of five without coaching, with work reachable within 15 seconds. Record voluntary repeats and wrong turns, not just completions. Do not claim these sessions happened until run.
+
+## Verification and release gates
+
+Run `bash journey-tools/check-game.sh` from repo root or use the equivalent commands below. The TypeScript checks and pure simulations do not require a running browser.
+
+```bash
+set -e
+node_modules/.bin/tsc --noEmit --pretty false
+out=$(mktemp -d)
+node_modules/.bin/tsc --module commonjs --target es2020 --skipLibCheck --resolveJsonModule --esModuleInterop --outDir "$out" journey-tools/*.test.ts
+NODE_PATH="$PWD/node_modules" node --test "$out"/journey-tools/*.test.js
+git diff --check
+git diff --cached --check
+```
+
+Run local ESLint on touched TS/TSX paths. Run npm run build before release with the dev server stopped or in an isolated checkout to avoid .next conflicts. Record environmental failures separately. No production release is requested.
+
+| Scenario | Pass condition |
+| --- | --- |
+| Tour from first paint | Identity and direct work path visible. Slow, burst and reversed scroll never leave a ghost card. Keyboard reaches visible content only. |
+| About → E → Projects → Travel → Contact → Esc → Back | One paused reader, usable links, no HUD over it. Back returns to About. Repeat with View in tour and expect Contact instead. |
+| Free movement | Walk, bike, orbit, brake, switch sport, climb, glide, ski and take a lift. No unexpected input after dismissing a menu. Revisit a stop and use Read again. |
+| Optional summer race | Launch from reader and free roam. Steer both branches, time a jump, verify gate feedback, pause, R, rock strike, off-trail tumble and return to start. Finish saves a local best. Exit restores original free-roam position. |
+| Layout and resilience | 390 × 844 touch sheet, 520 × 650, 765 × 725, 1440 × 900, reduced motion, zoom, keyboard, controller, unavailable storage and slow tiles. No clipped actions or error spam. |
+
+## Progress log
+
+- **7288e3d** · Tour handoff, paused checkpoint readers, quick travel, movement and camera changes, six-section reader navigation, Schwarzsee Rush with independent steering, optional sound, local best, wipeout and reset. Eleven simulation tests passed in the prior pass. Recheck after edits.
+- **Planning checkpoint** · Current visitor pass verified opening, skipped About on burst scroll, reversed, entered About, walked and biked by the lake, traveled to Projects, walked in town and selected Videos. Remaining coverage is listed above. Next up A1.
+
+- **First implementation pass** · A1–A3 and B1 implemented. The section index and instant camera seek from A4 are in. Manual scroll timing still needs review. Tested desktop Projects, Sections → Contact, About → E → dismiss → walk → Esc → About. At 390 × 844 tested all six sheet destinations and inspected Projects and Contact. This was a resized desktop browser, not touch hardware. Contact now leads with booking and email. The old form never subscribed anyone, so the newsletter is clearly marked coming soon. No provider was connected. The lake hint appeared, speed was hidden at rest. Check other stops and controller hints next. C2 now has a portable simulation runner. TypeScript and eleven tests passed. Usage snapshot after this pass was 74% weekly and 76% five-hour remaining.
+- **B2 and B4 partial** · After c60ee63, tested the six summer readers. Zermatt now looks between chalets and has a building-clearance regression test. Furi starts on the rim at path 654 instead of looking straight into a cliff. No bridge deck was verified. Both allowed five seconds of forward walking. Reload the tab after spawn changes as hot reload can retain old checkpoints. Read and downhill actions hide during climb, lift and glide. The glide keeps map access without covering the canopy. Verified Videos → Explore → walk → map → Contact → F glide → Esc → Videos. Investigate the black flecks over distant mountains in flight, hut wall and unmarked ground in town. Repeat in winter. TypeScript, targeted lint and 12 tests passed. Meter showed 71% weekly and 59% five-hour remaining.
+
+### Lake handoff · after 18a1b75
+
+- **B3 playable first route** · Reload, select About, press E and dismiss the paused card. Follow three posts toward the pennant. The heading-up map zooms in and shows a flag, bearing, remaining metres and a dismiss button. The 72 m summer approach took 26 seconds holding W. Steering stays manual. Arriving offers Projects without interrupting play. First playtest caught travel being ignored outside the reader or map. Fixed in Game.command. Repeated the walk, clicked Projects, saw the Zermatt reader, dismissed it and returned to About with Esc. The regression test then caught an edge case in the original 70 m discovery radius. Expanded it to 85 m to include the whole arrival circle. TypeScript, 13 tests, targeted ESLint and whitespace checks passed. The final radius adjustment was checked by simulation only.
+- **Next Basic task** · B4 can begin for this route. Check the minimap, flag action, hide button and speed at 520 × 650 and 765 × 725. Test keyboard and winter, capture overlaps and adjust hud.module.css only. Test that dismissing guidance persists during that Explore visit, with a fresh start after returning to Tour. Then A5 link inventory. Leave game commands and physics alone.
+- **Next Fable or Astra task** · Finish A4 scroll pacing, then B2 winter approaches. B3 currently guides only to the lake flag. Generalize to a user-selected destination only after checking the first walk with a new visitor. A straight heading reaches the lake flag easily. Consider a second bend if it feels too passive. Keep the first flag visible and keep fast travel available. Validate B5 before expanding B6. Production profiling and the full regression matrix remain open.
+- **Usage update** · Last account check showed 71% weekly and 53% five-hour remaining. Local commits only. Read git log and status on resume. The preview used port 3001. No deployment or credit purchase.
+
+### A4 · Tour pacing
+
+- Shortened travel gaps and three scenic holds. About, Travel and Projects now pin at 2.10, 6.57 and 15.45 screens instead of 4.3, 16.6 and 44.7. Scroll range ends at 35.08 screens. The portfolio reading durations remain intact. Reduced motion holds one composition per chapter. The test runner now discovers all journey-tools/*.test.ts files.
+- Replayed three pages down, five down, five up at 863 × 725. Previously the first two stops were empty. Now only About → Travel → About was interactive. Tested Projects at 520 × 580, entered its reader, reset viewport, dismissed, biked and returned to Projects. 15 tests, TypeScript and targeted lint passed. Reduced motion was tested in the timeline only. Check actual OS preference, touch and initial load next. A wheel input before hydration can still be reset to the top.
+
+### B5 · Free bike after 414217f
+
+- Removed passive steering, increased pedal and braking response and tied chase direction to the bike so rolling backwards cannot flip the view. The downhill run and ski model remain separate. Deterministic flat-ground comparison after two seconds went from 3.77 to 5.29 m/s. Camera heading error after 400 ms of steering fell from 0.183 to 0.102 radians. After 1.25 s of braking against held throttle the bike stopped instead of rolling at 1.82 m/s. Fixed the uphill rollback case. TypeScript, targeted lint and 17 tests passed.
+- Browser replay from Projects in town with W for four seconds, A for 440 ms then S for 1.1 s showed 27 → 21 km/h before and 33 → 11 km/h after. This is a spot check on uneven terrain. Countersteered and stopped beside the lake. Winter switched to skis. Still test tile seams, jumps and stuck recovery. Winter hut allowed movement but faced a wall and steep drop.
+
+### B2 · Ridge approaches and boarding after fdb9de0
+
+- Walked all six winter stops for five seconds. Town and Furi stayed clear, the chapel has a flag near the path and the lake walk works. The old summit dropped to 4,440 m. A new approach follows the crest and stayed near 4,476 m after five seconds in both seasons. F still launches the wing. The hut now starts west of its footprint, facing the climb with room to walk. Verified the summer hut and chapel walks, plus the winter hut. The hut wall remains visible to the right.
+- F used to show 220 km/h for an instant on starting the climb. Joining a lift or climb now sets the interpolation origin before measuring velocity. Verified F at the hut in summer and added a first-step climb test plus hut clearance. 19 tests, TypeScript and targeted ESLint passed. Lift boarding still needs a real browser ride. Meter showed 66% weekly and 26% five-hour remaining.
+
+### C3 · Summit artifact isolated after 25af089
+
+- Repeated the summer summit approach for five seconds at 863 × 725. Suppressing distant buildings and trees made no difference, so that experiment was reverted. Screen-space cloud stippling created isolated depth changes that printed as black crosses. Cloud silhouettes now erode in texture space. Verified clear views both walking and after launch at roughly 60 km/h. A thin floating line and a straight cloud edge may still be visible. 19 tests, TypeScript and shader-file lint passed. This was a visual comparison in dev. Production frame profiling remains open.
+
+### Current handoff · C1 after 2060885
+
+- **Repro and fix** · About → E → dismiss → Q → W 15 s → S 2 s → Q → Shift+S 4.7 s → S 4.4 s. Before, walking back across the boundary stole focus by reopening About. Repeated the same route after the change and retained movement, Read and the shore action. A new discovery on foot at walking pace still opens once. Read, direct travel and chapter entry still open paused readers even after discovery. Discovery lives for the loaded game and resets on reload. Verified Read → Travel → About → Contact → View in tour. Only Summit was interactive at the end.
+- **Checks** · 20 tests, TypeScript, targeted ESLint and whitespace checks passed. Run bash journey-tools/check-game.sh for all suites including Tour. Browser testing used the dev build on port 3001. Local commits only. The account meter showed 64% weekly and 11% five-hour remaining at this checkpoint.
+- **Next Fable or Astra** · Start with C3 production measurements before optimizing. Use a separate output directory or checkout so the live dev server keeps its build. Next verify B5 seams and recovery, the remaining C1 held-input, blur and rapid-toggle cases, then B3 selected destinations. A4 needs an OS reduced-motion check and early scroll preservation. B2 has summer and winter coverage with the new hut and summit positions. Avoid repeating the full walks unless changing spawns. Keep B6 optional until feedback on the lake route.
+- **Next Basic** · B4 compact HUD and A5 link and keyboard audit remain appropriate. Verify the 520 × 580 Projects footer sits clear of map credits. Update the fallback verification commands if adding suites. Record any new failures with the device and exact inputs.
+
+### Latest direction · Tour first, open mountain second
+
+- **C3 in progress** · Use /journey?profile=1 on the production build. Bottom left reports the last three seconds of actual frame intervals including stalls, in ms. Compare the same route at native settings and &dpr=1 before changing rendering quality. Record entry, moving and idle separately. No frame cap changes yet. Isolate builds from dev by copying src, types, backend/src/training and root configs into a temporary directory with public and node_modules symlinked. Use npm run build then npm start -- --hostname 127.0.0.1 --port 3101.
+- **Visitor flow** · Default new visitors to winter, retain saved season and URL overrides. Winter ice now renders without the reflection pass. Removed the timed Explore teaser. Stronger scroll cue and summit Play action. Keep Explore accessible throughout.
+- **Next advanced work, Fable or Astra** · Prioritize this over earlier route expansion. Give summit Play a direct paraglider launch distinct from normal checkpoint readers. Add dive and flare with meaningful vertical control, skydive and redeploy at any height, equip skis or bike midair without losing momentum. Handle safe landing, crash and retry. Test a full descent, equipment switches and Tour return. Then tune substantially faster ski and bike acceleration and sustained speed together with camera lookahead and collision substeps. Add manual grabs, spins and flips with clean landing feedback and combinations. Author visible jump lines with alternate approaches and safe runouts throughout the map, starting at the lake and Schwarzsee. Match rendered ramps to physics. Preserve free choice and keep the timed race separate. Basic models can handle control legends, trick names, placement data after geometry is proven, and repeatable QA. These mechanics remain open.
+- **Checkpoint** · TypeScript, targeted ESLint and 20 tests passed. Last meter check showed 3% five-hour and 63% weekly remaining. Check production preview and summit layout before signing off.
+
+### Production baseline · 3083e6f
+
+- Built successfully in /private/tmp/journey-prod.4nunC9 and started on port 3101. In-app browser, 1294 × 1087 drawing buffer, winter selected on fresh load. A three-second opening sample showed 343 frames and 8.3 / 10.8 / 170.8 ms median, p95 and max. E → dismiss About → Q → W 6.3 s gave 360 frames and 8.3 / 8.5 / 9.2 ms in the latest window. Speed was only 14 km/h. Check the ski skate cap before blaming the steady frame rate. The long opening stall still needs isolation. These are spot samples, not three cold and warm traces. Five-hour allowance reset to 90%, weekly 61%.
+
+### Faster snow and bike pass
+
+- W on skis had a hard 4 m/s cutoff. Replaced with progressive thrust and faster tuck, increased pedal power and grip response, strengthened both brakes and raised hop height. Tuned steering after the original steering regression failed at the new bike speed. Flat six-second simulations now reach 45.7 km/h on bike and 42.2 km/h skiing. All 22 tests passed.
+- Fresh production copy on port 3102. Confirmed visible ice and scroll cue. Repeat E → Esc → Q → W 6.3 s gave 42 km/h versus 14 before. Measured 8.3 / 8.5 / 9.3 ms on the ski stretch, then jumped and braked. First Tour sample showed 8.3 / 10.3 / 241.7 ms so opening hitch remains.
+
+### Terrain streaming
+
+- Split summit geometry and normal generation into batches and refit only the affected outer terrain. Production reload at 1294×1087 recorded 8.3 / 10.4 / 83.8 ms. Still a visible opening spike. This is a single warm sample, so repeat cold and warm runs before drawing conclusions.
+
+### Summit flight
+
+- Play at the summit launches into flight. E keeps the checkpoint reader. Fixed a production bug where terrain refinement reset the flying player to foot and opened Contact instead. F cuts or redeploys the wing, Q equips seasonal gear, HUD selects either sport in flight. W accelerates, Shift dives, S flares.
+- Verified in production on port 3104. Cut, redeployed, switched gear and deployed again. Shift+W descended 107 m in 4.2 seconds at up to 131 km/h horizontal speed. Esc returned to Tour. Opening 8.3 / 9.9 / 87.3 ms, launch 8.2 / 12.6 / 60.1 ms, sustained dive 8.3 / 9.1 / 9.6 ms. 23 tests passed.
+
+### Free-roam freestyle
+
+- E from the opening → close About with Esc → Q for skis in winter → W straight ahead. Two striped pads on this line launch at speed, with a return jump and a fourth pad in Zermatt. Cross in the arrow direction above 4 m/s. Space also works anywhere for smaller hops. The pads apply a launch impulse, with no effect on walking or the timed downhill race.
+- Tap J for a 360 or K for a backflip in the air. On a controller use LB or RB. Chain after each rotation. A late rotation triggers a tumble and recovery. The camera holds the travel heading. These are timed moves, with no persistent score.
+- 26 tests passed including ski and bike combos and a late flip crash. Production port 3105 browser confirmed both Landed messages on separate ski runs at 35–38 km/h. First approach showed a half-buried pad, so the deck now follows slope and the arrows use paper white. Two more opening windows were 8.3 / 9.7 / 116.6 and 8.3 / 10.3 / 113.3 ms.
+- **Latest production** · Port 3106 confirmed full deck across the shoreline and landed a backflip. Native opening 8.3 / 9.8 / 107.1 ms, entry and riding 8.3 / 9.1 / 41 ms, landing 8.3 / 9.1 / 17.7 ms. DPR 1 at 863×725 opened at 8.3 / 9.9 / 74.7 and 8.2 / 10.6 / 83.8 ms. Entry and riding 8.3 / 11.6 / 45.7 ms, landed 360 at 8.3 / 9.1 / 11.2 ms. Keep native quality given the similar moving p95. These short samples do not isolate GPU time.
+- **Fable or Astra next** · Trace the remaining 75–117 ms startup and 41–60 ms entry peaks, including mesh uploads and shader compilation. Ride the return and town pads before adding mountain lines. Check flight to landing on steep slopes. Prototype player-controlled rotation and landing alignment beyond these two timed moves.
+- **Cheaper models** · Capture repeat cold and warm timings on other devices, test gamepad prompts and summer bike runs, record clipping coordinates, and add regression fixtures. Keep physics changes separate from content work.
+- **Usage snapshot Dec 19** · 59% five-hour and 56% weekly remaining. Recheck live before budgeting another pass.
+
+### Mountain lines · terrain and physics
+
+- Added 24 directional jumps on four 400 m descents. One stripe for smaller jumps, two for big air. Normal hops still use their original landing limits. Marked jumps allow extra impact relative to their launch energy and preserve more speed on a clean landing. Shift now cuts bike drag while pedalling.
+- Scouted baked 4 m play chunks using the game triangle interpolation and OSM surfaces. Simulated W and Shift+W on all four centre lines with Player, TrailIndex, WorldObstacles and route trees in both seasons. All 16 traces passed 405 m without crashing. Tucked maxima ranged from 76 to 87 km/h, long flights up to 1.9 s. This does not certify every side jump or streamed terrain seam. 28 tests passed including takeoff direction, width and combo landing events.
+
+### Freestyle loop and playtest
+
+- L opens Jump lines or use the new map tab. Choose a marker or list entry. W starts the drop, T retries without going through the reader. J / K chain in flight. Score per unique landed jump is 100 or 150 for big air plus 100 × moves². Best is local per line and season. Free roam continues past the last lip. No timer or steering assist.
+- Production 3107 in the in-app browser. High Wire on skis registered a spin into a flip for 550, then 700 after a second landing. Retry reset points and kept best. Steered left on Double Take for two landings. The Switch backflip registered 200. M → Projects opened the Zermatt reader and cleared the line. On summer Meadow Flow a 360 scored 200 and the right fork launched. Riding p95 around 9–10 ms in these short windows. Found a season race when selecting a line immediately after toggling. Changed gameplay to follow the selected season while visuals ease. Lifted the chase camera and added a closer jump minimap for split visibility. 29 tests passed.
+
+### Latest verification · production preview 3108
+
+- After 0b4976e and d701f91, verified L → High Wire, 550-point ski combo, immediate summer → Meadow Flow with 200-point bike flip and immediate winter → High Wire with the 550 best restored. Both directions retained the HUD. Split chevrons and flags were visible. Returned the preview to the winter opening without diagnostics.
+- Added journey-tools/freestyle.test.ts. The regular check-game script now samples the baked play chunks and replays a backflip from 38 m uphill at every new lip with both sports and both tuck states. All 96 approaches passed with real obstacles. 30 tests, typecheck, targeted ESLint and production build passed. Individual approaches do not guarantee every possible link between jumps.
+- **Performance open** · Earlier 3107 moving windows showed ~8.3 ms median. Later in the same in-app browser, 3108 sustained ~33.3 ms median, ~34 ms p95 on both sports. Retested 3107 and pre-line 3106 and got ~33.3 ms there too. DPR 1 on 3108 also stayed near 33.3 ms. Cause unknown. Do not promise 120 FPS or cut resolution on this evidence.
+- **Next Fable or Astra** · Compare foreground frame pacing against a minimal animation in the same browser and an independent browser on the same display. Test more linked steering paths, then add shaped takeoffs and manual trick control. Existing pads apply an impulse at a painted lip. **Cheaper models** can add recorded route inputs, keyboard/controller help and map label checks. Keep checkpoint readers separate from freestyle, and keep the untimed open exit.
+- **Usage snapshot Dec 19** · 33% five-hour and 52% weekly remaining. Existing training edits belong to separate work and were left out of the Journey commits.

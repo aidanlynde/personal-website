@@ -1,0 +1,46 @@
+/* Page-level rules for /journey only (scoped with :has so they don't outlive a client-side navigation away).
+   Paper behind the document, so overscroll and the URL bar never reveal the site's grey body. */
+html:has(main[data-journey]),
+body:has(main[data-journey]) {
+  background: #e3e0d6;
+  overscroll-behavior-y: none;
+}
+
+/* drag to look: the scene is grabbable; cards keep normal cursors */
+main[data-journey] {
+  cursor: grab;
+  /* vertical swipes scroll; sideways ones are free for looking around */
+  touch-action: pan-y;
+}
+main[data-journey] article {
+  cursor: auto;
+}
+html[data-jdrag='1'],
+html[data-jdrag='1'] * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+/* Explore mode (the game): the page holds still and the tour's chapters step aside */
+html[data-jmode='explore'] {
+  overflow: hidden;
+}
+html[data-jmode='explore'] [data-chapter],
+html[data-jmode='explore'] [data-tour-only] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.35s ease;
+}
+/* tour-only pieces that would leave a gap in a row (the chapter label beside the season toggle) step out entirely */
+html[data-jmode='explore'] [data-tour-only='collapse'] {
+  display: none;
+}
+
+/* Only the active surface owns input, including descendants with explicit pointer rules. */
+main[data-journey] [data-chapter][inert] * {
+  pointer-events: none !important;
+}
+html[data-jmode] main[data-journey]:has(dialog[open], [role="dialog"], [data-downhill]) [data-tone],
+html[data-jmode] main[data-journey]:has(dialog[open], [role="dialog"], [data-downhill]) [role="radiogroup"] {
+  visibility: hidden;
+}

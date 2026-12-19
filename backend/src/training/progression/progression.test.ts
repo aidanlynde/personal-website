@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  comparePerformances, detectTrend, explain, normalizePerformance, recommend, nextRepTargets,
+  comparePerformances, detectTrend, explain, normalizePerformance, recommend, nextRepTargets, suggestDayMode,
   type LoggedSet, type Performance, type ProgressionConfig, type Target,
 } from './index'
 import { addDays } from '../dates'
@@ -302,4 +302,86 @@ test('every recommendation has a human-readable summary and explanation', () => 
   const d = explain(rec(series([[135, [10, 9, 8, 8]], [135, [10, 10, 9, 9]]])), 'lb', false)
   assert.equal(d.summary, 'Stay at 135 lb, aim for 10/10/10/10.')
   assert.ok(d.explanation.length >= 2)
+})
+
+// ── Day mode (readiness-driven overload) ────────────────────────────────────
+
+test('near the top (one rep short in total) now counts as hitting the ceiling', () => {
+  const d = rec([perf(135, [10, 10, 10, 9])])
+  assert.equal(d.action, 'increase_load')
+  assert.equal(d.suggestedWeight, 140)
+})
+
+test('push: within two reps of the ceiling on every set → add weight today', () => {
+  const h = [perf(135, [9, 9, 8, 8])]
+  assert.equal(rec(h).action, 'increase_reps')
+  const d = rec(h, ROW, DOUBLE, { dayMode: 'push' })
+  assert.equal(d.action, 'increase_load')
+  assert.equal(d.suggestedWeight, 140)
+  assert.deepEqual(d.targetReps, [6, 6, 6, 6])
+  assert.equal(d.dayMode, 'push')
+})
+
+test('push: far from the ceiling → +1 rep on every set instead of two', () => {
+  const d = rec([perf(135, [7, 7, 6, 6])], ROW, DOUBLE, { dayMode: 'push' })
+  assert.equal(d.action, 'increase_reps')
+  assert.equal(d.suggestedWeight, 135)
+  assert.deepEqual(d.targetReps, [8, 8, 7, 7])
+})
+
+test('reps: an earned load jump becomes more reps at the same weight', () => {
+  const d = rec([perf(135, [10, 10, 10, 10])], ROW, DOUBLE, { dayMode: 'reps' })
+  assert.equal(d.action, 'increase_reps')
+  assert.equal(d.suggestedWeight, 135)
+  assert.deepEqual(d.targetReps, [11, 11, 11, 11])
+})
+
+test('hold: repeat last load and reps', () => {
+  const d = rec([perf(135, [10, 10, 10, 10])], ROW, DOUBLE, { dayMode: 'hold' })
+  assert.equal(d.action, 'maintain')
+  assert.equal(d.suggestedWeight, 135)
+  assert.deepEqual(d.targetReps, [10, 10, 10, 10])
+})
+
+test('light: ~10% lighter, rounded to the increment, same reps', () => {
+  const d = rec([perf(135, [9, 9, 8, 8])], ROW, DOUBLE, { dayMode: 'light' })
+  assert.equal(d.action, 'light_day')
+  assert.equal(d.suggestedWeight, 120)
+  assert.deepEqual(d.targetReps, [9, 9, 8, 8])
+})
+
+test('day modes never override pain, technique or a missing baseline', () => {
+  const pain = rec([perf(135, [9, 9, 9, 9], { painFlag: true })], ROW, DOUBLE, { dayMode: 'push' })
+  assert.equal(pain.action, 'hold_pain')
+  assert.equal(pain.suggestedWeight, 135)
+  const none = rec([], ROW, DOUBLE, { dayMode: 'push' })
+  assert.equal(none.action, 'establish_baseline')
+})
+
+test('push never adds load while declining', () => {
+  const h = series([[200, [10, 10, 10, 10]], [200, [10, 10, 10, 10]], [185, [10, 10, 10, 10]], [185, [10, 10, 10, 10]]])
+  assert.equal(detectTrend(h).status, 'declining')
+  const d = rec(h, ROW, DOUBLE, { dayMode: 'push' })
+  assert.equal(d.suggestedWeight, 185)
+  assert.notEqual(d.action, 'increase_load')
+})
+
+test('timed holds progress in ~5% steps, not one second', () => {
+  const plank = { sets: 2, repMin: 60, repMax: 1200, priority: 'secondary' as const, restSeconds: 180, measure: 'seconds' as const }
+  const reps = { policy: 'reps_only' as const, increment: 5, maxIncreasePct: 10 }
+  const d = recommend({ history: [perf(0, [300, 240], { isBodyweight: true, plannedSets: 2 })], target: plank, config: reps, isBodyweight: true, unit: 'lb' })
+  assert.deepEqual(d.targetReps, [315, 255])
+  const push = recommend({ history: [perf(0, [300, 240], { isBodyweight: true, plannedSets: 2 })], target: plank, config: reps, isBodyweight: true, unit: 'lb', dayMode: 'push' })
+  assert.deepEqual(push.targetReps, [315, 255])
+})
+
+test('suggested day mode follows readiness, pain and recent rest', () => {
+  assert.equal(suggestDayMode({ readiness: 'fresh', painToday: false, recentRest: null }).mode, 'push')
+  assert.equal(suggestDayMode({ readiness: 'normal', painToday: false, recentRest: null }).mode, 'normal')
+  assert.equal(suggestDayMode({ readiness: 'rundown', painToday: false, recentRest: null }).mode, 'hold')
+  assert.equal(suggestDayMode({ readiness: 'fresh', painToday: true, recentRest: null }).mode, 'light')
+  assert.equal(suggestDayMode({ readiness: 'fresh', painToday: false, recentRest: { reason: 'pain', daysAgo: 1 } }).mode, 'light')
+  assert.equal(suggestDayMode({ readiness: 'normal', painToday: false, recentRest: { reason: 'sick', daysAgo: 1 } }).mode, 'hold')
+  assert.equal(suggestDayMode({ readiness: 'normal', painToday: false, recentRest: { reason: 'tired', daysAgo: 1 } }).mode, 'push')
+  assert.equal(suggestDayMode({ readiness: null, painToday: false, recentRest: null }).mode, 'normal')
 })

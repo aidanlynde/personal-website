@@ -1,5 +1,6 @@
 import { formatWeight, type Unit } from '../units'
 import type { Decision, Reason, Recommendation, ReviewTopic, TrendResult } from './types'
+import { DAY_MODE_LABEL } from './daymode'
 
 export const TREND_LABEL: Record<TrendResult['status'], string> = {
   insufficient_data: 'Not enough data',
@@ -32,7 +33,9 @@ function reasonText(r: Reason, unit: Unit, bw: boolean): string | null {
     case 'hit_top':
       return r.exceededBy > 0
         ? `All ${r.sets} working sets beat the ${r.repMax}-rep ceiling (by ${r.exceededBy}+ reps).`
-        : `All ${r.sets} working sets reached the ${r.repMax}-rep ceiling.`
+        : r.exceededBy < 0
+          ? `Working sets reached the ${r.repMax}-rep ceiling (within one rep).`
+          : `All ${r.sets} working sets reached the ${r.repMax}-rep ceiling.`
     case 'max_effort_compound':
       return `Average reps in reserve was ${r.avgRir.toFixed(1)} — at the limit. Repeat the load once to consolidate before adding weight.`
     case 'within_range':
@@ -87,6 +90,21 @@ function reasonText(r: Reason, unit: Unit, bw: boolean): string | null {
       ].filter(Boolean)
       return `Recent check-in noted ${bits.join(', ')} — useful context, not necessarily the cause.`
     }
+    case 'day_mode': {
+      const m = DAY_MODE_LABEL[r.mode]
+      switch (r.detail) {
+        case 'push_load': return `${m} day: you were within two reps of the ceiling on every set, so the weight goes up today.`
+        case 'push_reps': return `${m} day: aim for one more rep on every set.`
+        case 'reps': return `${m} day: same weight, build reps.`
+        case 'reps_instead_of_load': return `${m} day: you've earned a weight jump, but today builds reps at this weight instead.`
+        case 'hold': return `${m} day: repeat last session. Holding your numbers still counts.`
+        case 'light': return `${m} day: about 10% lighter at the same reps. Drop the last set if anything complains.`
+        case 'unchanged': return `${m} day: nothing to change on this exercise.`
+      }
+      return null
+    }
+    case 'day_mode_blocked':
+      return `${DAY_MODE_LABEL[r.mode]} day doesn't change this exercise (the reason above takes priority).`
   }
 }
 
@@ -101,13 +119,15 @@ function summaryText(d: Decision, unit: Unit, bw: boolean): string {
     case 'increase_reps':
       return `Stay at ${w}, aim for ${reps}.`
     case 'maintain':
-      return `Stay at ${w}.`
+      return d.targetReps.length ? `Stay at ${w}, aim for ${reps}.` : `Stay at ${w}.`
     case 'reduce_load':
       return `Reduce to ${w}.`
     case 'hold_pain':
       return `Hold at ${w} — pain reported.`
     case 'hold_technique':
       return `Hold at ${w} — focus on technique.`
+    case 'light_day':
+      return `Light day: ${w}, aim for ${reps}.`
   }
 }
 

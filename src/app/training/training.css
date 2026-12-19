@@ -201,6 +201,7 @@
   bottom: calc(var(--tr-nav-h) + var(--tr-safe-b) + 84px);
   background: var(--tr-accent); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 0.88rem;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2); max-width: calc(100% - 32px);
+  pointer-events: none; /* never swallow a tap on the set row underneath */
 }
 @media (min-width: 761px) { .tr-toast { bottom: 96px; } }
 
@@ -252,6 +253,7 @@
   width: 48px; height: 44px; border-radius: 10px; border: 1.5px solid var(--tr-border); background: var(--tr-surface);
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
 }
+.tr-set-check:active { transform: scale(0.94); }
 .tr-set-check[aria-pressed='true'] { background: var(--tr-accent); border-color: var(--tr-accent); color: #fff; }
 .tr-set-actions td { padding: 2px 12px 8px; text-align: left; }
 .tr-ex-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px 14px; }
@@ -260,16 +262,16 @@
 .tr-ex-detail li { margin: 3px 0; }
 
 .tr-rest {
-  position: fixed; left: 12px; right: 12px; z-index: 60;
-  bottom: calc(var(--tr-nav-h) + var(--tr-safe-b) + 10px);
-  max-width: 736px; margin: 0 auto;
-  background: var(--tr-accent); color: #fff; border-radius: 14px; padding: 10px 12px;
-  display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+  /* Hangs just below the sticky header, out of flow: appearing never shifts the set rows. */
+  position: absolute; left: 12px; right: 12px; top: calc(100% + 6px);
+  background: var(--tr-accent); color: #fff; border-radius: 10px; padding: 5px 6px 5px 10px;
+  display: flex; align-items: center; gap: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
 }
-@media (min-width: 761px) { .tr-rest { bottom: 20px; } }
-.tr-rest-time { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 76px; }
+@media (min-width: 761px) { .tr-rest { left: 16px; right: 16px; } }
+.tr-rest-time { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 52px; }
 .tr-rest-over { color: #ffcf7a; }
-.tr-rest button { background: rgba(255, 255, 255, 0.14); color: #fff; border: 0; border-radius: 9px; min-height: 40px; min-width: 48px; font-weight: 650; cursor: pointer; }
+.tr-rest-label { flex: 1; min-width: 0; font-size: 0.76rem; opacity: 0.8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-rest button { background: rgba(255, 255, 255, 0.14); color: #fff; border: 0; border-radius: 8px; min-height: 34px; min-width: 44px; font-weight: 650; cursor: pointer; }
 
 .tr-sheet-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 90; display: flex; align-items: flex-end; justify-content: center; }
 .tr-sheet {
@@ -391,8 +393,32 @@
 :where(.tr-root) :where(button, a, input, select, label) { touch-action: manipulation; } /* no double-tap zoom delay */
 .tr-set-rir { font-size: 16px; } /* <16px selects make iOS Safari zoom the page */
 /* Focused fields stop clear of the sticky headers / bottom bars when scrolled into view. */
-.tr-root :where(input, select, textarea) { scroll-margin-top: 132px; scroll-margin-bottom: 96px; }
+.tr-root :where(input, select, textarea) { scroll-margin-top: 180px; scroll-margin-bottom: 96px; }
 /* While the keyboard is up, fixed bottom bars would float over the field being edited. */
-html[data-tr-kb] .tr-tabbar, html[data-tr-kb] .tr-rest { display: none; }
+html[data-tr-kb] .tr-tabbar { display: none; }
 html[data-tr-kb] .tr-main { padding-bottom: 24px; }
 html[data-tr-kb] .tr-toast { bottom: calc(var(--tr-kb, 0px) + 12px); }
+
+/* ── Daily check-in / day mode ─────────────────────────────────────────── */
+.tr-ready-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tr-ready {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; min-height: 72px;
+  padding: 10px; border-radius: 12px; border: 1.5px solid var(--tr-border); background: var(--tr-surface); cursor: pointer;
+  font: inherit; color: var(--tr-text);
+}
+.tr-ready strong { font-size: 0.95rem; }
+.tr-ready span { font-size: 0.72rem; color: var(--tr-muted); line-height: 1.25; }
+.tr-ready[aria-pressed='true'] { border-color: var(--tr-accent); background: var(--tr-accent); color: #fff; }
+.tr-ready[aria-pressed='true'] span { color: rgba(255, 255, 255, 0.75); }
+.tr-ready:active { transform: scale(0.97); }
+.tr-mode-seg { display: flex; width: 100%; }
+.tr-mode-seg button { flex: 1; padding: 0 4px; }
+.tr-mode-chip { display: inline-flex; align-items: center; gap: 4px; border: 0; cursor: pointer; font: inherit; }
+.tr-nudge { display: inline-flex; gap: 4px; margin-left: 8px; vertical-align: middle; }
+.tr-nudge button {
+  width: 30px; height: 26px; border-radius: 7px; border: 1px solid var(--tr-border); background: var(--tr-surface);
+  font-weight: 700; font-size: 0.95rem; line-height: 1; cursor: pointer; color: var(--tr-text);
+}
+.tr-nudge button:active { background: var(--tr-surface-2); }
+.tr-suggest .tr-nudge button { background: rgba(255, 255, 255, 0.14); border-color: transparent; color: #fff; }
+.tr-suggest .tr-nudge button:active { background: rgba(255, 255, 255, 0.28); }

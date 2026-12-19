@@ -3,8 +3,9 @@ import { comparePerformances } from './compare'
 import { THRESHOLDS, type Thresholds } from './config'
 import { effectiveLoad } from './normalize'
 import { detectTrend } from './trend'
+import { applyDayMode, stepFor } from './daymode'
 import type {
-  Action, Decision, Performance, ProgressionConfig, Reason, RecoveryContext, ReviewTopic, Target,
+  Action, DayMode, Decision, Performance, ProgressionConfig, Reason, RecoveryContext, ReviewTopic, Target,
 } from './types'
 
 export interface RecommendInput {
@@ -16,19 +17,21 @@ export interface RecommendInput {
   unit: Unit
   /** Most recent recovery check-in, if any. Context only — never changes the load. */
   recovery?: RecoveryContext | null
+  /** Today's mode (from the readiness check-in or a manual pick). Default: normal. */
+  dayMode?: DayMode
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
-/** Add one rep to the two weakest sets (never above the ceiling): a realistic next target. */
-export function nextRepTargets(reps: number[], sets: number, repMin: number, repMax: number): number[] {
+/** Add one step (1 rep, or ~5% for timed holds) to the two weakest sets, never above the ceiling. */
+export function nextRepTargets(reps: number[], sets: number, repMin: number, repMax: number, step = 1): number[] {
   const base = Array.from({ length: sets }, (_, i) => Math.min(repMax, Math.max(repMin, reps[i] ?? repMin)))
   const order = base.map((r, i) => [r, i] as const).sort((a, b) => a[0] - b[0] || b[1] - a[1])
   let bumped = 0
   for (const [r, i] of order) {
     if (bumped >= 2) break
     if (r < repMax) {
-      base[i] = r + 1
+      base[i] = Math.min(repMax, r + step)
       bumped++
     }
   }
@@ -75,6 +78,10 @@ function reviewFor(status: Decision['trend']['status']): ReviewTopic[] {
  * session → below range → top of range → within range; then trend overlays.
  */
 export function recommend(input: RecommendInput, t: Thresholds = THRESHOLDS): Decision {
+  return applyDayMode(baseRecommend(input, t), input.dayMode ?? 'normal', input, t)
+}
+
+function baseRecommend(input: RecommendInput, t: Thresholds): Decision {
   const { history, target } = input
   const trend = detectTrend(history, t)
   const reasons: Reason[] = []
@@ -100,10 +107,14 @@ export function recommend(input: RecommendInput, t: Thresholds = THRESHOLDS): De
 
   let action: Action
   let weight: number = current
-  let targetReps = nextRepTargets(reps, target.sets, target.repMin, target.repMax)
+  const step = stepFor(reps, target.measure)
+  let targetReps = nextRepTargets(reps, target.sets, target.repMin, target.repMax, step)
 
   const workingSetsDone = latest.workingSets.length
-  const hitTop = workingSetsDone >= target.sets && reps.every(r => r >= target.repMax)
+  // "At the top" allows one rep short in total (e.g. 10/10/10/9 on a 6–10 range): waiting
+  // for a perfect session at the ceiling made load jumps far too rare.
+  const shortOfTop = reps.slice(0, target.sets).reduce((a, r) => a + Math.max(0, target.repMax - r), 0)
+  const hitTop = workingSetsDone >= target.sets && shortOfTop <= (target.measure === 'seconds' ? 0 : 1)
   const belowCount = reps.filter(r => r < target.repMin).length
   const mostlyBelow = belowCount >= Math.ceil(Math.min(workingSetsDone, target.sets) / 2)
 
@@ -133,7 +144,7 @@ export function recommend(input: RecommendInput, t: Thresholds = THRESHOLDS): De
       targetReps = Array(target.sets).fill(target.repMin)
     }
     if (target.restSeconds) reasons.push({ code: 'rest_check', restSeconds: target.restSeconds })
-  } else if (workingSetsDone < target.sets && reps.every(r => r >= target.repMax)) {
+  } else if (workingSetsDone < target.sets && reps.every(r => r >= target.repMax - (target.measure === 'seconds' ? 0 : 1))) {
     action = 'maintain'
     reasons.push({ code: 'incomplete', completed: workingSetsDone, planned: target.sets })
   } else if (hitTop) {
@@ -174,7 +185,7 @@ export function recommend(input: RecommendInput, t: Thresholds = THRESHOLDS): De
   if (trend.status === 'declining' && action === 'increase_load') {
     action = 'maintain'
     weight = current
-    targetReps = nextRepTargets(reps, target.sets, target.repMin, target.repMax)
+    targetReps = nextRepTargets(reps, target.sets, target.repMin, target.repMax, step)
     reasons.push({ code: 'decline_blocks_increase' })
   }
 
