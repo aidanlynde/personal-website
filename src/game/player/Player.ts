@@ -28,6 +28,7 @@ export class Player {
   private acc = 0;
   /** game time, s */
   private t = 0;
+  onLanding?: (lip: import('../jumps').Lip, moves: number) => void;
   private tricks = new Tricks();
   private hopQueued = false;
   private jumpWas = false;
@@ -118,6 +119,7 @@ export class Player {
       return;
     }
     const c: Ctx = { w, inp, here: this.here, hop };
+    const takeoff = k.takeoff;
     let out: Outcome;
     switch (s.activity) {
       case 'foot': out = stepFoot(k, h, c); break;
@@ -136,6 +138,8 @@ export class Player {
       this.after = s.activity === 'bike' || s.activity === 'ski' ? 'respawn' : 'stand';
       k.yawRate = (k.yawRate >= 0 ? 1 : -1) * (3 + Math.min(6, Math.hypot(k.vel[0], k.vel[2]) * 0.4));
       if (s.activity === 'glide') { k.vel[0] *= 0.4; k.vel[2] *= 0.4; }
+    } else if (takeoff && k.grounded) {
+      this.onLanding?.(takeoff, this.tricks.landedMoves);
     } else if (out === 'land') {
       // touched down: the wing folds away and you walk out of it
       const sp = Math.hypot(k.vel[0], k.vel[2]), keep = sp > 3 ? 3 / sp : 1;
@@ -211,7 +215,7 @@ export class Player {
     const k = this.k;
     this.tricks = new Tricks();
     this.state.activity = a;
-    k.slide = false; k.stopSide = 0; k.hopping = false;
+    k.slide = false; k.stopSide = 0; k.hopping = false; k.takeoff = undefined;
     if (a === 'foot' || a === 'bike' || a === 'ski') { this.ride = null; this.climb = null; this.wing = null; }
   }
 
@@ -262,7 +266,7 @@ export class Player {
     this.state.activity = 'glide';
     this.wing = { ...newWing(), launch: 0, V: Math.max(12, Math.hypot(k.vel[0], k.vel[2])), open: 1 };
     k.grounded = false;
-    k.hopping = false;
+    k.hopping = false; k.takeoff = undefined;
   }
 
   private startGlide(yaw: number | null, w: World3) {
@@ -309,7 +313,7 @@ export class Player {
     const k = this.k;
     k.pos = [pos[0], w.ground.groundAt(pos[0], pos[2]), pos[2]];
     if (w.obstacles) { const o = w.obstacles.resolve(k.pos[0], k.pos[2], 0.5); if (o.hit) k.pos = [o.x, w.ground.groundAt(o.x, o.z), o.z]; }
-    k.vel = [0, 0, 0]; k.yaw = yaw; k.yawRate = 0; k.grounded = true; k.air = 0; k.slide = false; k.hopping = false;
+    k.vel = [0, 0, 0]; k.yaw = yaw; k.yawRate = 0; k.grounded = true; k.air = 0; k.slide = false; k.hopping = false; k.takeoff = undefined;
     k.squash = 0; k.roll = 0; k.pitch = 0; k.steer = 0; k.brake = 0;
     this.prev = [...k.pos] as Vec3; this.prevYaw = yaw;
     this.state.spawns = (this.state.spawns ?? 0) + 1;

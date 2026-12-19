@@ -5,6 +5,7 @@ export class Tricks {
   private move: InputState['trick'];
   private elapsed = 0;
   private count = 0;
+  landedMoves = 0;
   private feedback = 0;
   private label = '';
   angle = 0;
@@ -17,6 +18,7 @@ export class Tricks {
   }
 
   step(dt: number, grounded: boolean) {
+    this.landedMoves = 0;
     this.feedback = Math.max(0, this.feedback - dt);
     if (this.move) {
       const t = Math.min(1, (this.elapsed += dt) / (this.move === 'spin' ? .54 : .68));
@@ -29,6 +31,7 @@ export class Tricks {
       }
     }
     if (grounded && this.count) {
+      this.landedMoves = this.count;
       this.feedback = 1.4;
       this.count = 0;
     }

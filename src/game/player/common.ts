@@ -43,6 +43,7 @@ export type Kin = {
   squash: number;
   /** a hop is under way (foot: no ground glue until it lands) */
   hopping: boolean;
+  takeoff?: import('../jumps').Lip;
 };
 
 export const newKin = (): Kin => ({
@@ -81,7 +82,7 @@ export function vertical(k: Kin, h: number, gy: number, gx: number, gz: number, 
     const flew = k.air > 0.15;
     k.pos[1] = gy;
     k.vel[1] = Math.max(k.vel[1], vyT);
-    k.grounded = true; k.air = 0; k.hopping = false;
+    k.grounded = true; k.air = 0; k.hopping = false; k.takeoff = undefined;
     return flew ? impact : 0;
   }
   k.air += h;

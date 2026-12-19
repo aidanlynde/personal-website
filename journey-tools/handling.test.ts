@@ -215,3 +215,28 @@ test('starting a flip just before landing causes a crash', () => {
   for (let i = 0; i < 64; i++) p.update(1 / 60, { ...idle, jump: i === 0, trick: i === 48 ? 'flip' : undefined }, flat);
   assert.ok(p.state.pose.crash > 0);
 });
+
+import { LINES, hitsLip } from '../src/game/jumps';
+
+test('every park lip launches in the marked direction only, including at a shallow approach', () => {
+  for (const line of LINES) for (const lip of line.jumps) {
+    const s = Math.sin(lip.yaw), c = Math.cos(lip.yaw);
+    const x = lip.x - .04*s, z = lip.z + .04*c;
+    assert.equal(hitsLip([x, 0, z], [16*s + 3*c, 0, -16*c + 3*s], 1/120), lip);
+    assert.equal(hitsLip([x, 0, z], [-16*s, 0, 16*c], 1/120), undefined);
+    assert.equal(hitsLip([x + 5*c, 0, z + 5*s], [16*s, 0, -16*c], 1/120), undefined);
+  }
+});
+
+test('a completed park landing reports its jump and number of tricks once', () => {
+  const line = LINES[2], p = new Player();
+  const landed: number[] = [];
+  p.onLanding = (lip, moves) => { assert.equal(lip, line.jumps[0]); landed.push(moves); };
+  p.spawn([line.x, 0, line.z], line.yaw, flat, 'bike');
+  let air = 0;
+  for (let i = 0; i < 480; i++) {
+    p.update(1/60, { ...idle, move: [0, 1], trick: air === 2 ? 'spin' : air === 40 ? 'flip' : undefined }, flat);
+    if (!p.state.grounded) air++;
+  }
+  assert.deepEqual(landed, [2]);
+});

@@ -78,7 +78,7 @@ void main(){
     p.x += sin(uTime * 5.0 + t * 1.7 + instanceMatrix[3].x) * 0.05 * t;
     p.y += sin(uTime * 3.1 + t * 1.3) * 0.03 * t;
   }
-  if (aPart > 3.5) p.x += sin(uTime * 3.0 + p.z * 2.0) * 0.08 * max(0.0, -p.z);   // the flag ripples
+  if (aPart > 3.5 && aPart < 4.5) p.x += sin(uTime * 3.0 + p.z * 2.0) * 0.08 * max(0.0, -p.z);   // the flag ripples
   vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0);
   vN = normalize(mat3(modelMatrix * instanceMatrix) * normal);
   vViewN = mat3(viewMatrix) * vN;
@@ -103,6 +103,7 @@ void main(){
   else if (part == 1) P = open > 0.5 ? (lit ? vec4(0.0, 0.0, 0.2, 0.95) : vec4(0.0, 0.0, 0.5, 1.0))  // sign: running
                                      : (lit ? vec4(0.0, 0.0, 0.45, 0.08) : vec4(0.0, 0.0, 0.8, 0.2));// closed this season
   else if (part == 2) P = lit ? vec4(0.0, 0.0, 0.2, 0.9) : vec4(0.0, 0.0, 0.5, 1.0);             // sock: ink band
+  else if (part == 5) P = vec4(0.0); // painted takeoff arrows and bands
   else if (part == 3) P = lit ? vec4(0.0) : vec4(0.0, 0.0, 0.35, 0.0);                           // sock: paper band
   else P = vState.x > 0.5 ? (lit ? vec4(0.0, 0.0, 0.6, 0.1) : vec4(0.0, 0.0, 0.85, 0.25))        // flag: found
                           : (lit ? vec4(0.0, 0.0, 0.2, 0.95) : vec4(0.0, 0.0, 0.5, 1.0));        // flag: still to find

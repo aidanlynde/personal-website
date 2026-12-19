@@ -156,3 +156,8 @@ Run local ESLint on touched TS/TSX paths. Run npm run build before release with 
 - **Fable or Astra next** · Trace the remaining 75–117 ms startup and 41–60 ms entry peaks, including mesh uploads and shader compilation. Ride the return and town pads before adding mountain lines. Check flight to landing on steep slopes. Prototype player-controlled rotation and landing alignment beyond these two timed moves.
 - **Cheaper models** · Capture repeat cold and warm timings on other devices, test gamepad prompts and summer bike runs, record clipping coordinates, and add regression fixtures. Keep physics changes separate from content work.
 - **Usage snapshot Dec 19** · 59% five-hour and 56% weekly remaining. Recheck live before budgeting another pass.
+
+### Mountain lines · terrain and physics
+
+- Added 24 directional jumps on four 400 m descents. One stripe for smaller jumps, two for big air. Normal hops still use their original landing limits. Marked jumps allow extra impact relative to their launch energy and preserve more speed on a clean landing. Shift now cuts bike drag while pedalling.
+- Scouted baked 4 m play chunks using the game triangle interpolation and OSM surfaces. Simulated W and Shift+W on all four centre lines with Player, TrailIndex, WorldObstacles and route trees in both seasons. All 16 traces passed 405 m without crashing. Tucked maxima ranged from 76 to 87 km/h, long flights up to 1.9 s. This does not certify every side jump or streamed terrain seam. 28 tests passed including takeoff direction, width and combo landing events.

@@ -93,18 +93,19 @@ export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
     k.yaw = wrap(k.yaw + k.yawRate * h);
   }
   const lip = k.grounded && hitsLip(k.pos, k.vel, h);
-  if ((lip || c.hop) && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + (lip ? 6.4 : 4.9); k.hopping = true; k.grounded = false; }
+  if ((lip || c.hop) && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + (lip ? lip.pop : 4.9); k.takeoff = lip || undefined; k.hopping = true; k.grounded = false; }
 
   k.pos[0] += k.vel[0] * h; k.pos[2] += k.vel[2] * h;
   if (collide(k, w, 0.45) > 5) return 'crash';
   const gy = g.groundAt(k.pos[0], k.pos[2]);
   sp = Math.hypot(k.vel[0], k.vel[2]);
+  const cushion = k.takeoff?.pop ?? 0;
   const imp = vertical(k, h, gy, gx, gz, 0.06 + 0.0004 * sp * sp);
   if (imp > 0) {
     // skis are symmetric: landing switch is fine, landing sideways is not
     const off = Math.abs(wrap(2 * (yawOf(k.vel) - k.yaw))) / 2;
-    if (imp > 9 || (sp > 4 && off > 60 * DEG)) return 'crash';
-    const keep = 1 - 0.025 * imp;
+    if (imp > Math.max(9, cushion + 2.5) || (sp > 4 && off > 60 * DEG)) return 'crash';
+    const keep = 1 - (cushion ? 0.008 : 0.025) * imp;
     k.vel[0] *= keep; k.vel[2] *= keep;
     k.squash = Math.max(k.squash, clamp(imp / 7, 0, 1));
   }

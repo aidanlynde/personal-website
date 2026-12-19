@@ -36,7 +36,7 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
     const sprint = inp.boost && pedal > 0;
     const push = pedal * (sprint ? 9.2 : 6.6) * clamp(1 - Math.max(0, vf) / (sprint ? 25 : 19), 0, 1);
     vf += (-G * (gx * f[0] + gz * f[2]) / L2 + push) * h;
-    const kd = inp.boost && pedal === 0 ? DRAG_TUCK : DRAG;
+    const kd = inp.boost ? DRAG_TUCK : DRAG;
     const loss = (crr * G * cn + kd * vf * vf + k.brake * 1.48 * mu * G * cn) * h;
     vf = Math.abs(vf) <= loss ? 0 : vf - Math.sign(vf) * loss;
     // across: side-slope gravity against the tyres' grip; more than the grip and you drift
@@ -60,18 +60,19 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
     k.yaw = wrap(k.yaw + k.yawRate * h);
   }
   const lip = k.grounded && hitsLip(k.pos, k.vel, h);
-  if ((lip || c.hop) && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + (lip ? 6.4 : 4.8); k.hopping = true; k.grounded = false; }
+  if ((lip || c.hop) && k.grounded) { k.vel[1] = gx * k.vel[0] + gz * k.vel[2] + (lip ? lip.pop : 4.8); k.takeoff = lip || undefined; k.hopping = true; k.grounded = false; }
 
   k.pos[0] += k.vel[0] * h; k.pos[2] += k.vel[2] * h;
   // head-on into a wall or a trunk over ~4 m/s is a crash; a glancing blow slides along it
   if (collide(k, w, 0.45) > 4) return 'crash';
   const gy = g.groundAt(k.pos[0], k.pos[2]);
   const sp = Math.hypot(k.vel[0], k.vel[2]);
+  const cushion = k.takeoff?.pop ?? 0;
   const imp = vertical(k, h, gy, gx, gz, 0.06 + 0.0005 * sp * sp);
   if (imp > 0) {
     const off = Math.abs(wrap(yawOf(k.vel) - k.yaw));
-    if (imp > 7 || (sp > 3 && off > 45 * DEG)) return 'crash';
-    const keep = 1 - 0.03 * imp;
+    if (imp > Math.max(7, cushion + 2.5) || (sp > 3 && off > 45 * DEG)) return 'crash';
+    const keep = 1 - (cushion ? 0.008 : 0.03) * imp;
     k.vel[0] *= keep; k.vel[2] *= keep;
     // land a little crooked and the bike straightens up under you
     k.yaw = wrap(k.yaw + wrap(yawOf(k.vel) - k.yaw) * 0.5);
