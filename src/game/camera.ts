@@ -78,7 +78,7 @@ export class ChaseCamera {
 
   update(dt: number, p: PlayerState, input: InputState, ground: Ground): CamView {
     dt = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
-    // teleported (respawn, a lift's far end): cut rather than fly across the map
+    // teleported (respawn, quick travel): cut rather than fly across the map
     if ((p.spawns ?? 0) !== this.spawns) this.snap(p, ground);
 
     // orbit from drag or the right stick; recentre after ~2 s without it (slowly while standing still)
@@ -93,6 +93,7 @@ export class ChaseCamera {
     const d = this.want(p, ground, false);
     // Track the cable directly. At 5x speed velocity prediction overshoots by tens of metres.
     const aim: Vec3 = p.activity === 'lift' ? d.pivot : [this.aimS[0].to(d.pivot[0], 0.048, dt), this.aimS[1].to(d.pivot[1], 0.1, dt), this.aimS[2].to(d.pivot[2], 0.048, dt)];
+    if (p.activity === 'lift') this.aimS.forEach((s,i) => s.set(aim[i]));
     const lead = [this.leadS[0].to(d.lead[0], 0.095, dt), this.leadS[1].to(d.lead[1], 0.2, dt), this.leadS[2].to(d.lead[2], 0.095, dt)];
     const yaw = this.yawS.toAngle(d.yaw, d.yawHalf, dt) + this.orbitYaw;
     const base = this.pitchS.to(d.pitch, 0.16, dt) + this.orbitPitch;
@@ -133,6 +134,7 @@ export class ChaseCamera {
       lead: lag ? [0, 0, 0] : [v[0] * la, clamp(v[1] * la, -2, 2), v[2] * la],
       fov: (55 + 15 * clamp(sp / arm.top, 0, 1) ** 1.3) * DEG, roll: 0, near: 0.3,
     };
+    if (a !== 'lift' && a !== 'climb') this.sideFor = null;
     switch (a) {
       case 'foot': {
         // follow the walker while they move away from the camera; never swing round to face them
@@ -208,6 +210,22 @@ export class ChaseCamera {
         w.lead = a === 'lift' ? [0, -1, 0] : [f[0] * 2, 0, f[2] * 2];
         w.yawHalf = a === 'lift' ? 0.8 : 0.6;
         w.fov = (a === 'lift' ? 50 : 55) * DEG;
+        if (a === 'lift' && pose.lift) {
+          const cruise = pose.lift.cruise ?? 1;
+          const seat = pose.lift.seated ?? 1;
+          const close = ARMS[pose.activity === 'lift' ? 'foot' : pose.activity];
+          const aim = lerp(close.aim, .68, seat);
+          const unload = pose.lift.unload ?? 0;
+          w.pivot[1] += lerp(aim,.98,unload)*(1-cruise);
+          // Move alongside the open bay before the skier exits. A chase
+          // view would run straight through the back wall of the cabin.
+          w.yaw = p.yaw + wrap(w.yaw-p.yaw)*cruise - 1.34*unload;
+          w.pitch = lerp(Math.atan2(close.up-close.aim,close.back), w.pitch, cruise);
+          w.dist = lerp(lerp(close.back+seat*1.5,w.dist,cruise),2.95,unload);
+          w.lead = [0,-.5*cruise,0];
+          w.yawHalf = lerp(.15,.48,cruise);
+          w.fov = (55-5*cruise+5*unload)*DEG;
+        }
         break;
       }
     }

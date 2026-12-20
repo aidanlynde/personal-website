@@ -255,18 +255,18 @@ export const carKind = (t: Lift['type']): CarKind =>
 
 /** Where the rider rests in each car's frame (origin at pose.pos, -z the direction of travel), and how. */
 export const SEAT: Record<CarKind, { at: [number, number, number]; seated: boolean }> = {
-  gondola: { at: [0, 0.46, 0.42], seated: true },
+  gondola: { at: [.46, 0.46, 0], seated: true },
   chair: { at: [0, 0, 0], seated: true },
   tbar: { at: [0, 0, 0], seated: false },
   cablecar: { at: [0.5, 0, -1.2], seated: false },
   train: { at: [0.6, 0, -2], seated: false },
 };
 
-function cabin(b: Builder, w: number, d: number, h: number, waist: number, posts: number) {
+function cabin(b: Builder, w: number, d: number, h: number, waist: number, posts: number, doors = false) {
   const O = new THREE.Vector3();
   b.add(xform(box(w, 0.08, d, K.CABIN), M(0, 0.04, 0)), 0, O);
   for (const s of [-1, 1]) {
-    b.add(xform(box(w, waist, 0.05, K.CABIN), M(0, waist / 2, s * (d / 2 - 0.025))), 0, O);
+    if (!doors) b.add(xform(box(w, waist, 0.05, K.CABIN), M(0, waist / 2, s * (d / 2 - 0.025))), 0, O);
     b.add(xform(box(0.05, waist, d, K.CABIN), M(s * (w / 2 - 0.025), waist / 2, 0)), 0, O);
     b.add(xform(box(w, 0.16, 0.05, K.CABIN), M(0, h - 0.2, s * (d / 2 - 0.025))), 0, O);
     b.add(xform(box(0.05, 0.16, d, K.CABIN), M(s * (w / 2 - 0.025), h - 0.2, 0)), 0, O);
@@ -279,11 +279,14 @@ function cabin(b: Builder, w: number, d: number, h: number, waist: number, posts
   b.add(xform(box(w * 0.7, 0.14, d * 0.7, K.PAPER, 0.6), M(0, h + 0.07, 0)), 0, O);
 }
 
-export function carGeometry(k: CarKind, hang: number): THREE.BufferGeometry {
+export function carGeometry(k: CarKind, hang: number, doors = false): THREE.BufferGeometry {
   const b = new Builder(), O = new THREE.Vector3();
   if (k === 'gondola') {
-    cabin(b, 1.5, 1.5, 1.95, 0.85, 1);
-    for (const s of [-1, 1]) b.add(xform(box(1.3, 0.08, 0.36, K.INK), M(0, 0.42, s * 0.52)), 0, O);
+    cabin(b, 1.5, 1.5, 1.95, 0.85, 1, doors);
+    for (const s of [-1, 1]) {
+      const bench = doors ? box(.32,.08,1.3,K.INK) : box(1.3,.08,.36,K.INK);
+      b.add(xform(bench, doors ? M(s*.55,.42,0) : M(0,.42,s*.52)),0,O);
+    }
     b.add(tube([0, 2.0, 0], [0, 2.4, 0.25], 0.045, K.METAL), 0, O);
     b.add(tube([0, 2.4, 0.25], [0, hang - 0.1, 0.05], 0.045, K.METAL), 0, O);
     b.add(xform(box(0.18, 0.18, 0.36, K.INK), M(0, hang, 0)), 0, O);
@@ -306,7 +309,7 @@ export function carGeometry(k: CarKind, hang: number): THREE.BufferGeometry {
     b.add(xform(box(0.13, 0.45, 0.13, K.CABIN), M(0.3, 2.1, 0.44, -0.2)), 0, O);
     b.add(tube([0.3, 2.3, 0.48], [0.3, hang, 1.0], 0.012, K.INK, 4), 0, O);
   } else if (k === 'cablecar') {
-    cabin(b, 2.6, 4.4, 2.35, 1.0, 3);
+    cabin(b, 2.6, 4.4, 2.35, 1.0, 3, doors);
     b.add(tube([0, 2.4, 0], [0, hang - 0.4, 0], 0.08, K.METAL), 0, O);
     b.add(xform(box(0.5, 0.45, 1.6, K.INK), M(0, hang - 0.2, 0)), 0, O);
   } else {
@@ -323,21 +326,41 @@ export class LiftCars {
   readonly group = new THREE.Group();
   private meshes = {} as Record<CarKind, THREE.Mesh>;
   private mat: THREE.ShaderMaterial;
+  private doors: {kind: CarKind; panel: THREE.Mesh; side: number; width: number}[] = [];
   private shown: CarKind | null = null;
   constructor(sun: THREE.Vector3, pal: Palette) {
     this.mat = figureMaterial(sun, pal);
     for (const k of ['gondola', 'chair', 'tbar', 'cablecar', 'train'] as CarKind[]) {
-      const m = new THREE.Mesh(carGeometry(k, HANG[k]), this.mat);
+      const m = new THREE.Mesh(carGeometry(k, HANG[k], true), this.mat);
+      // Split panels slide into the jambs. The distant traffic uses a single closed mesh.
+      if (k === 'cablecar' || k === 'gondola') {
+        const [width,depth,h] = k === 'cablecar' ? [2.6,4.4,1] : [1.5,1.5,.85];
+        for (const side of [-1,1]) {
+          const b = new Builder(), o = new THREE.Vector3();
+          for (const end of [-1,1]) {
+            const z = end*(depth/2-.025);
+            b.add(xform(box(width/2,h,.05,K.CABIN), M(0,h/2,z)),0,o);
+            b.add(xform(box(.04,.8,.05,K.METAL), M(-side*(width/4-.02),h+.4,z)),0,o);
+          }
+          const panel = new THREE.Mesh(b.geometry(false), this.mat);
+          m.add(panel);
+          this.doors.push({kind:k,panel,side,width});
+        }
+      }
       m.frustumCulled = false; m.visible = false;
       this.meshes[k] = m; this.group.add(m);
     }
   }
-  show(k: CarKind | null, yaw: number) {
+  show(k: CarKind | null, yaw: number, open = 0) {
+    for (const {kind,panel,side,width} of this.doors) if (kind === k) {
+      panel.scale.x = 1-.82*open;
+      panel.position.x = side*width*(2-panel.scale.x)/4;
+    }
     if (k !== this.shown) { for (const [name, m] of Object.entries(this.meshes)) m.visible = name === k; this.shown = k; }
     this.group.rotation.set(0, -yaw, 0);
     this.group.visible = k !== null;
   }
-  dispose() { for (const m of Object.values(this.meshes)) m.geometry.dispose(); this.mat.dispose(); }
+  dispose() { for (const d of this.doors) d.panel.geometry.dispose(); for (const m of Object.values(this.meshes)) m.geometry.dispose(); this.mat.dispose(); }
 }
 
 // ---------------------------------------------------------------- contact shadow

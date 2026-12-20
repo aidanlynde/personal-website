@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stationYaw } from '../stations';
 import { Path } from '../../journey/osm';
 import { carGeometry, carKind, HANG, type CarKind } from '../avatar/gear';
 import { figureMaterial } from '../avatar/figure';
@@ -39,7 +40,7 @@ export class LiftTraffic {
       }
     }
     for (const [kind, loops] of routes) {
-      const mesh = new THREE.InstancedMesh(carGeometry(kind,HANG[kind]), this.material, loops.reduce((n,l) => n+l.count,0));
+      const mesh = new THREE.InstancedMesh(carGeometry(kind,HANG[kind]), this.material, loops.reduce((n,l) => n+l.count+1,0));
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.count = 0;
       mesh.frustumCulled = false;
@@ -55,12 +56,23 @@ export class LiftTraffic {
       for (const { lift, path, count, dir, bounds: {min,max} } of loops) {
         if (!lift.seasons.includes(season) || x < min.x-range || x > max.x+range || z < min.z-range || z > max.z+range) continue;
         const L = path.length;
+        // Keep a vehicle waiting before F and after the skier clears the
+        // platform. The animated car owns the bay while its rider is near.
+        const end = dir === 1 ? 'bottom' : 'top';
+        const [dx,dy,dz] = lift[end].pos;
+        const distance = (dx-x)**2 + (dz-z)**2;
+        if (distance < range*range && !(riding && distance < 34*34)) {
+          this.matrix.makeRotationY(-stationYaw(lift,end));
+          this.matrix.setPosition(dx,dy+(kind === 'chair' ? .65 : .22),dz);
+          mesh.setMatrixAt(mesh.count++,this.matrix);
+        }
         const t = time / (lift.seconds || L/5);
         const shuttle = kind === 'cablecar' || kind === 'train';
         const phase = shuttle ? .5-.5*Math.cos(Math.PI*t) : t%1;
         for (let i=0; i<count; i++) {
           const s = (shuttle ? phase : (phase + i/count)%1) * L;
           const d = dir === 1 ? s : L-s;
+          if (d < 12 || L-d < 12) continue;
           const [px,py,pz] = path.at(d);
           const r2 = (px-x)**2 + (pz-z)**2;
           if (r2 > range*range || (riding && r2 < 16*16)) continue;

@@ -9,7 +9,7 @@ import { ClimbRail } from './climb';
 import { clamp, finite, lerp, newKin, SafeRing, SNOW_Y, STEP, tumble, wrap, type Ctx, type Here, type Outcome } from './common';
 import { stepFoot } from './foot';
 import { air, newWing, stepGlide, type Wing } from './glide';
-import { canRide, LiftRide } from './lift';
+import { canRide, LiftTrip } from './lift';
 import { findRunout, skiExit } from './snowLanding';
 import { skiSurface, stepSki } from './ski';
 
@@ -40,9 +40,8 @@ export class Player {
   private fromWing = false;
   private after: 'respawn' | 'ski' | 'stand' = 'stand';
   preferredLift: number | null = null;
-  private ride: LiftRide | null = null;
-  get atLift() { return this.actions[0]?.kind === 'lift'; }
-  get liftRemaining() { return this.ride ? this.ride.T-this.ride.t : Infinity; }
+  private ride: LiftTrip | null = null;
+  private exitSport: Activity = 'foot';
   private rideWith: Activity = 'foot';
   private climb: ClimbRail | null = null;
   private wing: Wing | null = null;
@@ -62,10 +61,10 @@ export class Player {
   }
 
   /** Put the player on the ground at (x, z), facing yaw, on foot (or in the given sport if it is allowed there). */
-  spawn(pos: Vec3, yaw: number, w: World3, activity: Activity = 'foot') {
+  spawn(pos: Vec3, yaw: number, w: World3, activity: Activity = 'foot', continuous = false) {
     this.fromWing = false;
     this.preferredLift = null;
-    this.place(pos, yaw, w);
+    this.place(pos, yaw, w, continuous);
     this.planted = activity === 'foot' ? 'foot' : null;
     this.tricks = new Tricks();
     this.jumpWas = this.hopQueued = false;
@@ -191,14 +190,17 @@ export class Player {
   private stepLift(h: number, inp: InputState, w: World3): Outcome {
     const r = this.ride, k = this.k;
     if (!r) { this.become('foot'); return; }
-    const done = r.step(h, inp.jump);
-    this.follow(r.pos(), r.yaw(), h);
-    k.pitch = 0; k.roll = 0; k.crouch = 1; k.grounded = false; k.steer = 0; k.brake = 0;
+    this.exitSport = r.from === 'bottom' && w.season === 'winter' ? 'ski' : this.rideWith;
+    const done = r.advance(h, inp.jump);
+    const rider = r.rider();
+    this.follow(rider.pos, rider.yaw, h);
+    if (r.seated < 1) k.phase += Math.hypot(k.vel[0],k.vel[2])*h*2*Math.PI/2.6;
+    k.pitch = 0; k.roll = 0; k.crouch = r.seated; k.grounded = false; k.steer = 0; k.brake = 0;
     if (done) {
       // off at the far station, facing on away from the line, in the sport you rode up with if it works there
       const a = r.arrival();
-      const sport = r.from === 'bottom' && w.season === 'winter' ? 'ski' : this.rideWith;
-      this.spawn(a.pos, a.yaw, w, sport);
+      // Refresh the local reset point without signalling a teleport to the camera.
+      this.spawn(a.pos, rider.yaw, w, this.exitSport, true);
       this.jumpWas = inp.jump;
 
     }
@@ -253,10 +255,11 @@ export class Player {
   private startLift(lift: Lift, end: 'bottom' | 'top', w: World3) {
     this.rideWith = this.state.activity;
     this.preferredLift = null;
-    this.ride = new LiftRide(lift, end, w.ground);
+    this.ride = new LiftTrip(lift, end, w.ground, this.k.pos, this.k.yaw);
     this.climb = null; this.wing = null;
     this.state.activity = 'lift';
-    this.board(this.ride);
+    this.k.vel = [0,0,0];
+    this.k.grounded = false;
   }
 
   private startClimb(trail: Trail, w: World3) {
@@ -267,7 +270,7 @@ export class Player {
 
   // Joining a route is a relocation. Do it before follow() samples displacement
   // so the first physics step never turns the boarding distance into velocity.
-  private board(route: ClimbRail | LiftRide) {
+  private board(route: ClimbRail) {
     const k = this.k;
     k.pos = route.pos();
     k.yaw = route.yaw();
@@ -385,14 +388,14 @@ export class Player {
     }
   }
 
-  private place(pos: Vec3, yaw: number, w: World3) {
+  private place(pos: Vec3, yaw: number, w: World3, continuous = false) {
     const k = this.k;
     k.pos = [pos[0], w.ground.groundAt(pos[0], pos[2]), pos[2]];
     if (w.obstacles) { const o = w.obstacles.resolve(k.pos[0], k.pos[2], 0.5); if (o.hit) k.pos = [o.x, w.ground.groundAt(o.x, o.z), o.z]; }
     k.vel = [0, 0, 0]; k.yaw = yaw; k.yawRate = 0; k.grounded = true; k.air = 0; k.slide = false; k.hopping = false; k.takeoff = undefined;
     k.squash = 0; k.roll = 0; k.pitch = 0; k.steer = 0; k.brake = 0;
     this.prev = [...k.pos] as Vec3; this.prevYaw = yaw;
-    this.state.spawns = (this.state.spawns ?? 0) + 1;
+    if (!continuous) this.state.spawns = (this.state.spawns ?? 0) + 1;
   }
 
   /** about once a second, grounded on a trail (or anywhere sensible on foot): a place to come back to */
@@ -486,7 +489,9 @@ export class Player {
     }
     acts.sort((p, q) => p.dist - q.dist);
     this.actions = acts;
-    s.prompt = act === 'lift' ? { key: 'Space', label: 'Skip ahead' } : acts[0]?.prompt ?? null;
+    s.prompt = act === 'lift'
+      ? (this.ride?.cruise ? { key: 'Space', label: 'Skip ahead' } : null)
+      : acts[0]?.prompt ?? null;
     const nearSnow = airborne && w.season === 'winter' &&
       k.pos[1] - w.ground.groundAt(x, z) <= SKI_EQUIP_HEIGHT;
     s.can = {
@@ -509,6 +514,7 @@ export class Player {
     s.grounded = act !== 'glide' && act !== 'lift' && k.grounded;
     // the readout is the real speed: lifts and the climb run compressed in time
     s.speed = Math.hypot(k.vel[0], k.vel[2]) / (act === 'lift' && this.ride ? this.ride.squeeze : act === 'climb' && this.climb ? this.climb.C : 1);
+    if (this.ride && this.ride.seated < 1) s.speed = Math.hypot(k.vel[0],k.vel[2]);
     const onTrail = this.here.trail && this.here.trail.dist < 4 ? 0.5 : 1;
     s.rough = act === 'bike' ? bikeSurface(this.here.surf)[2] * onTrail : act === 'ski' ? skiSurface(this.here.surf)[2] * onTrail : 0;
 
@@ -532,6 +538,11 @@ export class Player {
       ? { diving: wg.diving, bank: wg.bank, brakeL: wg.brakeL, brakeR: wg.brakeR, open: this.crash > 0 ? this.crash / CRASH_T : wg.open }
       : this.fold > 0 ? { bank: 0, brakeL: 1, brakeR: 1, open: this.fold } : undefined;
     p.climb = act === 'climb' && this.climb ? { reach: this.climb.reach, partner: this.climb.partner() } : undefined;
-    p.lift = act === 'lift' && this.ride ? { kind: this.ride.lift.type, yaw: this.ride.yaw() } : undefined;
+    const ride = act === 'lift' ? this.ride : null;
+    p.lift = ride ? { kind: ride.lift.type, yaw: ride.yaw(), seated: ride.seated,
+      open: ride.open, unload: ride.unload, cruise: ride.cruise, car: ride.seated < 1 ? ride.pos() : undefined } : undefined;
+    if (ride && ride.seated < 1) {
+      p.activity = ride.t >= ride.T ? this.exitSport : this.rideWith;
+    }
   }
 }

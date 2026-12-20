@@ -31,6 +31,16 @@ export function mainLifts(raw: Lift[], applyHeights = true): Lift[] {
     }
     const profile = (heights as Record<number,number[]>)[l.id];
     if (applyHeights && profile) line.forEach((p,i) => { p[1] = profile[i]; });
+    // Detachable cars roll down to platform height inside the terminal.
+    // Keep the surveyed overhead clearance from the first 6 m outwards.
+    if (applyHeights && profile) for (const end of ['bottom','top'] as const) {
+      const bottom = end === 'bottom';
+      const a = line[bottom ? 0 : line.length-1], b = line[bottom ? 1 : line.length-2];
+      const t = Math.min(.9, 6/Math.hypot(b[0]-a[0],b[2]-a[2]));
+      const guide = a.map((v,i) => v+(b[i]-v)*t) as Vec3;
+      line.splice(bottom ? 1 : line.length-1,0,guide);
+      a[1] = route[end][1] + (l.type === 'chair_lift' ? 3.05 : l.type === 'cable_car' ? 5.22 : 3.22);
+    }
     return {...l, line, name:route.name,
       bottom:{...l.bottom,pos:route.bottom.slice(0,3) as Vec3},
       top:{...l.top,pos:route.top.slice(0,3) as Vec3}};

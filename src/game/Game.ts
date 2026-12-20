@@ -42,8 +42,6 @@ export class Game {
   private hop: { from: CamView; t: number; dur: number; lift: number } | null = null;
   private last: CamView | null = null;
   private discovered = new Set<string>();
-  private liftFade = 0;
-  private boarding = 0;
   private stationArrival: Vec3 | null = null;
   private cardAt: string | null = null;
   private destination: string | null = null;
@@ -308,30 +306,16 @@ export class Game {
         gameStore.set({ mapOpen: !ui.mapOpen });
         playing = false;
       }
-      if (!playing) {
-        this.boarding = 0;
-        this.input.reset();
-      } else {
-        // Ease the current view out before changing the rider and camera.
-        if (!this.reduced && inp.interact && this.player.atLift && !this.boarding) this.boarding = .2;
-        if (this.boarding) {
-          this.boarding = Math.max(0, this.boarding-dt);
-          if (!this.boarding) this.player.setActivity('lift', w3);
-        } else this.player.update(dt, inp, w3);
-      }
+      if (!playing) this.input.reset();
+      else this.player.update(dt, inp, w3);
     }
     const ps = this.player.state;
-    const riding = ps.activity === 'lift';
-    if (wasRiding !== riding) {
-      this.camera.snap(ps, this.ground);
-      this.liftFade = this.reduced ? 0 : .4;
-      if (!riding) this.stationArrival = [...ps.pos];
-    }
+    if (wasRiding && ps.activity !== 'lift') this.stationArrival = [...ps.pos];
     const current = gameStore.get();
     const paused = !!(current.card || current.mapOpen || current.helpOpen);
     if (!paused) this.avatar.update(ps.pose, dt, time);
     let view = paused && this.last ? this.last : this.camera.update(dt, ps, playing ? this.input.state : idleInput, this.ground);
-    let opacity = this.boarding ? this.boarding/.2 : 1;
+    let opacity = 1;
     if (this.hop) {
       this.hop.t += dt / this.hop.dur;
       const t = Math.min(1, this.hop.t);
@@ -346,11 +330,6 @@ export class Game {
         if (!this.destination) gameStore.set({ traveling: false });
       }
     }
-    if (this.liftFade > 0) {
-      opacity *= Math.max(0, 1 - this.liftFade/.3);
-      this.liftFade -= dt;
-    }
-    if (riding && !this.reduced) opacity *= Math.min(1, this.player.liftRemaining/.32);
     this.last = view;
 
     // the journey camera hands over (and back) in one move

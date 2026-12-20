@@ -126,7 +126,11 @@ export class Avatar {
     }
     p.qG.setFromUnitVectors(UP, p.n);
     p.agl = Math.max(0, P.pos[1] - gy);
-    for (const a of ACTS) this.w[a] += ((a === act ? 1 : 0) - this.w[a]) * e(0.09);
+    const seated = P.lift?.seated ?? (act === 'lift' ? 1 : 0);
+    for (const a of ACTS) {
+      const weight = a === 'lift' ? seated : a === act ? 1-seated : 0;
+      this.w[a] += (weight-this.w[a]) * e(0.09);
+    }
     this.poles(P, dt);
 
     // ---- the player's group: at the contact point, facing the heading
@@ -186,7 +190,12 @@ export class Avatar {
     this.updateSecond(P);
     this.updateWing(!!P.wing?.diving);
     this.updateLines();
-    if (this.w.lift > 0.5 && P.lift) this.cars.show(p.car, p.carYaw); else this.cars.show(null, 0);
+    if (P.lift) {
+      this.cars.show(p.car, p.carYaw, P.lift.open);
+      const car = P.lift.car;
+      if (car) g.worldToLocal(this.cars.group.position.set(...car));
+      else this.cars.group.position.set(0,0,0);
+    } else this.cars.show(null, 0);
     this.updateShadow(P, gy);
   }
 

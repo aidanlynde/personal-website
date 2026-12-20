@@ -157,7 +157,7 @@ export type AvatarPose = {
   /** climbing: hand-over-hand cycle and the rope partner's position */
   climb?: { reach: number; partner: Vec3 | null };
   /** riding a lift: the cabin / chair position and heading (the avatar sits in it) */
-  lift?: { kind: Lift['type']; yaw: number };
+  lift?: { kind: Lift['type']; yaw: number; car?: Vec3; open?: number; unload?: number; seated?: number; cruise?: number };
 };
 
 /** An interaction the HUD offers ("F  Ride Matterhorn Express to Schwarzsee"). */

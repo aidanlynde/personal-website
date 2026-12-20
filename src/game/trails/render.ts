@@ -150,14 +150,15 @@ function stationShape() {
   const parts: [THREE.BufferGeometry, number][] = [];
   const box = (x: number, y: number, z: number, w: number, h: number, d: number, paint: number) =>
     parts.push([new THREE.BoxGeometry(w,h,d).translate(x,y,z), paint]);
-  box(0, 5.5, 0, 8.8, 1.25, 11, 0);
-  box(0, 4.86, 0, 9, .23, 11.2, 5);
+  // Twin canopies leave a clear slot for the departing car and hanger.
   for (const side of [-1, 1]) {
+    box(side*3.65, 5.5, 0, 2.6, 1.25, 11, 0);
+    box(side*3.65, 4.86, 0, 2.7, .23, 11.2, 5);
     for (const z of [-4, 0, 4]) box(side*3.6, .7, z, .56, 8.5, .56, 0);
-    parts.push([new THREE.BoxGeometry(5, .32, 12).rotateZ(-side*.23).translate(side*2.35, 6.66, 0), 5]);
+    parts.push([new THREE.BoxGeometry(2.9, .32, 12).rotateZ(-side*.23).translate(side*3.65, 6.66, 0), 5]);
     for (let z = -5; z <= 5; z += 2)
-      parts.push([new THREE.BoxGeometry(5, .12, .1).rotateZ(-side*.23).translate(side*2.35, 6.85, z), 0]);
-    for (const z of [-4, 4]) parts.push([new THREE.CylinderGeometry(.8,.8,.3,12).rotateZ(Math.PI/2).translate(side*1.2, 4.6, z), 1]);
+      parts.push([new THREE.BoxGeometry(2.9, .12, .1).rotateZ(-side*.23).translate(side*3.65, 6.85, z), 0]);
+    for (const z of [-4, 4]) parts.push([new THREE.CylinderGeometry(.8,.8,.3,12).rotateZ(Math.PI/2).translate(side*2.55, 4.6, z), 1]);
     box(side*2.8, 1, 0, .1, .12, 9, 1);
     for (const z of [-4, 4]) box(side*2.8, 0, z, .12, 2, .12, 1);
   }
@@ -289,7 +290,7 @@ export class TrailsLayer {
     for (const l of data.lifts) {
       if (!l.seasons.length) continue;
       for (const p of [l.bottom.pos, l.top.pos]) {
-        const [x, z] = fix(p[0], p[2], 4.8);
+        const [x,,z] = p;
         const s = signs.find((q) => Math.hypot(q.x - x, q.z - z) < 25);
         const st: [number, number] = [l.seasons.includes('summer') ? 1 : 0, l.seasons.includes('winter') ? 1 : 0];
         if (s) { s.state = [Math.max(s.state[0], st[0]), Math.max(s.state[1], st[1])]; continue; }
