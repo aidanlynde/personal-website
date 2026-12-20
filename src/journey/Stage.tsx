@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { loadRoute, loadStage1, loadStage2, type Assets, type Stage2 } from './data';
 import { World, type Tier } from './world';
 import type { VariantKey } from './palette';
-import { buildTimeline, cruiseAt, type Timeline } from './progress';
+import { buildTimeline, followFlight, type Timeline } from './progress';
 import { CHAPTERS } from './chapters';
 import { initialSeason, scrollUnit, SEASON_EVENT, type Season } from './Overlay';
 import styles from './stage.module.css';
@@ -181,10 +181,6 @@ function Scene({ assets, tier, hook, live, overlay }: {
       w.plates.set(P[0], P[1], P[2], P[3]);
     }
 
-    // the camera follows the scroll on a critically damped spring: it accelerates gently out of a hold and settles
-    // without overshoot. It is always one continuous flight, never a cut: a normal flick is capped at the cruising
-    // pace of that stretch times a brisk scroll rate, and a long jump (End, Home, the scrollbar) raises the cap just
-    // enough to arrive within a few seconds. Acceleration is limited too, so even a long jump eases in and out.
     let gap = 0;
     // never let a bad value (a hot reload keeping older state, a NaN from anywhere) wedge the loop: start again
     // from wherever the camera is
@@ -193,18 +189,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
     if (!L.pinned && !exploring) {
       const sTo = L.tl ? L.tl.s(L.x) : w.jc.arcAt(L.target);
       if (reducedMotion.current) { L.sCam = sTo; L.vel = 0; }
-      gap = Math.abs(sTo - L.sCam);
-      // the camera never falls far behind the scroll: the cap grows with the gap, so any jump closes in about a second
-      const vcap = Math.max(45, cruiseAt(L.sCam) * 95, gap * 3.6); // metres per second
-      const amax = Math.max(120, vcap * 6);                       // metres per second squared
-      const om = 6.5;
-      const want = L.vel + (om * om * (sTo - L.sCam) - 2 * om * L.vel) * dt;
-      L.vel += Math.max(-amax * dt, Math.min(amax * dt, want - L.vel));
-      // never carry more speed than can be shed before the target
-      const stop = Math.sqrt(2 * amax * gap);
-      L.vel = Math.max(-Math.min(vcap, stop), Math.min(Math.min(vcap, stop), L.vel));
-      L.sCam = Math.min(w.jc.LEN, Math.max(0, L.sCam + L.vel * dt));
-      if (Math.abs(sTo - L.sCam) < 0.01 && Math.abs(L.vel) < 0.01) { L.sCam = sTo; L.vel = 0; }
+      else followFlight(L, sTo, dt, w.jc.LEN);
       w.progress = w.jc.pAt(L.sCam);
       L.target = w.jc.pAt(sTo);
       gap = Math.abs(sTo - L.sCam);

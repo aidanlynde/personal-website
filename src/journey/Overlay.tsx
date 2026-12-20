@@ -265,8 +265,8 @@ export default function Overlay() {
           <header className={styles.title}>
             <p className={styles.meta}><span className={styles.chip}>46.015° N · 7.801° E</span><span className={styles.chip}>Stellisee, Zermatt · 2 538 m</span></p>
             <h1 className={styles.display} data-tone="light">
-              <span className={styles.firstName}>{PERSON.name[0]}<PixelMorph tone="alpine" start="mountain" /></span>
-              <span>{PERSON.name[1]}</span>
+              <span><span>{PERSON.name[0]}</span><span>{PERSON.name[1]}</span></span>
+              <PixelMorph tone="alpine" start="mountain" />
             </h1>
             <p className={styles.role}><span className={styles.chip}>{PERSON.role}</span></p>
           </header>

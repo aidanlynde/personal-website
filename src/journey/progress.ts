@@ -20,9 +20,12 @@ const CRUISE: [number, number][] = [
   [MARKS.shore, 0.8],
   [1000, 1.8], // lifting off over the outlet
   [2200, 3.4], // the 5-Seenweg past Grindjisee and Grünsee: the village's pace
-  [MARKS.findeln, 3.6],
-  [MARKS.town0 - 1900, 3.5],
-  [MARKS.town0 - 900, 3.0], // looking out over the village on the way down
+  // Budget more scroll for the steep drop below Findeln, before the
+  // camera reaches the rooftops. The long traverse above can run faster.
+  [4400, 3.5],
+  [MARKS.findeln, 3.1],
+  [MARKS.town0 - 1900, 2.35],
+  [MARKS.town0 - 900, 2.25], // looking out over the village on the way down
   [MARKS.town0, 3.1], // the village: the reference pace
   [MARKS.town1, 3.3],
   [MARKS.town1 + 800, 4.4], // up the valley to Furi and under the lifts to Schwarzsee
@@ -32,7 +35,8 @@ const CRUISE: [number, number][] = [
   [MARKS.base - 900, 3.4],
   [MARKS.base, 2.6], // the hut
   [MARKS.ridge, 2.4], // up the ridge, close to the rock
-  [MARKS.end, 1.8],
+  [MARKS.end - 750, 1.65],
+  [MARKS.end, 1.4],
 ];
 
 export function cruiseAt(s: number) {
@@ -84,7 +88,8 @@ export function layout(chapters: ChapterSpec[]) {
     // The exit already supplies one screen of movement. Compress long flights
     // while keeping the speed variation within each stretch of the route.
     const travel = travelVh(prevEnd, c.at);
-    const gap = i === 0 ? 0 : Math.min(200, Math.round(0.15 * travel));
+    // The 6 km descent used to hit the same ceiling as a short transfer.
+    const gap = i === 0 ? 0 : Math.min(345, Math.round(0.15 * travel));
     gaps.push(gap);
     acc += gap; starts.push(acc); acc += c.read + 100;
     prevEnd = c.at + c.walk;
@@ -161,4 +166,22 @@ export function buildTimeline(chapters: ChapterSpec[], jc: Pick<JourneyCamera, '
     return out[i] + (out[i + 1] - out[i]) * f;
   };
   return { s: sAt, p: (x: number) => jc.pAt(sAt(x)), max, starts };
+}
+
+/** Closed-form critically damped tracking in metres. A wheel flick, a dropped
+ * frame and a direction reversal all keep the current velocity. */
+export function followFlight(state: { sCam: number; vel: number }, target: number, dt: number, length: number) {
+  const offset = state.sCam - target;
+  const omega = 5.8;
+  const decay = Math.exp(-omega * dt);
+  const j = state.vel + omega * offset;
+  state.sCam = target + (offset + j * dt) * decay;
+  state.vel = (state.vel - j * omega * dt) * decay;
+  if (state.sCam < 0 || state.sCam > length) {
+    state.sCam = Math.max(0, Math.min(length, state.sCam));
+    state.vel = 0;
+  } else if (Math.abs(state.sCam - target) < .01 && Math.abs(state.vel) < .01) {
+    state.sCam = target;
+    state.vel = 0;
+  }
 }

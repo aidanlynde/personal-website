@@ -16,6 +16,17 @@ const V = {
 };
 export { V };
 
+/** Follow the shortest pan across north. Interpolating unit vectors can
+ * stall near a half-turn, and snapping at a fixed angle breaks fast flicks. */
+export function followHeading(from: Vec3, to: Vec3, dt: number): Vec3 {
+  const start = Math.atan2(from[0], -from[2]);
+  const delta = Math.atan2(to[0], -to[2]) - start;
+  const k = 1 - Math.exp(-dt / .2);
+  const yaw = start + Math.atan2(Math.sin(delta), Math.cos(delta)) * k;
+  const pitch = lerp(Math.asin(clamp(from[1],-1,1)), Math.asin(clamp(to[1],-1,1)), k);
+  return [Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch)];
+}
+
 export type CamState = {
   pos: Vec3; dir: Vec3; up: Vec3; right: Vec3; s: number; ground: number; turn: number;
   frustum: { l: number; r: number; b: number; t: number; near: number; far: number };
@@ -241,6 +252,9 @@ export class JourneyCamera {
     // walking height at the lake, then rising gently as the ground falls away below the outlet: high enough to
     // read the valley, low enough to feel the ground
     let h = lerp(1.8, 95, sm(150, cross0 + 900, s));
+    // Lift clear of the lake before the floor sampler switches from water
+    // to the outlet. Otherwise ground clearance drops by 3 m in one frame.
+    h += 7 * sm(170, 390, s) * (1 - sm(480, 1050, s));
     h = lerp(h, 8, sm(cross1, sBase, s));
     h = lerp(h, 8, sm(sRidge, LEN, s));
     // low over the roofs of Zermatt
@@ -314,11 +328,13 @@ export class JourneyCamera {
     // coming down off the slope above Zermatt, look out over the roofs to the church, the way you see the village
     // from the path, then turn back down the street as you reach the first houses
     if (this.church) {
-      const k = sm(this.sTown0 - 1900, this.sTown0 - 1100, s) * (1 - sm(this.sTown0 - 520, this.sTown0 + 200, s));
+      // Start the pan above Findeln and release it over the first roofs.
+      // Double easing here used to pack the tilt into a single wheel flick.
+      const k = sm(this.sTown0 - 3400, this.sTown0 - 1200, s) * (1 - sm(this.sTown0 - 950, this.sTown0 + 450, s));
       if (k > 0) {
         const c = this.church, toC = V.norm(V.sub(c, pos));
         const look = capPitch(toC, -0.12);
-        dir = V.norm(V.lerp(dir, look, 0.85 * k * k * (3 - 2 * k)));
+        dir = V.norm(V.lerp(dir, look, 0.78 * k));
       }
     }
     {
@@ -340,7 +356,7 @@ export class JourneyCamera {
       dir = V.norm(V.lerp(dir, V.norm(V.sub(V.lerp(H, SUMMIT, 0.085), pos)), e));
     }
     dir = capPitch(dir, lerp(0.3, 0.05, sm(0.9, 0.97, p)));
-    const turn = sm(LEN - 700, LEN, s);
+    const turn = sm(LEN - 960, LEN, s);
     if (turn > 0) {
       // swing round by angle, not by blending vectors: an even pan instead of one that bunches up mid-turn
       const yaw = Math.atan2(C0[2] - SUMMIT[2], C0[0] - SUMMIT[0]) + (this.reduceMotion ? 0 : Math.sin(time * 0.05) * 0.35 * turn);
