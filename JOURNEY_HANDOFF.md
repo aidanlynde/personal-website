@@ -232,3 +232,12 @@ Winter launch now aims along Hörnli. Tested four headings on real terrain. At -
 - M shows open lift bases or tops sorted by distance, with the selected cable highlighted. Travel uses lift IDs and keeps F on the chosen line at shared bases. Top starts wait for W on winter skis where allowed. Portfolio pages remain available at their physical locations and through the tour.
 - Explore uses instanced ride geometry and the game cable paths. Tour symbols stay in the tour. Return strands have their own cable. Traffic is limited to nearby open lines. No scripted steering in the game.
 - Station checks cover both seasons with real building footprints, trees and water. All 45 tests passed. Browser playtest notes follow separately.
+
+### Summit to town · keyboard playtest and corrections
+
+- Completed the descent by keyboard on the isolated 3124 test build with movement paused between inputs and route bearings visible. No automatic steering. Shift + W gave a wing landing at 100 km/h, then W held 81–84 across the Hirli rise. Saw empty chairs and moving gondolas while skiing. Reached the Projects prompt near the church on skis at 60 km/h. This took multiple crash recoveries.
+- The first house above Furi and a bend past Blatten were very tight. Widened the suggested line, moved the Furi brake warning about 200 m earlier, added a town brake cue and adjusted the last approach. The map is guidance only. Tap S ahead of the bends and leave room to turn.
+- A crash on the last corner sent the skier back roughly 650 m because safe points required a mapped piste. Clear snow now counts with a 12 m forward clearance check. The regression pushes reset in town and checks for a ski restart within 100 m. This is a test threshold on that run, not a universal cap.
+- Corrected double slope adjustment on the downhill ski and reduced camera lead when the arm retracts. The updated full descent replay covers 6.37 km of skiing without a crash. All 45 tests, TypeScript, targeted lint and diff checks passed.
+- Normal build 3125 showed 43 winter lifts. Tested M → Hirli base → F, then M → lift tops → Hirli → W. The top start held until push-off and reached 85 km/h after about six seconds. The final route and camera corrections were replayed offline. Next human check should repeat the Furi and Blatten bends without pauses.
+- Latest normal production preview is http://127.0.0.1:3126/journey. Verified Hirli lift-top travel, push-off and linked turns at 90 km/h there. Left the tab ready at Hirli. Usage remaining at handoff was 9% five-hour and 70% weekly.

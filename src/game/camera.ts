@@ -104,7 +104,10 @@ export class ChaseCamera {
     const pos: Vec3 = [aim[0] - Math.sin(yaw) * cp * this.dist, aim[1] + Math.sin(pitch) * this.dist, aim[2] + Math.cos(yaw) * cp * this.dist];
     pos[1] = Math.max(pos[1], ground.groundAt(pos[0], pos[2]) + 0.6);
 
-    const dir = norm([aim[0] + lead[0] - pos[0], aim[1] + lead[1] - pos[1], aim[2] + lead[2] - pos[2]]);
+    // On a cross-slope the ground can push the camera up and in. Shorten
+    // the look-ahead as the arm retracts so the skis stay in frame.
+    const reach = p.activity === 'ski' ? clamp(this.dist/d.dist, .2, 1) * .85 : 1;
+    const dir = norm([aim[0] + lead[0]*reach - pos[0], aim[1] + lead[1]*reach - pos[1], aim[2] + lead[2]*reach - pos[2]]);
     const right = norm([-dir[2], 0, dir[0]]);
     const up0: Vec3 = [right[1] * dir[2] - right[2] * dir[1], right[2] * dir[0] - right[0] * dir[2], right[0] * dir[1] - right[1] * dir[0]];
     const roll = this.rollS.to(d.roll, 0.3, dt), cr = Math.cos(roll), sr = Math.sin(roll);

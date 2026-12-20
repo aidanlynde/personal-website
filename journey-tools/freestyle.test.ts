@@ -191,4 +191,13 @@ test('fly Hörnli, then carve to the Zermatt checkpoint without a crash or reset
   }
   assert.ok(metres > 6000);
   assert.ok(Math.hypot(s.pos[0]-2819, s.pos[2]+3208) < 80, 'missed town at ' + s.pos);
+  const [x,,z] = s.pos;
+  p.update(1/60, {
+    move: [0,0], look: [0,0], source: 'keyboard', reset: true,
+    boost: false, brake: false, interact: false, switchActivity: false,
+    jump: false, back: false, map: false,
+  }, w);
+  assert.notEqual(s.spawns, start);
+  assert.equal(s.activity, 'ski');
+  assert.ok(Math.hypot(s.pos[0]-x,s.pos[2]-z) < 100, 'reset took skier out of town');
 });

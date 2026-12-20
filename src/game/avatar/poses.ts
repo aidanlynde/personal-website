@@ -185,9 +185,10 @@ export function poseSki(f: Figure, p: Params) {
     const px = s * (0.12 - 0.025 * tuck + 0.04 * br), pz = -0.1 * Math.max(0, steer * s) * (1 - tuck);
     Q.copy(SB).multiply(Q2.setFromEuler(E.set(0, 0, -edge)));
     T.set(px, a * 0.24, pz).applyQuaternion(SB);
-    if (a < 0.5) T.y += groundY(p, T.x, T.z) * (1 - a * 2);
+    // SB already rotates the foot offset onto the slope. Applying the
+    // ground height twice buries the downhill ski when traversing.
     U.set(0, 1, 0).applyQuaternion(Q);
-    T.addScaledVector(U, ANKLE + 0.024);
+    T.addScaledVector(U, ANKLE + 0.044);
     legIK(f, s, T, PL.set(s * 0.25, 0.1, -1));
     setWorldQuat(b[i ? B.ftR : B.ftL], Q);
   }

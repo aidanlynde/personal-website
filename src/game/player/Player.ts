@@ -399,7 +399,16 @@ export class Player {
     const k = this.k, a = this.state.activity;
     if (this.crash > 0 || !k.grounded || k.air > 0 || k.slide || !(a === 'foot' || a === 'bike' || a === 'ski')) return;
     if (w.ground.normalAt(k.pos[0], k.pos[2])[1] < Math.cos(0.5)) return;
-    if (a !== 'foot' && w.trails && !(this.here.trail && this.here.trail.dist < 8)) return;
+    if (a === 'bike' && w.trails && !(this.here.trail && this.here.trail.dist < 8)) return;
+    // The mapped piste ends hundreds of metres before town. Keep a local
+    // restart on clear snow, with enough room to push off after a crash.
+    if (a === 'ski') {
+      if (!this.allowed('ski',w)) return;
+      const dx = Math.sin(k.yaw), dz = -Math.cos(k.yaw);
+      for (let d = 0; d <= 12; d += 4) {
+        if (w.obstacles?.resolve(k.pos[0]+d*dx,k.pos[2]+d*dz,1.5).hit) return;
+      }
+    }
     this.safe.push(k.pos, k.yaw, this.t);
   }
 
