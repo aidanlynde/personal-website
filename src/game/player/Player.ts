@@ -3,14 +3,14 @@
 // trails, stations, takeoffs) to offer prompts and say which activities are allowed here, now.
 import { Tricks } from './Tricks';
 import type { Activity, InputState, Lift, PlayerState, Prompt, Surface, Trail, Trails, Vec3, World3 } from '../types';
-import { yawOf } from '../types';
+import { SKI_EQUIP_HEIGHT, yawOf } from '../types';
 import { bikeSurface, stepBike } from './bike';
 import { ClimbRail } from './climb';
 import { clamp, finite, lerp, newKin, SafeRing, SNOW_Y, STEP, tumble, wrap, type Ctx, type Here, type Outcome } from './common';
 import { stepFoot } from './foot';
-import { SKI_EQUIP_HEIGHT } from '../types';
 import { air, newWing, stepGlide, type Wing } from './glide';
 import { canRide, LiftRide } from './lift';
+import { findRunout, skiExit } from './snowLanding';
 import { skiSurface, stepSki } from './ski';
 
 /** no bikes on snow or in water; skis go anywhere white (in winter that is nearly everywhere) */
@@ -34,10 +34,11 @@ export class Player {
   private hopQueued = false;
   private jumpWas = false;
   // A fresh spawn can be on a steep ridge. Hold the stance until the first action.
-  private planted = false;
+  private planted: 'foot' | 'ski' | null = null;
   /** tumble time left after a crash, and what happens after it */
   private crash = 0;
-  private after: 'respawn' | 'stand' = 'stand';
+  private fromWing = false;
+  private after: 'respawn' | 'ski' | 'stand' = 'stand';
   private ride: LiftRide | null = null;
   private rideWith: Activity = 'foot';
   private climb: ClimbRail | null = null;
@@ -59,8 +60,9 @@ export class Player {
 
   /** Put the player on the ground at (x, z), facing yaw, on foot (or in the given sport if it is allowed there). */
   spawn(pos: Vec3, yaw: number, w: World3, activity: Activity = 'foot') {
+    this.fromWing = false;
     this.place(pos, yaw, w);
-    this.planted = activity === 'foot';
+    this.planted = activity === 'foot' ? 'foot' : null;
     this.tricks = new Tricks();
     this.jumpWas = this.hopQueued = false;
     this.ride = null; this.climb = null; this.wing = null; this.crash = 0; this.fold = 0; this.acc = 0;
@@ -90,9 +92,14 @@ export class Player {
     this.jumpWas = input.jump;
     this.look(w);
     this.edges(input, w);
-    if (this.planted && this.state.activity === 'foot' && !this.hopQueued &&
+    if (this.planted === 'foot' && this.state.activity === 'foot' && !this.hopQueued &&
         !input.move[0] && !input.move[1]) return;
-    this.planted = false;
+    if (this.planted === 'ski' && this.state.activity === 'ski' && !this.hopQueued &&
+        Math.max(input.move[1], input.throttle ?? 0) < .1) {
+      this.publish();
+      return;
+    }
+    this.planted = null;
     this.acc += dt;
     while (this.acc >= STEP) {
       this.acc -= STEP;
@@ -101,6 +108,9 @@ export class Player {
       this.step(STEP, input, w, this.hopQueued);
       this.hopQueued = false;
       this.t += STEP;
+      // A recovery may happen halfway through a frame. Discard the remaining
+      // substeps so gravity cannot start another fall before the player moves.
+      if (this.planted) { this.acc = 0; break; }
     }
     this.fold = Math.max(0, this.fold - dt);
     this.remember(w);
@@ -112,7 +122,7 @@ export class Player {
   private step(h: number, inp: InputState, w: World3, hop: boolean) {
     const k = this.k, s = this.state;
     if (this.crash > 0) {
-      tumble(k, h, w);
+      if (this.after !== 'ski') tumble(k, h, w);
       this.crash -= h;
       // keep tumbling until you are down (a crash into a tree falls to the ground first)
       if (this.crash <= 0 && !k.grounded && k.air < 8) this.crash = h;
@@ -128,7 +138,7 @@ export class Player {
     switch (s.activity) {
       case 'foot': out = stepFoot(k, h, c); break;
       case 'bike': out = stepBike(k, h, c); break;
-      case 'ski': out = stepSki(k, h, c); break;
+      case 'ski': out = stepSki(k, h, c, this.fromWing && w.season === 'winter'); break;
       case 'glide': out = this.wing ? stepGlide(k, this.wing, h, c) : 'land'; break;
       case 'climb': out = this.stepClimb(h, inp, w); break;
       case 'lift': out = this.stepLift(h, inp, w); break;
@@ -136,6 +146,10 @@ export class Player {
     if ((s.activity === 'bike' || s.activity === 'ski') && !this.tricks.step(h, k.grounded, inp)) out = 'crash';
     // never let a NaN loose in the world
     if (!finite(k.pos) || !finite(k.vel) || !Number.isFinite(k.yaw)) { this.respawn(w); return; }
+    if (out === 'snow' || (out === 'crash' && w.season === 'winter' && (s.activity === 'glide' || this.fromWing))) {
+      this.touchSnow(w, out === 'snow');
+      return;
+    }
     if (out === 'crash' || out === 'tumble') {
       this.tricks = new Tricks();
       this.crash = out === 'tumble' ? 1 : CRASH_T;
@@ -219,6 +233,7 @@ export class Player {
   private become(a: Activity) {
     const k = this.k;
     this.tricks = new Tricks();
+    this.fromWing = a === 'ski' && this.state.activity === 'glide';
     this.state.activity = a;
     k.slide = false; k.stopSide = 0; k.hopping = false; k.takeoff = undefined;
     if (a === 'foot' || a === 'bike' || a === 'ski') { this.ride = null; this.climb = null; this.wing = null; }
@@ -268,6 +283,7 @@ export class Player {
   private deploy() {
     this.tricks = new Tricks();
     const k = this.k;
+    this.fromWing = false;
     this.state.activity = 'glide';
     this.wing = { ...newWing(), launch: 0, V: Math.max(12, Math.hypot(k.vel[0], k.vel[2])), open: 1 };
     k.grounded = false;
@@ -278,6 +294,7 @@ export class Player {
     const k = this.k;
     this.wing = newWing();
     this.climb = null; this.ride = null;
+    this.fromWing = false;
     this.state.activity = 'glide';
     k.yaw = yaw ?? this.downhill(w);
     k.vel = [0, 0, 0];
@@ -295,8 +312,51 @@ export class Player {
     return wrap(best);
   }
 
+  private touchSnow(w: World3, contact: boolean) {
+    const k = this.k, [x, , z] = k.pos;
+    const speed = Math.hypot(k.vel[0], k.vel[2]);
+    const exit = contact && skiExit(w, x, z, speed > 1 ? yawOf(k.vel) : k.yaw, false);
+    this.become('ski');
+    this.fromWing = false;
+    this.state.prompt = null;
+    this.state.can = {};
+    this.fold = 0;
+    k.air = k.roll = k.yawRate = k.steer = 0;
+    k.grounded = true;
+    k.pos[1] = w.ground.groundAt(x, z);
+    if (!exit) {
+      // Let the avatar tumble without spinning the camera or sliding off the
+      // rock face. Recovery checks the surrounding terrain after the animation.
+      k.vel = [0, 0, 0];
+      k.pitch = 0;
+      this.crash = CRASH_T;
+      this.after = 'ski';
+      return;
+    }
+    // Absorb the vertical impact and carry speed along the snow.
+    k.yaw = exit.yaw;
+    const v = Math.min(speed, 28 / Math.hypot(1, exit.grade));
+    k.vel = [v*Math.sin(k.yaw), v*exit.grade, -v*Math.cos(k.yaw)];
+    k.pitch = Math.atan(exit.grade);
+    k.squash = 1;
+    this.safe.clear();
+    this.safe.push(k.pos, k.yaw, this.t, true);
+  }
+
   private recover(w: World3) {
     this.crash = 0;
+    if (this.after === 'ski' && w.season === 'winter') {
+      const exit = findRunout(w, this.k);
+      if (exit) {
+        this.place(exit.pos, exit.yaw, w);
+        this.k.pitch = Math.atan(exit.grade);
+        this.planted = 'ski';
+        this.look(w);
+        this.safe.clear();
+        this.safe.push(this.k.pos, exit.yaw, this.t, true);
+      } else this.respawn(w);
+      return;
+    }
     if (this.after === 'respawn') { this.respawn(w); return; }
     const k = this.k;
     k.vel = [0, 0, 0]; k.yawRate = 0; k.crouch = 0; k.roll = 0;
@@ -308,10 +368,14 @@ export class Player {
     const p = this.safe.pick(this.t) ?? this.home;
     const a = this.state.activity;
     this.ride = null; this.climb = null; this.wing = null; this.crash = 0;
+    this.fromWing = false;
     this.place(p.pos, p.yaw, w);
     this.state.activity = 'foot';
     this.look(w);
-    if ((a === 'bike' || a === 'ski') && this.allowed(a, w)) this.become(a);
+    if ((a === 'bike' || a === 'ski') && this.allowed(a, w)) {
+      this.become(a);
+      if (a === 'ski') this.planted = 'ski';
+    }
   }
 
   private place(pos: Vec3, yaw: number, w: World3) {
@@ -435,6 +499,8 @@ export class Player {
     if ((act === 'bike' || act === 'ski') && !this.crash && (!k.grounded || this.tricks.landed)) {
       s.prompt = { key: 'J / K', label: this.tricks.message + (s.prompt?.key === 'F' ? ' · F ' + s.prompt.label : '') };
     }
+    if (this.planted === 'ski' && act === 'ski' && !s.prompt) s.prompt = { key: 'W', label: 'Push off' };
+    if (this.crash > 0 && this.after === 'ski') s.prompt = { key: '', label: 'Hard landing · Recovering on snow' };
     p.activity = act;
     p.pos = [...s.pos] as Vec3;
     p.yaw = s.yaw;

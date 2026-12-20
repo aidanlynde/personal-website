@@ -234,7 +234,7 @@ function Hud() {
       )}
       {prompt && (
         <div className={styles.prompt} role="status">
-          <kbd>{prompt.key}</kbd>{prompt.label}
+          {prompt.key && <kbd>{prompt.key}</kbd>}{prompt.label}
         </div>
       )}
     </div>

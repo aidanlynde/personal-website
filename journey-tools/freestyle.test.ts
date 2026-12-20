@@ -15,13 +15,17 @@ const read = (file: string) => JSON.parse(readFileSync(root + file + '.json', 'u
 
 // Decode only the 4 m chunks around these lines. The apron and triangle diagonal
 // match PlayTerrain.heightAt. These runs are far from the play boundary blend.
-async function terrain(): Promise<Ground> {
-  const { rect, chunk, cell, heights } = read('play/index');
+async function terrain(summit = false): Promise<Ground> {
+  const { rect, chunk, cell, heights, exists } = read('play/index');
   const tiles = new Map<string, Buffer>();
   const key = (x: number, z: number) =>
     Math.floor((x - rect.minX) / chunk) + '_' + Math.floor((z - rect.minZ) / chunk);
   const keys = new Set<string>();
-  for (const line of LINES) {
+  if (summit) {
+    for (let i = 8; i < 17; i++) for (let j = 0; j < 10; j++) {
+      if (exists[j][i] === '1') keys.add(i + '_' + j);
+    }
+  } else for (const line of LINES) {
     for (let d = -64; d <= 480; d += 32) for (let r = -96; r <= 96; r += 32) {
       const p = line.point(d, r);
       keys.add(key(p.x, p.z));
@@ -101,5 +105,44 @@ test('every mountain jump has a rideable approach and a clean backflip landing',
       }
       assert.equal(landings[0], lip, label);
     }
+  }
+});
+
+test('summit wing dives reach playable snow on the real Matterhorn', async () => {
+  const ground = await terrain(true);
+  const data: GameData = read('game');
+  const buildings = new Buildings(read('osm').buildings, ground.groundAt);
+  const trails = new TrailIndex(data, { buildings, groundAt: ground.groundAt });
+  const obstacles = new WorldObstacles(data, buildings, read('route').trees);
+  obstacles.season = 'winter';
+  const world: World3 = { ground, trails, obstacles, season: 'winter', time: 0 };
+  for (const manual of [false, true]) for (const steer of [-1, -.5, 0, .5, 1]) for (const fps of [30, 60, 120]) {
+    const p = new Player();
+    p.spawn([2498, 0, -11568], 0, world);
+    p.launchSummit(world);
+    let ride = 0, landing = [0,0];
+    const label = (manual ? 'Q' : 'auto') + ' steer ' + steer + ' at ' + fps;
+    for (let i = 0; i < 60*fps && ride < fps*4; i++) {
+      p.update(1/fps, {
+        move: [p.state.activity === 'glide' ? (i < 10*fps ? steer : 1) : 0, 1], look: [0, 0],
+        boost: true, brake: false, jump: false, interact: false,
+        switchActivity: manual && i > fps && p.state.activity === 'glide' && !!p.state.can.ski,
+        back: false, reset: false, map: false, source: 'keyboard',
+      }, world);
+      const s = p.state;
+      assert.ok(s.pos.every(Number.isFinite) && s.vel.every(Number.isFinite), label);
+      assert.notEqual(s.activity, 'foot', label);
+      if (s.activity === 'ski' && (ride || s.grounded) && !s.pose.crash) {
+        if (!ride) landing = [s.pos[0], s.pos[2]];
+        ride++;
+      }
+      if (ride) assert.equal(s.pose.crash, 0, label + ' second impact at ' + ride/fps);
+    }
+    assert.equal(ride, fps*4, label + ' at ' + p.state.pos);
+    assert.ok(p.state.speed > 2, label + ' should ski away');
+
+    p.update(1/fps, { move: [0,0], look: [0,0], boost: false, brake: false, jump: false, interact: false,
+      switchActivity: false, back: false, reset: true, map: false, source: 'keyboard' }, world);
+    assert.ok(Math.hypot(landing[0] - p.state.pos[0], landing[1] - p.state.pos[2]) < 60, label + ' reset should stay local');
   }
 });

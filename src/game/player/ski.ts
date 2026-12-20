@@ -26,7 +26,7 @@ function edgeGrip(a: number) {
   return lerp(0.2, 0.45, smooth(7, 11, d));
 }
 
-export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
+export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
   const { w, inp, here } = c, g = w.ground;
   const [mu, powder] = skiSurface(here.surf);
   const [gx, gz] = grad(g, k.pos[0], k.pos[2]);
@@ -109,6 +109,8 @@ export function stepSki(k: Kin, h: number, c: Ctx): Outcome {
   sp = Math.hypot(k.vel[0], k.vel[2]);
   const cushion = k.takeoff?.pop ?? 0;
   const imp = vertical(k, h, gy, gx, gz, 0.06 + 0.0004 * sp * sp);
+  // Flight speed is resolved once by the same touchdown path as an open wing.
+  if (fromWing && k.grounded) return 'snow';
   if (imp > 0) {
     // skis are symmetric: landing switch is fine, landing sideways is not
     const off = Math.abs(wrap(2 * (yawOf(k.vel) - k.yaw))) / 2;

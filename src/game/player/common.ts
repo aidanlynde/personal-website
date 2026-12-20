@@ -63,7 +63,7 @@ export type Here = {
 export type Ctx = { w: World3; inp: InputState; here: Here; /** jump pressed (first step of the frame only) */ hop: boolean };
 
 /** What a step asks the Player to do next. */
-export type Outcome = void | 'crash' | 'tumble' | 'land' | 'dismount';
+export type Outcome = void | 'crash' | 'tumble' | 'snow' | 'land' | 'dismount';
 
 /**
  * Vertical motion over the ground: ballistic, caught by the surface. In contact the vertical speed follows the

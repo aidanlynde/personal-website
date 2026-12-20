@@ -161,7 +161,7 @@ export type AvatarPose = {
 };
 
 /** An interaction the HUD offers ("F  Ride Matterhorn Express to Schwarzsee"). */
-export type Prompt = { key: 'J / K' | 'F' | 'Q' | 'M' | 'Space'; label: string };
+export type Prompt = { key: '' | 'W' | 'J / K' | 'F' | 'Q' | 'M' | 'Space'; label: string };
 
 export type PlayerState = {
   activity: Activity;

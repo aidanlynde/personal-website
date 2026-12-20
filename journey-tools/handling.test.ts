@@ -335,3 +335,79 @@ test('summer still supports the bike and hides skis in flight', () => {
   p.setActivity('bike', flat);
   assert.equal(p.state.activity, 'bike');
 });
+
+test('winter dive carries momentum onto skis automatically or with Q on approach', () => {
+  const w: World3 = { ...flat, season: 'winter' };
+  for (const manual of [true, false]) {
+    const p = new Player();
+    p.spawn([0,0,0], 0, w);
+    p.launchSummit(w);
+    for (let i = 0; i < 120; i++) {
+      p.update(1/60, { ...idle, boost: true, move: [0,1], switchActivity: manual && i === 45 }, w);
+      assert.equal(p.state.pose.crash, 0);
+    }
+    assert.equal(p.state.activity, 'ski');
+    assert.ok(p.state.grounded && p.state.speed > 12);
+    assert.equal(p.state.pose.wing, undefined);
+  }
+});
+
+test('unopened freefall crashes once, then recovers nearby on skis', () => {
+  const w: World3 = { ...flat, season: 'winter' };
+  const p = new Player();
+  p.spawn([0,0,0], 0, w);
+  p.launchSummit(w);
+  let crashes = 0;
+  for (let i = 0; i < 360; i++) {
+    const was = p.state.pose.crash;
+    p.update(1/60, { ...idle, interact: i === 0 }, w);
+    if (!was && p.state.pose.crash) crashes++;
+  }
+  assert.equal(crashes, 1);
+  assert.equal(p.state.activity, 'ski');
+  assert.ok(p.state.grounded && !p.state.pose.crash);
+});
+
+test('roof hit recovers clear of the building with no stale wing action', () => {
+  const w: World3 = { ...flat, season: 'winter', obstacles: {
+    roofAt: (_, z) => z < -5 && z > -16 ? 12 : null,
+    resolve: (x, z) => ({ x, z, nx: 0, nz: 0, hit: z < -5 && z > -16 }),
+  } };
+  const p = new Player();
+  p.spawn([0,0,0], 0, w);
+  p.launchSummit(w);
+  let recovered = false;
+  for (let i = 0; i < 210; i++) {
+    p.update(1/60, { ...idle, boost: true }, w);
+    if (p.state.pose.crash) {
+      assert.equal(p.state.prompt?.key, '');
+      assert.ok(!p.state.pose.wing);
+      recovered = true;
+    }
+  }
+  assert.ok(recovered);
+  assert.equal(p.state.activity, 'ski');
+  assert.ok(!p.state.pose.crash && p.state.grounded);
+  assert.equal(w.obstacles?.roofAt(p.state.pos[0], p.state.pos[2]), null);
+});
+
+test('recovery holds a steep slope until push-off, including after reset', () => {
+  const w: World3 = { ...flat, season: 'winter', ground: {
+    groundAt: (_, z) => z * .45, normalAt: () => [0, .912, -.41],
+  } };
+  const p = new Player();
+  p.spawn([0,0,0], 0, w);
+  p.launchSummit(w);
+  for (let i = 0; i < 90; i++) p.update(.1, { ...idle, interact: i === 0 }, w);
+  assert.equal(p.state.activity, 'ski');
+  const start = [...p.state.pos];
+  for (let i = 0; i < 200; i++) p.update(1/30, { ...idle, move: [1,0], boost: true }, w);
+  assert.deepEqual(p.state.pos, start);
+  assert.equal(p.state.prompt?.key, 'W');
+  for (let i = 0; i < 50; i++) p.update(1/60, { ...idle, move: [0,1] }, w);
+  assert.ok(p.state.speed > 3);
+  p.update(1/30, { ...idle, reset: true }, w);
+  for (let i = 0; i < 100; i++) p.update(1/30, idle, w);
+  assert.deepEqual(p.state.pos, start);
+  assert.equal(p.state.speed, 0);
+});

@@ -154,6 +154,7 @@ export function stepGlide(k: Kin, wg: Wing, h: number, c: Ctx): Outcome {
       const impact = (gx * k.vel[0] + gz * k.vel[2] - k.vel[1]) / Math.sqrt(1 + gx * gx + gz * gz);
       k.pos[1] = floor;
       k.grounded = true;
+      if (w.season === 'winter' && !dive && roof === null) return 'snow';
       return !dive && impact < 3 && Math.hypot(k.vel[0], k.vel[2]) < 8.5 ? 'land' : 'crash';
     }
   }
