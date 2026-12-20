@@ -1,6 +1,6 @@
 'use client';
-// Explore mode's HUD: everything on screen while you play. The way in lives in the tour's HUD row (ExploreEntry,
-// rendered by the overlay); this takes over once the game starts. It never touches the world: it reads gameStore
+// Explore mode's HUD: everything on screen while you play. The tour handles entry via E or the summit action.
+// This takes over once the game starts. It never touches the world: it reads gameStore
 // (React) and `live` (per frame, in its own animation loops) and sends `commands`.
 //   top left, under the tour's altimeter: back to the tour
 //   top right, under the season toggle: the minimap, speed, the map button

@@ -43,7 +43,7 @@ type Live = {
    *  drag is under way. Scrolling eases it back to the trail. */
   look: { yaw: number; pitch: number; vYaw: number; vPitch: number; dragging: boolean; lastX: number };
 };
-type Overlay = { alt: HTMLElement | null; hint: HTMLElement | null };
+type Overlay = { alt: HTMLElement | null };
 
 function detectTier(): Tier {
   const coarse = matchMedia('(pointer: coarse)').matches;
@@ -268,11 +268,6 @@ function Scene({ assets, tier, hook, live, overlay }: {
       const t = fmtAlt(gf && gf.k > 0.5 ? gameLive.alt : w.jc.altitudeAt(w.progress));
       if (o.alt.textContent !== t) o.alt.textContent = t;
     }
-    if (o.hint) {
-      const op = w.plates.w > 0.98 && L.x < 55 && !exploring ? '1' : '0';
-      if (o.hint.style.opacity !== op) o.hint.style.opacity = op;
-    }
-
     if (waiters.current.length) {
       const ws = waiters.current;
       waiters.current = [];
@@ -302,7 +297,7 @@ export default function Stage() {
   }));
   const live = useRef<Live>({ target: 0, stage2: 0, horn: null, scrolled: false, pinned: false, x: 0, tl: null, sCam: 0, vel: 0, mx: 0, my: 0, winter: 0, sync: 1,
     look: { yaw: 0, pitch: 0, vYaw: 0, vPitch: 0, dragging: false, lastX: 0 } });
-  const overlay = useRef<Overlay>({ alt: null, hint: null });
+  const overlay = useRef<Overlay>({ alt: null });
 
   useEffect(() => {
     window.__journey = hook;
@@ -396,6 +391,7 @@ export default function Stage() {
       {assets ? (
         <Canvas
           aria-hidden
+          data-terrain
           className={styles.canvas}
           dpr={dprSetting}
           flat
@@ -415,9 +411,6 @@ export default function Stage() {
           <span ref={(e) => { overlay.current.alt = e; }}>2{'\u2009'}539</span>
           <span className={styles.unit}> m</span>
         </span>
-      </div>
-      <div ref={(e) => { overlay.current.hint = e; }} className={styles.hint} data-tone="light" aria-hidden>
-        Scroll to continue ↓
       </div>
     </>
   );

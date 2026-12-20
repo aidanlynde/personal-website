@@ -17,7 +17,8 @@ import { CHAPTERS, PERSON } from './chapters';
 import { layout } from './progress';
 import { AboutCard, Clock, ProjectsCard, SummitCards, ToolsCard, TravelCard, VideosCard } from './cards';
 import { commands } from '@/game/store';
-import ExploreEntry, { scrollToChapter, useDesktop } from '@/game/ui/ExploreEntry';
+import PixelMorph from '@/app/components/landing/PixelMorph';
+import { useExploreShortcut } from '@/game/ui/ExploreEntry';
 import styles from './overlay.module.css';
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -46,8 +47,16 @@ function SeasonToggle({ season, setSeason }: { season: Season; setSeason: (s: Se
   return (
     <div className={styles.season} role="radiogroup" aria-label="Season">
       {(['summer', 'winter'] as Season[]).map((s) => (
-        <button key={s} type="button" role="radio" aria-checked={season === s} className={season === s ? styles.seasonOn : ''} onClick={() => pick(s)}>
-          {s}
+        <button key={s} type="button" role="radio" aria-checked={season === s} className={season === s ? styles.seasonOn : ''} aria-label={s === 'summer' ? 'Summer' : 'Winter'}
+          title={s === 'summer' ? 'Summer' : 'Winter'} onClick={() => pick(s)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+            {s === 'summer' ? <>
+              <circle cx="12" cy="12" r="4.5" />
+              <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
+            </> : [0,60,120,180,240,300].map(angle =>
+              <path key={angle} transform={`rotate(${angle} 12 12)`} d="M12 12V1.5M9 4l3 3 3-3" />
+            )}
+          </svg>
         </button>
       ))}
     </div>
@@ -55,7 +64,8 @@ function SeasonToggle({ season, setSeason }: { season: Season; setSeason: (s: Se
 }
 
 export default function Overlay() {
-  const desktop = useDesktop();
+  const desktop = useExploreShortcut();
+  const continueButton = useRef<HTMLButtonElement>(null);
   const [season, setSeason] = useState<Season>('winter');
   useEffect(() => { setSeason(initialSeason()); }, []);
   const root = useRef<HTMLDivElement>(null);
@@ -102,7 +112,7 @@ export default function Overlay() {
         lastActive = active;
         const c = CHAPTERS[active];
         if (hudNo.current) hudNo.current.textContent = c.n ?? '';
-        if (hudLabel.current) hudLabel.current.textContent = c.label;
+        if (hudLabel.current) hudLabel.current.textContent = active ? c.label : '';
       }
       if (rail.current) rail.current.style.transform = `scaleY(${clamp01(y / max).toFixed(4)})`;
     };
@@ -112,6 +122,18 @@ export default function Overlay() {
     // Lenis smooths wheel and trackpad input; touch keeps native momentum
     const lenis = reduce ? null : new Lenis({ autoRaf: true, lerp: 0.16, wheelMultiplier: 0.85 });
     lenis?.on('scroll', update);
+    const cue = continueButton.current;
+    const advance = () => {
+      const y = (starts[1] + 4) * scrollUnit() / 100;
+      const focus = () => secs[1].focus({ preventScroll: true });
+      if (lenis) lenis.scrollTo(y, { duration: 1.45, onComplete: focus });
+      else {
+        scrollTo(0, y);
+        update();
+        focus();
+      }
+    };
+    cue?.addEventListener('click', advance);
     const onResize = () => {
       const progress = scrollY / scrollUnit();
       setUnit();
@@ -128,7 +150,7 @@ export default function Overlay() {
       if (m === 'explore') lenis?.stop();
       else {
         lenis?.start();
-        requestAnimationFrame(() => el.querySelector<HTMLElement>('[data-explore]')?.focus({ preventScroll: true }));
+        requestAnimationFrame(() => el.querySelector<HTMLElement>('[data-chapter][data-shown="1"]:not([inert])')?.focus({ preventScroll: true }));
       }
       update();
     };
@@ -145,6 +167,7 @@ export default function Overlay() {
     update();
     return () => {
       delete document.documentElement.dataset.jread;
+      cue?.removeEventListener('click', advance);
       lenis?.destroy();
       removeEventListener('scroll', update);
       removeEventListener('resize', onResize);
@@ -171,7 +194,7 @@ export default function Overlay() {
         settledAt = performance.now();
       }
       if (performance.now() - settledAt > 2500 || document.documentElement.hasAttribute('data-jcatchup')) return;
-      const gl = document.querySelector<HTMLCanvasElement>('main[data-journey] canvas');
+      const gl = document.querySelector<HTMLCanvasElement>('main[data-journey] [data-terrain] canvas');
       if (!gl || !gl.width) return;
       try { ctx.drawImage(gl, 0, 0, W, H); } catch { return; }
       const px = ctx.getImageData(0, 0, W, H).data;
@@ -226,12 +249,11 @@ export default function Overlay() {
   return (
     <div ref={root} className={styles.overlay}>
       <div className={styles.hud}>
-        <ExploreEntry />
-        <SeasonToggle season={season} setSeason={setSeason} />
         <span className={styles.hudLabel} data-tone="light" data-tour-only="collapse" aria-hidden>
           <span ref={hudNo} className={styles.no} />
-          <span ref={hudLabel}>Stellisee</span>
+          <span ref={hudLabel} />
         </span>
+        <SeasonToggle season={season} setSeason={setSeason} />
       </div>
       <div className={styles.rail} data-tone="light" data-tour-only aria-hidden>
         <span ref={rail} className={styles.railFill} />
@@ -239,15 +261,19 @@ export default function Overlay() {
       </div>
 
       {chapter(0, 'cTitle', (
-        <header className={styles.title}>
-          <p className={styles.meta}><span className={styles.chip}>46.015° N · 7.801° E</span><span className={styles.chip}>Stellisee, Zermatt · 2 538 m</span></p>
-          <h1 className={styles.display} data-tone="light"><span>{PERSON.name[0]}</span><span>{PERSON.name[1]}</span></h1>
-          <p className={styles.role}><span className={styles.chip}>{PERSON.role}</span></p>
-          <nav className={styles.shortcuts} aria-label="Portfolio shortcuts" data-nodrag>
-            <button type="button" onClick={() => scrollToChapter('projects')}>View projects ↓</button>
-            <button type="button" onClick={() => scrollToChapter('summit')}>Contact ↓</button>
-          </nav>
-        </header>
+        <>
+          <header className={styles.title}>
+            <p className={styles.meta}><span className={styles.chip}>46.015° N · 7.801° E</span><span className={styles.chip}>Stellisee, Zermatt · 2 538 m</span></p>
+            <h1 className={styles.display} data-tone="light">
+              <span className={styles.firstName}>{PERSON.name[0]}<PixelMorph tone="alpine" start="mountain" /></span>
+              <span>{PERSON.name[1]}</span>
+            </h1>
+            <p className={styles.role}><span className={styles.chip}>{PERSON.role}</span></p>
+          </header>
+          <button type="button" ref={continueButton} data-nodrag className={`${styles.sign} ${styles.scroll}`}>
+            Scroll to continue <span className={styles.arrow} aria-hidden>↓</span>
+          </button>
+        </>
       ))}
 
       {chapter(1, 'cAbout', <AboutCard />)}
@@ -289,9 +315,9 @@ export default function Overlay() {
             <p className={styles.meta}><span className={styles.chip}>09</span><span className={styles.chip}>Matterhorn · 4 478 m</span></p>
             <h2 className={styles.display} data-tone="light">Summit</h2>
           </div>
-          {desktop && <button className={styles.play} type="button" onClick={() => commands.send({ type: 'enter', fly: true })}>
-            Play the game ↗
-            <span>{season === 'winter' ? 'Fly the Hörnli ridge · Ski to Zermatt' : 'Paraglide from the summit'}</span>
+          {desktop && <button className={`${styles.sign} ${styles.play}`} data-nodrag type="button" onClick={() => commands.send({ type: 'enter', fly: true })}>
+            <span>Play the game<small>{season === 'winter' ? 'Fly the Hörnli ridge · Ski to Zermatt' : 'Paraglide from the summit'}</small></span>
+            <span className={styles.arrow} aria-hidden>↗</span>
           </button>}
           <SummitCards />
         </div>

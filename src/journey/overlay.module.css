@@ -32,7 +32,7 @@
 .hud {
   position: fixed;
   top: max(12px, env(safe-area-inset-top));
-  right: calc(var(--gutter) + 14px);
+  right: var(--gutter);
   z-index: 3;
   display: flex;
   align-items: center;
@@ -53,7 +53,11 @@
   border: 1px solid var(--hair);
 }
 .season button {
-  padding: 5px 9px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 34px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -281,7 +285,7 @@
 /* ------------------------------------------------------------------ 0 · title */
 .cTitle .pin {
   align-items: flex-start;
-  padding-top: calc(var(--gutter) + 6vh);
+  padding-top: max(78px, calc(var(--gutter) + 6vh));
 }
 .title {
   /* lifts away gently as the walk begins, and settles back if you return */
@@ -293,7 +297,7 @@
   transition: transform 1.2s var(--ease);
 }
 .title .display {
-  font-size: clamp(60px, 10.5vw, 190px);
+  font-size: clamp(60px, min(10.5vw, 19svh), 190px);
 }
 
 /* ------------------------------------------------------------------ 1 · about */
@@ -543,6 +547,7 @@ button.mpinOn {
   flex-direction: column;
   justify-content: space-between;
 }
+.summitHead + .summitCards { margin-top: 22px; }
 .summitHead .display {
   font-size: clamp(60px, 11vw, 200px);
 }
@@ -661,23 +666,6 @@ button.mpinOn {
   }
 }
 
-.shortcuts {
-  display: flex;
-  gap: 7px;
-  margin-top: 16px;
-}
-.shortcuts button {
-  padding: 12px 15px;
-  background: var(--paper);
-  color: var(--ink);
-  border: 1px solid var(--hair);
-  font: 600 11px var(--mono);
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  cursor: pointer;
-}
-.shortcuts button:first-child { background: var(--ink); color: var(--paper); }
-.shortcuts button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .chapter:focus { outline: none; }
 @media (max-width: 830px) {
   .hudLabel { display: none; }
@@ -692,21 +680,86 @@ button.mpinOn {
   .rowSummary { font-size: 13px; }
 }
 
-.play {
-  display: inline-block;
-  background: #18212a;
-  color: #faf7ec;
-  padding: 14px 22px;
-  font: 700 16px/1.2 var(--mono, monospace);
-  text-transform: uppercase;
-  cursor: pointer;
+/* A pair of printed trail signs bookends the tour. */
+.title .firstName {
+  display: flex;
+  align-items: baseline;
+  gap: .14em;
 }
-.play:hover { background: #384e58; }
-.play span {
+.firstName :global(.pixel-glyph-wrap) {
+  width: .74em;
+  height: .74em;
+  flex: none;
+  align-self: center;
+}
+.firstName :global(.pixel-glyph),
+.firstName canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.display[data-tone='dark'] canvas { filter: invert(1); }
+.sign {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 14px 0 18px;
+  background: #eeeade;
+  color: var(--ink);
+  border: 1px solid currentColor;
+  box-shadow: 3px 3px 0 var(--ink);
+  font: 600 12px/1.25 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .11em;
+  cursor: pointer;
+  transition: box-shadow .2s, background .2s;
+}
+.sign:hover, .sign:focus-visible {
+  background: #fffdf4;
+  box-shadow: 1px 1px 0 var(--ink);
+}
+.sign .arrow {
+  padding-left: 14px;
+  border-left: 1px solid var(--hair);
+  font: 500 24px/1 var(--font-geist-sans), sans-serif;
+}
+.scroll {
+  position: absolute;
+  bottom: max(7svh, calc(44px + env(safe-area-inset-bottom)));
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
+  min-height: 48px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scroll .arrow { animation: trailCue 2.4s ease-in-out infinite; }
+}
+@keyframes trailCue {
+  0%, 60%, 100% { transform: translateY(0); }
+  80% { transform: translateY(3px); }
+}
+.play {
+  margin: 22px 0;
+  padding-block: 12px;
+  font-size: 16px;
+  text-align: left;
+}
+.play small {
   display: block;
   font-size: 11px;
-  line-height: 1.35;
   font-weight: 500;
-  margin-top: 5px;
+  letter-spacing: .01em;
+  margin-top: 4px;
   text-transform: none;
+}
+.play .arrow { font-size: 32px; }
+@media (pointer: coarse) {
+  .season button { width: 44px; height: 44px; }
+}
+@media (max-height: 540px) {
+  .title .display { font-size: clamp(42px, 12svh, 65px); }
+  .title .meta { margin-bottom: 10px; }
+  .title .role { margin-top: 10px; }
+  .scroll { bottom: 32px; }
 }

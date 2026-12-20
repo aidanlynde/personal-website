@@ -193,6 +193,7 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 
 
 // "light" = white blocks with a soft glow, for use on the photo; "dark" = ink on a light page.
 const TONES = {
+  alpine: { main: [21, 23, 27], accent: [79, 112, 137], glow: "" },
   light: { main: [255, 255, 255], accent: [155, 227, 181], glow: "rgba(255,255,255,0.55)" },
   dark: { main: [26, 26, 26], accent: [46, 125, 80], glow: "" },
 } as const;
@@ -201,7 +202,7 @@ const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** One pixel icon; rebuilds itself into the new icon whenever `icon` changes. Size it with CSS. */
-export function PixelGlyph({ icon, tone = "light", className }: { icon: LifeIcon; tone?: "light" | "dark"; className?: string }) {
+export function PixelGlyph({ icon, tone = "light", className }: { icon: LifeIcon; tone?: keyof typeof TONES; className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const api = useRef<{ morphTo: (next: LifeIcon) => void } | null>(null);
 
@@ -309,9 +310,9 @@ export function PixelGlyph({ icon, tone = "light", className }: { icon: LifeIcon
 }
 
 /** Hero glyph: cycles through the life icons, pausing while off screen or in a hidden tab. */
-export default function PixelMorph() {
+export default function PixelMorph({ tone = "light", start = "laptop" }: { tone?: keyof typeof TONES; start?: LifeIcon } = {}) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(() => Math.max(0, HERO_CYCLE.indexOf(start)));
 
   useEffect(() => {
     const el = ref.current;
@@ -345,7 +346,7 @@ export default function PixelMorph() {
 
   return (
     <span ref={ref} className="pixel-glyph-wrap">
-      <PixelGlyph icon={HERO_CYCLE[i]} tone="light" />
+      <PixelGlyph icon={HERO_CYCLE[i]} tone={tone} />
     </span>
   );
 }
