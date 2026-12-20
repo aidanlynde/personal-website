@@ -8,7 +8,7 @@ import { bikeSurface, stepBike } from './bike';
 import { ClimbRail } from './climb';
 import { clamp, finite, lerp, newKin, SafeRing, SNOW_Y, STEP, tumble, wrap, type Ctx, type Here, type Outcome } from './common';
 import { stepFoot } from './foot';
-import { newWing, stepGlide, type Wing } from './glide';
+import { air, newWing, stepGlide, type Wing } from './glide';
 import { canRide, LiftRide } from './lift';
 import { skiSurface, stepSki } from './ski';
 
@@ -367,6 +367,25 @@ export class Player {
         const p = ct.line[0][1] < ct.line[ct.line.length - 1][1] ? ct.line[0] : ct.line[ct.line.length - 1];
         const d = Math.hypot(p[0] - x, p[2] - z);
         if (d < 35) acts.push({ kind: 'climb', dist: d, prompt: { key: 'F', label: 'Climb the Hörnli ridge' }, run: () => this.startClimb(ct, w) });
+      }
+    }
+    // A fast rider can launch off an unmarked ridge without losing momentum.
+    // Check the near slope too so a flat ledge above a cliff doesn't qualify.
+    if (free && !acts.length && (act === 'ski' || act === 'bike') && k.grounded) {
+      const s = Math.sin(k.yaw), c = Math.cos(k.yaw);
+      if (k.vel[0]*s - k.vel[2]*c > 9 &&
+          w.ground.groundAt(x + 10*s, z - 10*c) < k.pos[1] - 2 &&
+          w.ground.groundAt(x + 32*s, z - 32*c) < k.pos[1] - 10) {
+        acts.push({ kind: 'glide', dist: 0, prompt: { key: 'F', label: 'Glide off ridge' }, run: () => {
+          k.pos[1] += .65;
+          k.vel[1] = 1.5;
+          // The wing sim adds wind to airspeed. Convert ground velocity first.
+          const { wind } = air(x, k.pos[1], z, w.ground, w.season);
+          k.vel[0] -= wind[0];
+          k.vel[2] -= wind[2];
+          k.yaw = Math.atan2(k.vel[0], -k.vel[2]);
+          this.deploy();
+        } });
       }
     }
     if (act === 'climb' && this.climb?.atTop) acts.push({ kind: 'glide', dist: 0, prompt: { key: 'F', label: 'Launch paraglider' }, run: () => this.startGlide(null, w) });

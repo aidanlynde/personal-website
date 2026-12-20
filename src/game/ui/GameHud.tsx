@@ -75,6 +75,8 @@ function Hud() {
   const distance = useRef<HTMLSpanElement>(null);
   const [reached, setReached] = useState(false);
   const hint = useRef<HTMLDivElement>(null);
+  const clearance = useRef<HTMLSpanElement>(null);
+  const flight = useRef<HTMLSpanElement>(null);
   const speed = useRef<HTMLSpanElement>(null);
   useEffect(() => { (document.activeElement as HTMLElement | null)?.blur?.(); }, []);
   const closeHelp = () => commands.send({ type: 'help', open: false });
@@ -122,6 +124,15 @@ function Hud() {
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const t = String(Math.round(Math.abs(live.speed) * 3.6));
+      if (clearance.current && live.activity === 'glide') {
+        const m = Math.round(live.clearance);
+        const label = (live.diving && m < 100 ? 'F · Deploy now · ' : '') + m + ' m above ground';
+        if (clearance.current.textContent !== label) clearance.current.textContent = label;
+      }
+      if (flight.current && live.activity === 'glide') {
+        const name = live.diving ? 'Skydive' : NAMES.glide;
+        if (flight.current.textContent !== name) flight.current.textContent = name;
+      }
       if (shore) {
         const d = shoreDistance(live.pos[0], live.pos[2]);
         const next = Math.ceil(d);
@@ -178,6 +189,7 @@ function Hud() {
           </button> : <span>⚑ Shore · <span ref={distance} /> m</span>}
           <button type="button" aria-label="Hide shore walk" className={styles.chip} onClick={() => setHideWalk(true)}>×</button>
         </div>}
+        {activity === 'glide' && <span ref={clearance} className={styles.clearance} />}
         <div className={styles.under}>
           <span className={styles.speed} aria-label="Speed">
             <span ref={speed}>0</span><span className={styles.unit}> km/h</span>
@@ -206,7 +218,7 @@ function Hud() {
               </button>
             );
           })}
-          {ride && <span className={`${styles.act} ${styles.actOn}`} aria-current="true">{NAMES[activity]}</span>}
+          {ride && <span ref={flight} className={`${styles.act} ${styles.actOn}`} aria-current="true">{NAMES[activity]}</span>}
         </div>
         <button type="button" className={styles.chip} onClick={(e) => { release(e); commands.send({ type: 'help', open: true }); }} aria-haspopup="dialog">
           Controls <kbd>H</kbd>

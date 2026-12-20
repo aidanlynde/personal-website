@@ -222,6 +222,30 @@ export function poseGlideRun(f: Figure, p: Params) {
   dress(f, helmet(p) | POD | TOGGLES);
 }
 
+// Belly to earth, shoulders and knees steering into the bank.
+export function poseDive(f: Figure, p: Params) {
+  const b = f.bones;
+  Q.setFromEuler(E.set(-1.42, 0, -p.bank * .58, 'ZXY'));
+  b[B.root].quaternion.copy(Q);
+  b[B.root].position.set(0, 1, 0).sub(T.set(0, HIP_Y, 0).applyQuaternion(Q));
+  b[B.hips].position.set(0, HIP_Y, 0);
+  rot(b[B.spine], .14);
+  rot(b[B.chest], .11, -p.bank * .18);
+  rot(b[B.neck], .34, -.3 * p.bank);
+  rot(b[B.head], .16);
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    rot(b[i ? B.thR : B.thL], -.17, 0, side * .34);
+    rot(b[i ? B.shR : B.shL], -.6 + side * p.bank * .21);
+  }
+  f.rig.update();
+  for (const side of [-1, 1]) {
+    fromRoot(f, side * .72, HIP_Y + .65 - side * p.bank * .2, -.08, T);
+    armIK(f, side, T, PL.set(side, -.4, .5), ARM_F);
+  }
+  dress(f, helmet(p) | PACK);
+}
+
 /** Flying: seated in the harness, swinging with the bank, hands on the toggles; legs come down to land. */
 export function poseGlideAir(f: Figure, p: Params) {
   const b = f.bones, s = sm(1.2, 4, p.agl), hip = lerp(HIP_Y, 0.74, s);

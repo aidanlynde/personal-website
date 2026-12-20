@@ -840,3 +840,10 @@
   font-variant-numeric: tabular-nums;
 }
 .walk button { padding-inline: 6px; }
+.clearance {
+  display: block;
+  padding: 7px 9px;
+  background: var(--ink);
+  color: var(--paper);
+  font-variant-numeric: tabular-nums;
+}

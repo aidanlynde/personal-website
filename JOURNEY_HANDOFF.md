@@ -1,13 +1,13 @@
 # Journey delivery plan · start here
 
-> **Resume note** · Local branch `claude/nice-fermi-15b9ek`. Commit `7288e3d` is the playable checkpoint. Read the log at the bottom before picking work. The first priority is a visitor finding Aidan’s work, then having an interesting first minute on the mountain. Keep the printed Alps and quiet exploration. Leave race expansion parked.
+> **Resume note** · Local branch `claude/nice-fermi-15b9ek`. Use the latest local Journey commit. The summit playtest entry below supersedes the earlier jump challenge tasks. Read the log at the bottom before picking work. The first priority is a visitor finding Aidan’s work, then having an interesting first minute on the mountain. Keep the printed Alps and quiet exploration. Leave race expansion parked.
 
 This is the execution order for the current pass. GAME_PLAN.md describes the original architecture. JOURNEY_PLAYTEST.md records earlier behavior, including bugs already fixed. Check the current build before treating those as open issues. The ordinary homepage and /journey are separate routes. Keep the homepage intact.
 
 ## Run and resume
 
 1. In the same checkout run `git status -sb` and `git log -5 --oneline`. Preserve existing changes. These checkpoints are local. A different machine needs the commits transferred first. Avoid checking out an older remote over this work. Leave archived Blender work alone.
-2. Use the repo Node environment and existing dependencies. Start `npm run dev -- --hostname 127.0.0.1 --port 3001` if needed. Open http://127.0.0.1:3001/journey in a WebGL-capable desktop browser. Verify Summer. Tour scrolls. E opens Explore, Esc closes a reader or returns to Tour, M opens the map, H shows controls, Q changes sport, WASD moves. A fine pointer and width of at least 520px enable play. On touch, test chapter access instead.
+2. Use the repo Node environment and existing dependencies. Start `npm run dev -- --hostname 127.0.0.1 --port 3001` if needed. Open http://127.0.0.1:3001/journey in a WebGL-capable desktop browser. Verify Winter on load and switch to Summer. Tour scrolls. E opens Explore, Esc closes a reader or returns to Tour, M opens the map, H shows controls, Q changes sport, WASD moves. A fine pointer and width of at least 520px enable play. On touch, test chapter access instead.
 3. Pick one unchecked task, inspect the named files and reproduce first. Make a focused change, run the checks below, play it, record what changed and what remains, and commit only relevant paths. Check the local HEAD and working tree before handing off. No model needs to redeploy, rebake terrain, change dependencies or add a backend for these tasks.
 4. **Usage** · At handoff planning the account meter showed 80% weekly and 90% five-hour remaining. This is a snapshot shared across tasks. Recheck the provider meter at milestones. If low, finish the current safe slice, log failing checks and commit. Do not spend a reset or buy credits. No secrets or account IDs in the log.
 
@@ -193,3 +193,11 @@ Run local ESLint on touched TS/TSX paths. Run npm run build before release with 
 ### Current direction supersedes the jump challenge plan
 
 Open-world first. Removed jump selection, scoring, bests, L/T shortcuts and retry UI. Keep the terrain features as ordinary scenery and rideable jumps. Minimap detects them by proximity. Kumme is available directly in M. Future work should scatter more terrain features on natural checkpoint approaches and lift exits. Avoid new challenge menus. Skydive now tracks the body and velocity with compensation for vertical lag. 30 tests passed. Usage 3% five-hour, 47% weekly.
+
+### Dec 19 · Summit playtest and free roam
+
+- Enter via Contact → Play the game. Hold W to leave the summit, F to cut, A/D to steer. F reopens the wing. Q switches to skis in winter. Freefall now hides the wing and cords, spreads the limbs and shows clearance over terrain or roofs. Below 100 m the readout calls for deployment. Speed still measures horizontal travel.
+- Production playtest on 3114 showed the full diver and the slope through a turn at 375 m and 240 m clearance. Reopened at 139 km/h. Switching to skis exposed a separate camera lag problem. Long drops on skis and bikes now ease toward the velocity vector and compensate for vertical lag.
+- Free roam supports unmarked ridge launches. Ski or ride downhill above 9 m/s with a drop greater than 2 m over 10 m and 10 m over 32 m. Press F when offered. Other interactions take priority. Wind-relative launch speed preserves momentum. No new event, marker, score or timer.
+- 35 tests passed with TypeScript, targeted ESLint and diff checks. Coverage includes flat versus steep terrain on both sports and camera framing through a summit cut, turn and switch at 30, 60 and 120 simulated FPS. These are simulation rates, not a rendering benchmark.
+- Next manual check for Fable or Astra is to tune ridge eligibility on varied real slopes and verify prompt stability around lift exits. Cheaper models can expand regression cases for shallow ledges and competing interactions. Keep training edits separate. Usage snapshot 73% five-hour and 96% weekly remaining.

@@ -8,7 +8,7 @@ import { yawOf } from '../types';
 import { B, Figure, GEAR, worldOf } from './figure';
 import { BRAKE_SPANS, Bike, carKind, InkLines, LiftCars, NS_WING, Shadow, Wing, WING_ROWS, WING_SPANS, wingPoint, type WingState } from './gear';
 import { accumulate } from './mesh';
-import { poseBike, poseClimb, poseFoot, poseGlideAir, poseGlideRun, poseLift, poseSki, poseTumble, type Params } from './poses';
+import { poseBike, poseClimb, poseDive, poseFoot, poseGlideAir, poseGlideRun, poseLift, poseSki, poseTumble, type Params } from './poses';
 
 export type AvatarOpts = {
   /** the ground under the player: contact shadow, feet on side slopes, the pilot's height */
@@ -162,7 +162,7 @@ export class Avatar {
       else if (k === 'bike') poseBike(fig, this.bike, p);
       else if (k === 'ski') poseSki(fig, p);
       else if (k === 'glideRun') poseGlideRun(fig, p);
-      else if (k === 'glideAir') poseGlideAir(fig, p);
+      else if (k === 'glideAir') (P.wing?.diving ? poseDive : poseGlideAir)(fig, p);
       else if (k === 'climb') poseClimb(fig, p, p.reach);
       else poseLift(fig, p);
       rig.save(this.buf);
@@ -184,7 +184,7 @@ export class Avatar {
     rig.update();
 
     this.updateSecond(P);
-    this.updateWing();
+    this.updateWing(!!P.wing?.diving);
     this.updateLines();
     if (this.w.lift > 0.5 && P.lift) this.cars.show(p.car, p.carYaw); else this.cars.show(null, 0);
     this.updateShadow(P, gy);
@@ -222,9 +222,9 @@ export class Avatar {
     s.rig.update(); // poseClimb dresses last: settle the gear scales into the skinning matrices
   }
 
-  private updateWing() {
+  private updateWing(diving: boolean) {
     const wg = this.wing, p = this.p, open = this.wingOpen;
-    const on = open > 0.02 || this.w.glide > 0.02;
+    const on = !diving && (open > 0.02 || this.w.glide > 0.02);
     wg.pivot.visible = on;
     if (!on) return;
     const ws = this.ws;

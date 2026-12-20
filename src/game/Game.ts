@@ -346,6 +346,11 @@ export class Game {
     gameStore.set({ activity: ps.activity, prompt: ps.prompt, can: ps.can });
     live.pos = ps.pos; live.yaw = ps.yaw; live.speed = ps.speed; live.activity = ps.activity;
     live.camYaw = yawOf(view.dir);
+    live.diving = !!ps.pose.wing?.diving;
+    if (ps.activity === 'glide') {
+      const [x, y, z] = ps.pos;
+      live.clearance = Math.max(0, y - Math.max(this.ground.groundAt(x,z), this.obstacles?.roofAt(x,z) ?? -Infinity));
+    }
     live.alt = ps.pos[1] + this.assets.route.lakeAbs;
     if (this.remote && this.mode !== 'explore') opacity = paperOpacity(this.k);
     return { view, k: this.remote ? Math.round(this.k) : this.k, lift: this.lift, opacity };

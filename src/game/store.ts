@@ -45,6 +45,8 @@ export const live = {
   yaw: 0,
   /** camera heading, for a heading-up minimap */
   camYaw: 0,
+  clearance: 0,
+  diving: false,
   speed: 0,
   /** metres above sea level */
   alt: 0,

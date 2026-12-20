@@ -254,3 +254,43 @@ test('held tricks chain, reverse on input and release without another rotation',
   for (let i = 0; i < 65; i++) p.update(1/60, idle, flat);
   assert.match(p.state.prompt?.label ?? '', /Landed.*Frontflip ×2/);
 });
+
+for (const sport of ['ski', 'bike'] as const) {
+  test(sport + ' carries momentum into a glide on a steep unmarked ridge only', () => {
+    for (const grade of [0, .4]) {
+      const world: World3 = { ...flat, season: sport === 'ski' ? 'winter' : 'summer',
+        ground: { groundAt: (_, z) => z*grade, normalAt: () => [0, 1, -grade] } };
+      const p = new Player();
+      p.spawn([0, 0, 0], 0, world, sport);
+      for (let i = 0; i < 145; i++) p.update(1/60, { ...idle, move: [0,1] }, world);
+      const speed = p.state.speed;
+      assert.ok(speed > 9);
+      assert.equal(p.state.prompt?.label === 'Glide off ridge', grade > 0);
+      p.update(1/60, { ...idle, interact: true }, world);
+      assert.equal(p.state.activity, grade ? 'glide' : sport);
+      assert.ok(p.state.speed > .85*speed);
+    }
+  });
+}
+
+for (const fps of [30, 60, 120]) {
+  test('summit dive, turn and midair ski switch stay framed at ' + fps + ' fps', () => {
+    const p = new Player(), camera = new ChaseCamera();
+    p.spawn([0, 0, 0], 0, flat);
+    p.launchSummit(flat);
+    const w: World3 = { ...flat, season: 'winter', ground: { ...flat.ground, groundAt: () => -1200 } };
+    camera.snap(p.state, w.ground);
+    for (let i = 0; i < fps * 8; i++) {
+      const t = i / fps;
+      const input: InputState = { ...idle, interact: t === 1, switchActivity: t === 5,
+        move: [t > 2 && t < 4 ? -1 : 0, 1] };
+      p.update(1/fps, input, w);
+      const view = camera.update(1/fps, p.state, input, w.ground);
+      const delta = p.state.pos.map((x, j) => x + (j === 1 ? 1 : 0) - view.pos[j]);
+      const dot = delta.reduce((sum, x, j) => sum + x * view.dir[j], 0);
+      const angle = Math.acos(dot / Math.hypot(...delta));
+      assert.ok(angle < view.fovY * .42, 'frame fraction ' + angle/view.fovY + ' at ' + t);
+    }
+    assert.equal(p.state.activity, 'ski');
+  });
+}

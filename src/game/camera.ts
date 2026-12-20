@@ -147,6 +147,15 @@ export class ChaseCamera {
         w.pitch += clamp(-pose.pitch, 0, 0.6) * 0.75;
         // Look down the slope through takeoff instead of pitching up with the jump.
         w.lead[1] = clamp(Math.sin(pose.pitch) * Math.min(6, sp * la), -2, 2);
+        // On long drops the vertical spring can trail by several body lengths.
+        // Ease into the dive view without changing the arc of a normal hop.
+        if (pose.airborne && v[1] < -5) {
+          const fall = clamp((-v[1] - 5) / 12, 0, 1);
+          w.pivot[1] += v[1] * .105 * fall;
+          w.pitch = lerp(w.pitch, clamp(Math.atan2(-v[1], sp) + .16, .35, 1.28), fall);
+          w.lead = [v[0]*lerp(la,.09,fall), lerp(w.lead[1],v[1]*.09,fall), v[2]*lerp(la,.09,fall)];
+          w.dist = lerp(w.dist, 9, fall);
+        }
         w.roll = pose.roll * 0.12;
         break;
       case 'glide':
