@@ -130,8 +130,7 @@
   display: block;
 }
 .minimap::before,
-.help::before,
-.mapSide::before {
+.help::before {
   /* registration ticks at the corners, as on the tour's cards */
   content: '';
   position: absolute;
@@ -496,155 +495,28 @@
 }
 .marker {
   position: absolute;
-  left: 0;
   top: 0;
-  width: 24px;
-  height: 24px;
-  margin: -12px 0 0 -12px;
-  padding: 0;
-  border: 0;
-  background: none;
+  left: 0;
+  width: 112px;
+  height: 25px;
+  margin: -12px 0 0 -56px;
+  font: 600 11px/1 var(--sans);
   color: var(--ink);
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
+  background: var(--paper);
+  border: 1px solid var(--ink);
   cursor: pointer;
 }
-.markerName {
-  pointer-events: none;
+.markerHot { z-index: 2; background: var(--ink); color: var(--paper); }
+.markerTip {
   position: absolute;
-  left: 22px;
-  top: 4px;
-  padding: 3px 6px;
-  background: rgba(227, 224, 214, 0.92);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.markerHot {
-  z-index: 2;
-}
-.markerHot .markerName {
+  left: -1px;
+  top: 100%;
+  width: 112px;
+  padding: 7px;
+  line-height: 1.35;
+  pointer-events: none;
   background: var(--ink);
   color: var(--paper);
-}
-.markerTip {
-  pointer-events: none;
-  position: absolute;
-  left: 22px;
-  top: 28px;
-  display: none;
-  box-sizing: border-box;
-  width: 230px;
-  padding: 10px 12px;
-  border: 1px solid var(--hair);
-  background: rgba(227, 224, 214, 0.97);
-  box-shadow: 0 20px 40px -28px rgba(21, 23, 27, 0.5);
-  font: 400 12.5px/1.4 var(--sans);
-  letter-spacing: normal;
-  text-align: left;
-  text-transform: none;
-}
-.markerHot .markerTip {
-  display: grid;
-  gap: 4px;
-}
-.markerPlace,
-.markerGo {
-  font: 500 9.5px/1.3 var(--mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  opacity: 0.6;
-}
-.markerGo {
-  margin-top: 4px;
-  opacity: 1;
-}
-.mapSide {
-  position: absolute;
-  left: 16px;
-  top: 16px;
-  bottom: 16px;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: 300px;
-  padding: 18px 18px 14px;
-  border: 1px solid var(--hair);
-  background: rgba(227, 224, 214, 0.96);
-  box-shadow: 0 30px 70px -40px rgba(21, 23, 27, 0.45);
-}
-.mapTitle {
-  margin: 14px 0 0;
-  font: 750 30px/0.98 var(--sans);
-  letter-spacing: -0.035em;
-  text-transform: uppercase;
-}
-.mapHint {
-  margin: 8px 0 0;
-  font: 400 13px/1.45 var(--sans);
-  letter-spacing: normal;
-  text-transform: none;
-  opacity: 0.72;
-}
-.mapList {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--hair);
-}
-.mapList button {
-  display: grid;
-  grid-template-columns: 16px 1fr auto;
-  grid-template-areas: 'd name meta' '. blurb blurb';
-  align-items: center;
-  column-gap: 8px;
-  width: 100%;
-  padding: 10px 4px 11px 2px;
-  border: 0;
-  border-bottom: 1px solid var(--hair);
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: left;
-  text-transform: inherit;
-  cursor: pointer;
-  transition: padding 0.3s var(--ease), background 0.2s;
-}
-.mapList button:hover,
-.mapList .mapItemHot {
-  padding-left: 8px;
-  background: rgba(21, 23, 27, 0.045);
-}
-.mapList .diamond {
-  grid-area: d;
-}
-.itemName {
-  grid-area: name;
-  font: 650 15px/1.2 var(--sans);
-  letter-spacing: -0.015em;
-  text-transform: none;
-}
-.itemMeta {
-  grid-area: meta;
-  font-size: 9.5px;
-  opacity: 0.55;
-}
-.itemBlurb {
-  grid-area: blurb;
-  margin-top: 3px;
-  font: 400 12.5px/1.35 var(--sans);
-  letter-spacing: normal;
-  text-transform: none;
-  opacity: 0.72;
-}
-.mapCount {
-  margin: auto 0 0;
-  padding-top: 12px;
-  opacity: 0.55;
 }
 .mapTools {
   position: absolute;
@@ -795,16 +667,16 @@
 @media (max-width: 800px) {
   .mapFoot { width: calc(100% - 352px); }
   .attrib { text-align: right; }
-  .legend, .marker:not(.markerHot) .markerName { display: none; }
+  .legend { display: none; }
   .right { transform: scale(0.76); transform-origin: top right; }
 }
 
 @media (max-width: 600px) {
   .right { right: 14px; transform: scale(0.66); }
   .helpGrid { grid-template-columns: 1fr; }
-  .mapSide { width: 242px; }
+
   .mapFoot { width: calc(100% - 286px); }
-  .mapItemHot { padding-left: 4px; }
+
   .prompt { max-width: 90vw; white-space: normal; }
 }
 
@@ -867,7 +739,11 @@
 
 .liftEnds {
   display: flex;
-  margin-top: 12px;
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 202px;
+  background: var(--paper);
   border: 1px solid var(--hair);
 }
 .liftEnds button {

@@ -1,12 +1,12 @@
 'use client';
-// Quick travel uses open lifts. The list remains usable at shared stations.
+// Quick travel uses open lifts. Separate nearby labels at shared stations.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { commands, live } from '../store';
 import type { Season } from '../types';
 import { bearingOf, drawCheckpoint, drawMap, drawPlayer, fromScreen, INK, PLAY, pisteStyle, toMap, toScreen, type MapArt, type View } from './mapArt';
 import styles from './hud.module.css';
 
-const listWidth = (width: number) => width <= 600 ? 258 : 316;
+
 
 export default function MapView({ art, season }: { art: MapArt | null; season: Season }) {
   const [end, setEnd] = useState<'bottom' | 'top'>('bottom');
@@ -14,7 +14,7 @@ export default function MapView({ art, season }: { art: MapArt | null; season: S
     .filter(l => l.seasons.includes(season) && l.line.length >= 2 && [l.bottom,l.top].every(({pos:[x,,z]}) =>
       x > PLAY.minX && x < PLAY.maxX && z > PLAY.minZ && z < PLAY.maxZ))
     .map(l => ({
-      id: String(l.id), name: l.name, pos: l[end].pos, line: l.line,
+      label: l.name, id: String(l.id), name: l.name, pos: l[end].pos, line: l.line,
       blurb: l.type.replaceAll('_',' ') + ' · ' + l.bottom.name.replace(' (bottom)','') + ' → ' + l.top.name.replace(' (top)',''),
       distance: Math.hypot(l[end].pos[0]-live.pos[0], l[end].pos[2]-live.pos[2]),
     })).sort((a,b) => a.distance-b.distance), [art,season,end]);
@@ -37,7 +37,7 @@ export default function MapView({ art, season }: { art: MapArt | null; season: S
     const a = props.current.art, { w, h } = size.current;
     if (!a) return 0.05;
     const bw = a.playBox[2] - a.playBox[0], bh = a.playBox[3] - a.playBox[1];
-    return Math.max(0.001, Math.min((w - listWidth(w) - 80) / bw, (h - 120) / bh));
+    return Math.max(0.001, Math.min((w - 184) / bw, (h - 120) / bh));
   }, []);
 
   const draw = useCallback(() => {
@@ -62,12 +62,29 @@ export default function MapView({ art, season }: { art: MapArt | null; season: S
       g.restore();
     }
     // Keep the selected lift visible where multiple routes share a station.
+    const placed: [number,number][] = [];
     for (const c of props.current.stops) {
       const [cu, cv2] = toMap(a.frame, c.pos[0], c.pos[2]);
       const [x, y] = toScreen(vw, cu, cv2);
       drawCheckpoint(g, x, y, true, 6.5, hotRef.current === c.id);
       const el = markers.current[c.id];
-      if (el) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      if (!el) continue;
+      el.hidden = x < 0 || x > vw.w || y < 0 || y > vw.h;
+      if (el.hidden) continue;
+      let cx = x, cy = y;
+      // Try both sides before moving vertically. Keep labels off other pins.
+      for (let i=0; i<40; i++) {
+        const row = Math.floor(i/2);
+        cx = x + (x < vw.ox ? -65 : 65)*(i%2 ? -1 : 1);
+        cy = y + Math.ceil(row/2)*(row%2 ? -29 : 29);
+        if (cx < 60 || cx > vw.w-60 || cy < 24 || cy > vw.h-30) continue;
+        if (avoid.some(([u,v]) => Math.abs(u+12-cx)<63 && Math.abs(v+12-cy)<21)) continue;
+        if (!placed.some(([u,v]) => Math.abs(u-cx)<118 && Math.abs(v-cy)<28)) break;
+      }
+      placed.push([cx,cy]);
+      g.beginPath(); g.moveTo(x,y); g.lineTo(cx,cy);
+      g.lineWidth = 1; g.strokeStyle = INK.ink; g.stroke();
+      el.style.transform = `translate(${cx}px, ${cy}px)`;
     }
     if (selected) {
       const [x,y] = toScreen(vw,...toMap(a.frame,selected.pos[0],selected.pos[2]));
@@ -94,7 +111,7 @@ export default function MapView({ art, season }: { art: MapArt | null; season: S
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
       cv.style.width = `${w}px`; cv.style.height = `${h}px`;
       const a = props.current.art;
-      const ox = (w + listWidth(w)) / 2, oy = h / 2 + 10;
+      const ox = w / 2, oy = h / 2 + 10;
       if (!view.current) {
         // every opening shows the whole play area
         const k = fitK();
@@ -201,8 +218,6 @@ export default function MapView({ art, season }: { art: MapArt | null; season: S
   const close = () => commands.send({ type: 'map', open: false });
   const meOnMap = () => { const a = props.current.art; if (!a) return; const [u, v] = toMap(a.frame, live.pos[0], live.pos[2]); centre(u, v); };
   const winter = season === 'winter';
-  const fmtDist = (d: number) => (!Number.isFinite(d) ? '' : d < 950 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`);
-
   return (
     <div ref={root} className={styles.map} role="dialog" aria-modal="true" aria-label="Map and quick travel" tabIndex={-1} data-hud data-nodrag data-lenis-prevent>
       <div ref={wrap} className={styles.mapCanvas}>
@@ -220,46 +235,18 @@ export default function MapView({ art, season }: { art: MapArt | null; season: S
               onBlur={() => setHot((h) => (h === c.id ? null : h))}
               aria-label={`Travel to ${c.name} ${end} · ${c.blurb}`}
             >
-              {hot === c.id && <span className={styles.markerName}>{c.name}</span>}
+              <span className={styles.markerName}>{c.label}</span>
+              {hot === c.id && <span className={styles.markerTip}>{c.blurb} · {Math.round(c.distance/100)/10} km away</span>}
             </button>
         ))}
         {!art && <p className={styles.mapWait}>Drawing the map…</p>}
       </div>
 
-      <aside className={styles.mapSide}>
-        <p className={styles.kicker}><span className={styles.dash} aria-hidden />Map · Zermatt</p>
-        <h2 className={styles.mapTitle}>Quick travel</h2>
-        <p className={styles.mapHint}>Choose a lift base to board with F or start at the top.</p>
         <div className={styles.liftEnds}>
           {(['bottom','top'] as const).map(e => <button key={e} aria-pressed={end === e} onClick={() => setEnd(e)}>
             {e === 'bottom' ? 'Lift bases' : 'Lift tops'}
           </button>)}
         </div>
-        <ol key={end} className={styles.mapList}>
-          {stops.map(info => {
-            return (
-              <li key={info.id}>
-                <button
-                  type="button"
-                  className={hot === info.id ? styles.mapItemHot : ''}
-                  onClick={() => travel(info.id)}
-                  onMouseEnter={() => setHot(info.id)}
-                  onMouseLeave={() => setHot((h) => (h === info.id ? null : h))}
-                  onFocus={() => setHot(info.id)}
-                  onBlur={() => setHot((h) => (h === info.id ? null : h))}
-                >
-                  <span className={`${styles.diamond} ${styles.diamondOn}`} aria-hidden />
-                  <span className={styles.itemName}>{info.name}</span>
-                  <span className={styles.itemMeta}>{fmtDist(info.distance)}</span>
-                  <span className={styles.itemBlurb}>{info.blurb}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-        <p className={styles.mapCount}>{art ? stops.length + ' open · nearest first' : 'Loading lifts…'}</p>
-      </aside>
-
       <div className={styles.mapTools}>
         <div className={styles.compass} aria-label="North is up" role="img">
           <svg viewBox="-20 -20 40 40" aria-hidden>

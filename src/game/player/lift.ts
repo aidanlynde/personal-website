@@ -1,5 +1,6 @@
 // Riding a lift: sit in the real cabin / chair along the real cable (or rail) from the station you are at to the
 // other one, the real ride compressed to 15-25 s, easing out of and into the stations. Space fast-forwards.
+import { stationSpawn } from '../stations';
 import { Path } from '../../journey/osm';
 import type { Ground, Lift, Season, Vec3 } from '../types';
 import { yawOf } from '../types';
@@ -35,7 +36,14 @@ export class LiftRide {
   readonly squeeze: number;
 
   /** advance; returns true when the ride is over */
-  step(h: number, fast: boolean) { this.t += h * (fast ? 5 : 1); return this.t >= this.T; }
+  private rate = 1;
+  step(h: number, fast: boolean) {
+    const ramp = Math.min(1, this.t/1.3, (this.T-this.t)/2);
+    const target = fast ? 1 + 4*ramp*ramp : 1;
+    this.rate += (target-this.rate)*(1-Math.exp(-12*h));
+    this.t = Math.min(this.T,this.t+h*this.rate);
+    return this.t >= this.T;
+  }
 
   get u() { return clamp(this.t / this.T, 0, 1); }
 
@@ -55,18 +63,11 @@ export class LiftRide {
 
   /** heading of travel here */
   yaw() {
-    const s = this.s(), a = this.path.at(Math.max(0, s - 4)), b = this.path.at(Math.min(this.path.length, s + 4));
+    const s = this.s(), a = this.path.at(Math.max(0, s - 18)), b = this.path.at(Math.min(this.path.length, s + 18));
     return yawOf([b[0] - a[0], 0, b[2] - a[2]]);
   }
 
-  /** where you step off: past the far station, facing on away from the line */
-  arrival(): { pos: Vec3; yaw: number } {
-    const st = this.from === 'bottom' ? this.lift.top : this.lift.bottom;
-    const L = this.path.length, a = this.path.at(Math.max(0, L - 30)), b = this.path.at(L);
-    let dx = b[0] - a[0], dz = b[2] - a[2];
-    const d = Math.hypot(dx, dz) || 1;
-    dx /= d; dz /= d;
-    const x = st.pos[0] + dx * 10, z = st.pos[2] + dz * 10;
-    return { pos: [x, this.g.groundAt(x, z), z], yaw: yawOf([dx, 0, dz]) };
+  arrival() {
+    return stationSpawn(this.lift, this.from === 'bottom' ? 'top' : 'bottom');
   }
 }

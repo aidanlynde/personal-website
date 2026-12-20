@@ -41,6 +41,8 @@ export class Player {
   private after: 'respawn' | 'ski' | 'stand' = 'stand';
   preferredLift: number | null = null;
   private ride: LiftRide | null = null;
+  get atLift() { return this.actions[0]?.kind === 'lift'; }
+  get liftRemaining() { return this.ride ? this.ride.T-this.ride.t : Infinity; }
   private rideWith: Activity = 'foot';
   private climb: ClimbRail | null = null;
   private wing: Wing | null = null;
@@ -195,11 +197,10 @@ export class Player {
     if (done) {
       // off at the far station, facing on away from the line, in the sport you rode up with if it works there
       const a = r.arrival();
-      this.ride = null;
-      this.place(a.pos, a.yaw, w);
-      this.state.activity = 'foot';
-      this.look(w);
-      if ((this.rideWith === 'bike' || this.rideWith === 'ski') && this.allowed(this.rideWith, w)) this.become(this.rideWith);
+      const sport = r.from === 'bottom' && w.season === 'winter' ? 'ski' : this.rideWith;
+      this.spawn(a.pos, a.yaw, w, sport);
+      this.jumpWas = inp.jump;
+
     }
   }
 
@@ -440,7 +441,7 @@ export class Player {
         const n = l.line.length, a = st.end === 'bottom' ? l.line[0] : l.line[n - 1], b = st.end === 'bottom' ? l.line[1] : l.line[n - 2];
         const face = Math.cos(wrap(yawOf([b[0] - a[0], 0, b[2] - a[2]]) - k.yaw));
         const dest = st.end === 'bottom' ? l.top : l.bottom;
-        const label = `Ride ${l.name}${dest.name && dest.name !== l.name ? ` to ${dest.name}` : st.end === 'bottom' ? ' up' : ' down'}`;
+        const label = 'Ride to ' + dest.name.replace(/ \(top\)| \(bottom\)/g, '');
         acts.push({ kind: 'lift', dist: l.id === this.preferredLift ? -50 : st.dist - 8 * face, prompt: { key: 'F', label }, run: () => this.startLift(l, st.end, w) });
       }
       const to = tr.takeoffNear(x, z, 40);

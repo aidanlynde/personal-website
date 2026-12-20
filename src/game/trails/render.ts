@@ -1,4 +1,5 @@
 // Explore landmarks and lift cables. Route ink belongs on the map.
+import { stationYaw } from '../stations';
 import { LiftTraffic } from './LiftTraffic';
 import { PADS, PARK, rise } from '../jumps';
 import * as THREE from 'three';
@@ -287,15 +288,12 @@ export class TrailsLayer {
     const signs: (Placed & { n: number })[] = [];
     for (const l of data.lifts) {
       if (!l.seasons.length) continue;
-      const L = l.line, n = L.length;
-      const ends: [Vec3, Vec3][] = [[l.bottom.pos, [L[0][0] - L[1][0], 0, L[0][2] - L[1][2]]], [l.top.pos, [L[n - 1][0] - L[n - 2][0], 0, L[n - 1][2] - L[n - 2][2]]]];
-      for (const [p, d] of ends) {
-        const dl = Math.hypot(d[0], d[2]) || 1, ux = d[0] / dl, uz = d[2] / dl;
+      for (const p of [l.bottom.pos, l.top.pos]) {
         const [x, z] = fix(p[0], p[2], 4.8);
         const s = signs.find((q) => Math.hypot(q.x - x, q.z - z) < 25);
         const st: [number, number] = [l.seasons.includes('summer') ? 1 : 0, l.seasons.includes('winter') ? 1 : 0];
         if (s) { s.state = [Math.max(s.state[0], st[0]), Math.max(s.state[1], st[1])]; continue; }
-        signs.push({ x, z, rot: rotTo(-ux, -uz), state: st, n: 1 });
+        signs.push({ x, z, rot: Math.PI - stationYaw(l, p === l.bottom.pos ? 'bottom' : 'top'), state: st, n: 1 });
       }
     }
     // windsocks: beside each launch, streaming uphill (the valley breeze comes up the slope into the pilot's face);

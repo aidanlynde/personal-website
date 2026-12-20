@@ -1,5 +1,6 @@
 // Explore mode's map data (public/journey/game.json, baked by journey-tools/game_bake.mjs from OpenStreetMap, ODbL):
 // the loader, the trail / surface queries, the obstacles and the in-world markers.
+import { mainLifts } from '../stations';
 import type { GameData } from '../types';
 
 export { TrailIndex } from './TrailIndex';
@@ -19,7 +20,7 @@ async function fetchGameData(): Promise<GameData | null> {
     const r = await fetch('/journey/game.json');
     if (!r.ok) return null;
     const d = (await r.json()) as GameData;
-    return Array.isArray(d.trails) && Array.isArray(d.lifts) && Array.isArray(d.areas) ? d : null;
+    return Array.isArray(d.trails) && Array.isArray(d.lifts) && Array.isArray(d.areas) ? { ...d, lifts: mainLifts(d.lifts) } : null;
   } catch {
     return null;
   }

@@ -91,7 +91,8 @@ export class ChaseCamera {
 
     if (p.activity === 'climb') this.route.toAngle(p.yaw, 1.5, dt); else this.route.set(p.yaw);
     const d = this.want(p, ground, false);
-    const aim: Vec3 = [this.aimS[0].to(d.pivot[0], 0.048, dt), this.aimS[1].to(d.pivot[1], 0.1, dt), this.aimS[2].to(d.pivot[2], 0.048, dt)];
+    // Track the cable directly. At 5x speed velocity prediction overshoots by tens of metres.
+    const aim: Vec3 = p.activity === 'lift' ? d.pivot : [this.aimS[0].to(d.pivot[0], 0.048, dt), this.aimS[1].to(d.pivot[1], 0.1, dt), this.aimS[2].to(d.pivot[2], 0.048, dt)];
     const lead = [this.leadS[0].to(d.lead[0], 0.095, dt), this.leadS[1].to(d.lead[1], 0.2, dt), this.leadS[2].to(d.lead[2], 0.095, dt)];
     const yaw = this.yawS.toAngle(d.yaw, d.yawHalf, dt) + this.orbitYaw;
     const base = this.pitchS.to(d.pitch, 0.16, dt) + this.orbitPitch;
@@ -124,7 +125,7 @@ export class ChaseCamera {
     // when the fall line drops sharply below the camera.
     const la = a === 'glide' ? .6 : a === 'ski' ? Math.min(.32, 5.5/Math.max(1,sp)) : .4;
     // rides move fast along their rails: lead the pivot by the spring's lag so the camera keeps up
-    const lag = a === 'lift' || a === 'climb' ? 0.12 : 0;
+    const lag = a === 'climb' ? 0.12 : 0;
     const w: Want = {
       yaw: snap ? p.yaw : this.yawS.x, yawHalf: 0.105,
       pitch: Math.atan2(arm.up - arm.aim, arm.back), dist: Math.hypot(arm.back, arm.up - arm.aim),
@@ -196,7 +197,7 @@ export class ChaseCamera {
         const gl = g.groundAt(p.pos[0] - r[0] * reach, p.pos[2] - r[2] * reach), gr = g.groundAt(p.pos[0] + r[0] * reach, p.pos[2] + r[2] * reach);
         // pick the side when the ride starts; swap only if it turns into a wall (a swap swings the camera round)
         if (snap || this.side === 0 || this.sideFor !== a) this.side = gr < gl ? 1 : -1;
-        else if ((this.side > 0 ? gr - gl : gl - gr) > (a === 'lift' ? 40 : 8)) this.side = -this.side;
+        else if (a === 'climb' && (this.side > 0 ? gr - gl : gl - gr) > 8) this.side = -this.side;
         this.sideFor = a;
         const s = this.side, back = a === 'lift' ? 10 : 4;
         const cam: Vec3 = [p.pos[0] + r[0] * s * reach - f[0] * back, p.pos[1] + arm.up, p.pos[2] + r[2] * s * reach - f[2] * back];

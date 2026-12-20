@@ -241,3 +241,11 @@ Winter launch now aims along Hörnli. Tested four headings on real terrain. At -
 - Corrected double slope adjustment on the downhill ski and reduced camera lead when the arm retracts. The updated full descent replay covers 6.37 km of skiing without a crash. All 45 tests, TypeScript, targeted lint and diff checks passed.
 - Normal build 3125 showed 43 winter lifts. Tested M → Hirli base → F, then M → lift tops → Hirli → W. The top start held until push-off and reached 85 km/h after about six seconds. The final route and camera corrections were replayed offline. Next human check should repeat the Furi and Blatten bends without pauses.
 - Latest normal production preview is http://127.0.0.1:3126/journey. Verified Hirli lift-top travel, push-off and linked turns at 90 km/h there. Left the tab ready at Hirli. Usage remaining at handoff was 9% five-hour and 70% weekly.
+
+### Explore lift network and boarding pass
+
+- M now opens a map without a sidebar. Switch between bases and tops, pan or zoom, then select a station. Explore shows eight main winter routes spanning about 1.65–3.73 km each. Summer filters closed lifts. Tour is unchanged.
+- Tuned all 16 approaches and exits. Base travel places you 19 m out facing the entry with room for the camera and a clear walk in. Press F to ride. A short fade covers boarding and unloading. A continuous walk-on animation remains optional. Winter exits hold on skis until W.
+- Hohtälli ran up to 16 m below ground. The baked cable profiles now account for both strands, terrain and roofs. Regenerate src/game/cableHeights.json with journey-tools/liftClearance.ts after moving stations or changing terrain. The camera tracks the vehicle directly and fast-forward eases near stations.
+- Browser playtest on the development preview at http://127.0.0.1:3127/journey covered all eight winter base views and prompts, the Zermatt walk-in, rides on Zermatt–Furi, Hirli and Hohtälli, Space fast-forward and ski exits. Port 3126 has the earlier build. All 45 tests, TypeScript and targeted lint passed. Automated checks cover open directions and seasons at both ride speeds.
+- Next manual check for a lower-cost model or tester is to ride the remaining five routes and check summer labels at narrow desktop widths. Reserve camera or clearance regressions for Fable or Astra. Usage remaining was 80% five-hour and 66% weekly.
