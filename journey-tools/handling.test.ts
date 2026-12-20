@@ -274,7 +274,7 @@ for (const sport of ['ski', 'bike'] as const) {
 }
 
 for (const fps of [30, 60, 120]) {
-  test('summit dive, turn and midair ski switch stay framed at ' + fps + ' fps', () => {
+  test('wing dive, turn and freefall stay framed at ' + fps + ' fps', () => {
     const p = new Player(), camera = new ChaseCamera();
     p.spawn([0, 0, 0], 0, flat);
     p.launchSummit(flat);
@@ -282,15 +282,56 @@ for (const fps of [30, 60, 120]) {
     camera.snap(p.state, w.ground);
     for (let i = 0; i < fps * 8; i++) {
       const t = i / fps;
-      const input: InputState = { ...idle, interact: t === 1, switchActivity: t === 5,
+      const input: InputState = { ...idle, boost: t >= 1 && t < 4, interact: t === 5,
         move: [t > 2 && t < 4 ? -1 : 0, 1] };
       p.update(1/fps, input, w);
       const view = camera.update(1/fps, p.state, input, w.ground);
       const delta = p.state.pos.map((x, j) => x + (j === 1 ? 1 : 0) - view.pos[j]);
       const dot = delta.reduce((sum, x, j) => sum + x * view.dir[j], 0);
       const angle = Math.acos(dot / Math.hypot(...delta));
+      if (t >= 2 && t < 4) {
+        assert.ok(view.dir[1] < -.4, 'look down the descent');
+        assert.ok(angle < view.fovY * .18, 'keep pilot near centre at ' + t);
+      }
       assert.ok(angle < view.fovY * .42, 'frame fraction ' + angle/view.fovY + ' at ' + t);
     }
-    assert.equal(p.state.activity, 'ski');
+    assert.equal(p.state.pose.wing?.diving, true);
   });
 }
+
+for (const diving of [false, true]) {
+  test('winter gear checks for keyboard and HUD during ' + (diving ? 'freefall' : 'glide'), () => {
+    for (const keyboard of [false, true]) {
+      const p = new Player();
+      const winter: World3 = { ...flat, season: 'winter' };
+      p.spawn([0, 0, 0], 0, winter);
+      p.launchSummit(winter);
+      const high: World3 = { ...winter, ground: { ...flat.ground, groundAt: () => -10 } };
+      p.update(1/60, { ...idle, interact: diving }, high);
+      assert.equal(p.state.pose.wing?.diving, diving);
+      const equip = (world: World3) => {
+        p.setActivity('bike', world);
+        assert.equal(p.state.activity, 'glide');
+        assert.equal(p.state.can.bike, false);
+        if (keyboard) p.update(1/60, { ...idle, switchActivity: true }, world);
+        else p.setActivity('ski', world);
+      };
+      equip(high);
+      assert.equal(p.state.activity, 'glide');
+      assert.equal(p.state.can.ski, false);
+      equip(winter);
+      assert.equal(p.state.activity, 'ski');
+    }
+  });
+}
+
+test('summer still supports the bike and hides skis in flight', () => {
+  const p = new Player();
+  p.spawn([0, 0, 0], 0, flat);
+  p.launchSummit(flat);
+  p.setActivity('ski', flat);
+  assert.equal(p.state.activity, 'glide');
+  assert.equal(p.state.can.ski, false);
+  p.setActivity('bike', flat);
+  assert.equal(p.state.activity, 'bike');
+});

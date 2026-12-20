@@ -158,19 +158,25 @@ export class ChaseCamera {
         }
         w.roll = pose.roll * 0.12;
         break;
-      case 'glide':
+      case 'glide': {
         w.yaw = p.yaw; w.yawHalf = 0.14;
-        if (pose.wing?.diving) {
-          // Compensate for the vertical spring lag in freefall. Aim just past
-          // the body along the velocity vector, keeping the landing in view.
-          w.pivot = [p.pos[0] + v[0]*.05, p.pos[1] + 1 + v[1]*.11, p.pos[2] + v[2]*.05];
-          w.pitch = clamp(Math.atan2(-v[1], Math.max(sp, 1)) + .18, .32, 1.28);
-          w.lead = [v[0]*.09, v[1]*.09, v[2]*.09];
-          w.dist = 9;
-        } else w.pitch += clamp(-v[1] / 65, 0, 0.85);
+        // Blend through the actual descent so releasing Shift or opening
+        // the wing doesn't snap back to the horizon while still falling.
+        const freefall = pose.wing?.diving;
+        const dive = freefall ? 1 : clamp((-v[1] - 8) / 12, 0, 1);
+        w.pitch += clamp(-v[1] / 65, 0, 0.85);
+        if (dive > 0) {
+          w.pivot[0] += v[0]*.05*dive;
+          w.pivot[1] += (1 - arm.aim + v[1]*.11)*dive;
+          w.pivot[2] += v[2]*.05*dive;
+          w.pitch = lerp(w.pitch, clamp(Math.atan2(-v[1], Math.max(sp, 1)) + .18, .32, 1.28), dive);
+          w.lead = [v[0]*lerp(la,.09,dive), lerp(w.lead[1],v[1]*.09,dive), v[2]*lerp(la,.09,dive)];
+          if (freefall) w.dist = 9;
+        }
         w.roll = (pose.wing?.bank ?? 0) * 0.3;
         w.near = 0.5;
         break;
+      }
       case 'climb': case 'lift': {
         // side views: off the line to its open side (where the ground is lower), never into the face
         const ly = a === 'lift' ? pose.lift?.yaw ?? p.yaw : snap ? p.yaw : this.route.x, f = forward(ly), r = rightOf(ly);

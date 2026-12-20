@@ -201,3 +201,8 @@ Open-world first. Removed jump selection, scoring, bests, L/T shortcuts and retr
 - Free roam supports unmarked ridge launches. Ski or ride downhill above 9 m/s with a drop greater than 2 m over 10 m and 10 m over 32 m. Press F when offered. Other interactions take priority. Wind-relative launch speed preserves momentum. No new event, marker, score or timer.
 - 35 tests passed with TypeScript, targeted ESLint and diff checks. Coverage includes flat versus steep terrain on both sports and camera framing through a summit cut, turn and switch at 30, 60 and 120 simulated FPS. These are simulation rates, not a rendering benchmark.
 - Next manual check for Fable or Astra is to tune ridge eligibility on varied real slopes and verify prompt stability around lift exits. Cheaper models can expand regression cases for shallow ledges and competing interactions. Keep training edits separate. Usage snapshot 73% five-hour and 96% weekly remaining.
+
+### Dec 19 · Wing dive and landing controls
+
+- Supersedes the high-altitude ski switch above. The camera now follows descent velocity under the open canopy. Winter Q and the HUD unlock skis only within 30 m of skiable terrain. Tune SKI_EQUIP_HEIGHT in src/game/types.ts. Winter hides and blocks bike selection. Summer keeps bike access.
+- Production preview on 3116. Verified the pilot near centre at 130 km/h holding Shift+W, Q blocked at 435 m and no winter bike chip. Tested the low-altitude unlock in simulation. All 38 tests passed including 30/60/120 FPS framing, plus TypeScript, targeted ESLint and production build. Usage snapshot 65% five-hour and 95% weekly remaining.

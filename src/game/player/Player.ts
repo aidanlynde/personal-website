@@ -8,6 +8,7 @@ import { bikeSurface, stepBike } from './bike';
 import { ClimbRail } from './climb';
 import { clamp, finite, lerp, newKin, SafeRing, SNOW_Y, STEP, tumble, wrap, type Ctx, type Here, type Outcome } from './common';
 import { stepFoot } from './foot';
+import { SKI_EQUIP_HEIGHT } from '../types';
 import { air, newWing, stepGlide, type Wing } from './glide';
 import { canRide, LiftRide } from './lift';
 import { skiSurface, stepSki } from './ski';
@@ -202,8 +203,9 @@ export class Player {
     if (inp.interact && this.actions[0]) { this.actions[0].run(); this.look(w); }
     if (inp.switchActivity) {
       const sport = w.season === 'winter' ? 'ski' : 'bike';
-      if (s.activity === 'glide' && this.wing && this.wing.launch <= 0) this.become(sport);
-      else if (s.activity === 'foot') { if (s.can[sport]) this.become(sport); }
+      if (s.activity === 'glide' || s.activity === 'foot') {
+        if (s.can[sport]) this.become(sport);
+      }
       else if (s.can.foot) this.become('foot');
     }
     if (inp.reset && s.activity !== 'lift') this.respawn(w);
@@ -403,10 +405,12 @@ export class Player {
     acts.sort((p, q) => p.dist - q.dist);
     this.actions = acts;
     s.prompt = act === 'lift' ? { key: 'Space', label: 'Skip ahead' } : acts[0]?.prompt ?? null;
+    const nearSnow = airborne && w.season === 'winter' &&
+      k.pos[1] - w.ground.groundAt(x, z) <= SKI_EQUIP_HEIGHT;
     s.can = {
       foot: free || (act === 'climb' && !!this.climb?.atTop),
-      bike: !!airborne || free && this.allowed('bike', w),
-      ski: !!airborne || free && this.allowed('ski', w),
+      bike: (!!airborne && w.season === 'summer') || (free && this.allowed('bike', w)),
+      ski: (free || !!nearSnow) && this.allowed('ski', w),
       lift: acts.some((p) => p.kind === 'lift'),
       climb: acts.some((p) => p.kind === 'climb'),
       glide: acts.some((p) => p.kind === 'glide'),

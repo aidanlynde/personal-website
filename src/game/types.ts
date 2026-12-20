@@ -7,6 +7,7 @@
 import type { Vec3 } from '../journey/data';
 
 export type { Vec3 };
+export const SKI_EQUIP_HEIGHT = 30; // metres above the landing surface
 export type Vec2 = [number, number];
 export type Season = 'summer' | 'winter';
 

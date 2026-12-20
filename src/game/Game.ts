@@ -246,6 +246,7 @@ export class Game {
   /** One frame. Returns the game camera and how far to blend to it, or null while the journey has the camera. */
   update(dt: number, time: number, tour: () => CamState): GameFrame | null {
     this.command(time, tour);
+    if (this.run && this.season() === 'winter') this.quitRun();
     if (this.run) {
       this.input.poll();
       const input = this.input.state;

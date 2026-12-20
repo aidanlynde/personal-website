@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { initialSeason, SEASON_EVENT, type Season } from '@/journey/Overlay';
 import { commands, gameStore, live, mapContext, useGame } from '../store';
-import type { Activity } from '../types';
+import { SKI_EQUIP_HEIGHT, type Activity } from '../types';
 import Controls from './Controls';
 import RunHud from './RunHud';
 import { SHORE, shoreDistance } from '../lakeshore';
@@ -157,7 +157,7 @@ function Hud() {
   const sport: Activity = season === 'winter' ? 'ski' : 'bike';
   const ride = activity === 'glide' || activity === 'climb' || activity === 'lift';
   const qTarget: Activity | null = activity === 'foot' || activity === 'glide' ? sport : activity === sport ? 'foot' : null;
-  const chips: Activity[] = activity === 'glide' ? ['ski', 'bike'] : ['foot', sport];
+  const chips: Activity[] = activity === 'glide' ? [sport] : ['foot', sport];
   const setActivity = (a: Activity) => commands.send({ type: 'activity', activity: a });
   const openMap = () => commands.send({ type: 'map', open: !gameStore.get().mapOpen });
 
@@ -214,7 +214,9 @@ function Hud() {
                 onClick={(e) => { release(e); setActivity(a); }}
               >
                 {NAMES[a]}
-                {qTarget === a && <kbd>Q</kbd>}
+                {activity === 'glide' && a === 'ski' && !ok
+                  ? ` · ≤ ${SKI_EQUIP_HEIGHT} m`
+                  : qTarget === a && <kbd>Q</kbd>}
               </button>
             );
           })}
