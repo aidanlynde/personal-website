@@ -75,6 +75,7 @@ function Hud() {
   const distance = useRef<HTMLSpanElement>(null);
   const [reached, setReached] = useState(false);
   const hint = useRef<HTMLDivElement>(null);
+  const descent = useRef<HTMLSpanElement>(null);
   const clearance = useRef<HTMLSpanElement>(null);
   const flight = useRef<HTMLSpanElement>(null);
   const speed = useRef<HTMLSpanElement>(null);
@@ -124,6 +125,21 @@ function Hud() {
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const t = String(Math.round(Math.abs(live.speed) * 3.6));
+      if (descent.current) {
+        const [x,,z] = live.pos;
+        const flying = live.activity === 'glide';
+        const [name, tx, tz] = flying && z < -10100 ? ['Hörnli ridge', 2242, -9996] as const
+          : z < -8300 ? ['Hirli', 1981, -8153] as const
+          : z < -7610 ? ['Hörnli piste', 2331, -7512] as const
+          : z < -5350 ? ['Furi', 1792, -5255] as const
+          : z < -3960 ? ['Blatten', 2565, -3877] as const
+          : ['Zermatt', 2819, -3208] as const;
+        const bearing = Math.atan2(tx-x, z-tz) - live.camYaw;
+        const arrow = '↑↗→↘↓↙←↖'[(Math.round(bearing*4/Math.PI)+8)%8];
+        const label = Math.hypot(x-2819,z+3208) < 100 ? 'Zermatt'
+          : arrow + ' ' + name + ' · ' + Math.round(Math.hypot(tx-x,tz-z)) + ' m';
+        if (descent.current.textContent !== label) descent.current.textContent = label;
+      }
       if (clearance.current && live.activity === 'glide') {
         const m = Math.round(live.clearance);
         const label = (live.diving && m < 100 ? 'F · Deploy now · ' : '') + m + ' m above ground';
@@ -189,6 +205,8 @@ function Hud() {
           </button> : <span>⚑ Shore · <span ref={distance} /> m</span>}
           <button type="button" aria-label="Hide shore walk" className={styles.chip} onClick={() => setHideWalk(true)}>×</button>
         </div>}
+        {live.summitRun && season === 'winter' && (activity === 'glide' || activity === 'ski') &&
+          <span ref={descent} className={styles.clearance} />}
         {activity === 'glide' && <span ref={clearance} className={styles.clearance} />}
         <div className={styles.under}>
           <span className={styles.speed} aria-label="Speed">

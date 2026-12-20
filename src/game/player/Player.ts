@@ -270,8 +270,8 @@ export class Player {
     this.prevYaw = k.yaw;
   }
 
-  launchSummit(w: World3) {
-    this.startGlide(null, w);
+  launchSummit(w: World3, yaw: number | null = null) {
+    this.startGlide(yaw, w);
     this.k.pos[1] += 24;
     this.prev = [...this.k.pos];
     this.prevYaw = this.k.yaw;

@@ -90,9 +90,11 @@ export class Game {
     const yaw = Math.hypot(d[0], d[2]) > 0.5 ? yawOf(d) : yawOf(tour.dir);
     const spawn = checkpoint ? this.openSpawn(checkpoint.spawn.pos, checkpoint.spawn.yaw) : { pos: p, yaw };
     this.player.spawn(spawn.pos, spawn.yaw, this.w3(time));
-    if (fly && checkpoint?.id === 'summit') {
+    live.summitRun = fly && checkpoint?.id === 'summit';
+    if (live.summitRun) {
       this.destination = null;
-      this.player.launchSummit(this.w3(time));
+      // Aim down Hörnli toward Hirli, allowing for lateral wind.
+      this.player.launchSummit(this.w3(time), this.season() === 'winter' ? -2.95 : null);
     }
     this.camera.snap(this.player.state, this.ground);
     const distance = Math.hypot(tour.pos[0] - spawn.pos[0], tour.pos[2] - spawn.pos[2]);
@@ -127,6 +129,7 @@ export class Game {
   travel(id: string, time: number) {
     const c = this.checkpoints.find((x) => x.id === id);
     if (!c || this.mode !== 'explore') return;
+    live.summitRun = false;
     this.moveTo(this.openSpawn(c.spawn.pos, c.spawn.yaw), time, id);
   }
 

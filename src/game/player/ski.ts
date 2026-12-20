@@ -92,7 +92,7 @@ export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
   } else {
     const dv = DRAG * sp * sp * h;
     if (sp > 1e-3) { k.vel[0] -= (k.vel[0] / sp) * dv; k.vel[2] -= (k.vel[2] / sp) * dv; }
-    k.yawRate = k.steer * 2.5;
+    k.yawRate = k.steer * (k.hopping || k.air > .35 ? 2.5 : .45);
     k.yaw = wrap(k.yaw + k.yawRate * h);
   }
   const lip = k.grounded && hitsLip(k.pos, k.vel, h);
@@ -108,7 +108,16 @@ export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
   const gy = g.groundAt(k.pos[0], k.pos[2]);
   sp = Math.hypot(k.vel[0], k.vel[2]);
   const cushion = k.takeoff?.pop ?? 0;
-  const imp = vertical(k, h, gy, gx, gz, 0.06 + 0.0004 * sp * sp);
+  // Let the edges track rolling snow without interrupting intentional pops.
+  const tangent = gx*k.vel[0] + gz*k.vel[2];
+  const gap = k.pos[1] + k.vel[1]*h - gy;
+  const follow = k.grounded && !k.hopping && gap < h*(2 + sp*.32) && tangent >= k.vel[1] - 3 - sp*.42;
+  if (follow) {
+    k.pos[1] = gy;
+    k.vel[1] = clamp(tangent, -sp*1.2, sp*.85);
+    k.air = 0;
+  }
+  const imp = follow ? 0 : vertical(k, h, gy, gx, gz, 0);
   // Flight speed is resolved once by the same touchdown path as an open wing.
   if (fromWing && k.grounded) return 'snow';
   if (imp > 0) {
