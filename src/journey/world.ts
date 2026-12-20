@@ -672,7 +672,9 @@ export class World {
     // Re-seated route chunks share this material. Keep map ink out of the ride.
     if (this.lineMesh) (this.lineMesh.material as THREE.Material).visible = !game;
     this.life.update(time, wn, dpr, st.right, st.up, !game);
-    this.movers?.update(time, dpr, (h * st.frustum.near) / (st.frustum.t - st.frustum.b));
+    // The tour uses map symbols. Explore draws actual cars on the ride cables.
+    if (this.movers) this.movers.points.visible = !game;
+    if (!game) this.movers?.update(time, dpr, (h * st.frustum.near) / (st.frustum.t - st.frustum.b));
     // contours come forward on the ridge (and everywhere in variant C)
     const ridge = sm(0.6, 0.75, this.progress) * (1 - 0.6 * sm(0.8, 1.0, this.progress));
     const contour = Math.max(v.contour, 0.12 + 0.75 * ridge);

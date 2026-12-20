@@ -5,6 +5,7 @@
 import type { CamState } from '../journey/camera';
 import type { Assets } from '../journey/data';
 import type { World } from '../journey/world';
+import { stationSpawn } from './stations';
 import { SUMMIT_YAW } from './hornli';
 import { rampHeight } from './jumps';
 import { Run } from './downhill/Run';
@@ -41,6 +42,7 @@ export class Game {
   private hop: { from: CamView; t: number; dur: number; lift: number } | null = null;
   private last: CamView | null = null;
   private discovered = new Set<string>();
+  private stationArrival: Vec3 | null = null;
   private cardAt: string | null = null;
   private destination: string | null = null;
   private remote = false;
@@ -84,6 +86,7 @@ export class Game {
     this.destination = checkpoint?.id ?? null;
     this.cardAt = null;
     this.playSettled = false;
+    this.stationArrival = null;
     this.trailsInit();
     const jc = this.world.jc, p = jc.trailAt(tour.s);
     const ahead = jc.trailAt(tour.s + 8);
@@ -133,13 +136,14 @@ export class Game {
     this.moveTo(this.openSpawn(c.spawn.pos, c.spawn.yaw), time, id);
   }
 
-  private moveTo(sp: { pos: Vec3; yaw: number }, time: number, destination: string | null) {
+  private moveTo(sp: { pos: Vec3; yaw: number }, time: number, destination: string | null, activity: 'foot' | 'ski' = 'foot') {
+    this.stationArrival = null;
     this.destination = destination;
     this.playSettled = false;
     const from = this.last;
     this.avatar.resetCrash();
     live.summitRun = false;
-    this.player.spawn(sp.pos, sp.yaw, this.w3(time), 'foot');
+    this.player.spawn(sp.pos, sp.yaw, this.w3(time), activity);
     this.camera.snap(this.player.state, this.ground);
     if (from) {
       const d = Math.hypot(from.pos[0] - sp.pos[0], from.pos[2] - sp.pos[2]);
@@ -235,8 +239,16 @@ export class Game {
         if (c.type === 'help') gameStore.set({ helpOpen: c.open });
       } else if (c.type === 'map') gameStore.set({ mapOpen: c.open });
       else if (c.type === 'station') {
-        // Approach the Tuftern terminal along the Kumme gondola axis.
-        this.moveTo({ pos: [3210.2, 0, -522.6], yaw: .62 }, time, null);
+        const lift = this.trails?.data.lifts.find(l => l.id === c.id && l.seasons.includes(this.season()));
+        if (!lift) continue;
+        const sp = stationSpawn(lift, c.end, this.obstacles);
+        const ski = c.end === 'top' && this.season() === 'winter';
+        const hirli = ski && lift.name === 'Hirli';
+        if (hirli) sp.yaw = 2.36;
+        this.moveTo(sp, time, null, ski ? 'ski' : 'foot');
+        live.summitRun = hirli;
+        this.stationArrival = sp.pos;
+        if (c.end === 'bottom') this.player.preferredLift = lift.id;
       }
       else if (c.type === 'travel') this.travel(c.checkpoint, time);
       else if (ui.mapOpen) continue;
@@ -343,7 +355,9 @@ export class Game {
         const near = this.checkpoints.find(c => Math.hypot(ps.pos[0] - c.pos[0], ps.pos[2] - c.pos[2]) <
           c.radius * (this.cardAt === c.id ? 1.35 : 1));
         if (!near) this.cardAt = null;
-        if (near && shouldAutoRead(near.id, this.discovered, ps)) this.read(near.id);
+        const arrival = this.stationArrival;
+        if (arrival && Math.hypot(ps.pos[0]-arrival[0],ps.pos[2]-arrival[2]) > 40) this.stationArrival = null;
+        if (!this.stationArrival && near && shouldAutoRead(near.id, this.discovered, ps)) this.read(near.id);
         else gameStore.set({ nearby: near?.id ?? null });
       }
     }
@@ -382,6 +396,7 @@ export class Game {
       this.obstacles = this.worldObstacles;
       if (!data) return;
       this.trails = new TrailIndex(data, { groundAt, buildings });
+      mapContext.trailsReady();
       idle(() => { if (this.trailsLayer === layer) layer.build(data, this.checkpoints, (x, z) => this.world.terrain.groundAt(x, z), this.obstacles); });
     }));
   }
@@ -389,7 +404,7 @@ export class Game {
   private trailsTick(dt: number, time: number) {
     const season = this.season(), p = this.player.state.pos;
     if (this.worldObstacles) this.worldObstacles.season = season;
-    this.trailsLayer?.update(dt, time, season, !this.run && this.mode !== 'tour', this.k, p[0], p[2], (x, z) => this.world.terrain.groundAt(x, z), gameStore.get().discovered);
+    this.trailsLayer?.update(dt, time, season, !this.run && this.mode !== 'tour', this.k, p[0], p[2], (x, z) => this.world.terrain.groundAt(x, z), gameStore.get().discovered, this.player.state.activity === 'lift');
   }
 
   private trailsDispose() {
@@ -418,7 +433,11 @@ export class Game {
     const ps = this.player.state, p = ps.pos;
     this.play.update(p[0], p[2]);
     const settled = this.play.settledAt(p[0], p[2]);
-    if (settled && !this.playSettled && ps.activity !== 'glide' && (this.mode === 'entering' || this.hop || (gameStore.get().card && ps.activity === 'foot' && ps.speed === 0))) this.player.spawn(p, ps.yaw, this.w3(time), ps.activity);
+    if (settled && !this.playSettled && ps.activity !== 'glide' && (this.mode === 'entering' || this.hop || (gameStore.get().card && ps.activity === 'foot' && ps.speed === 0))) {
+      const preferred = this.player.preferredLift;
+      this.player.spawn(p, ps.yaw, this.w3(time), ps.activity);
+      this.player.preferredLift = preferred;
+    }
     this.playSettled = settled;
   }
   // ---- end play terrain

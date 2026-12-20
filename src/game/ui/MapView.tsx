@@ -1,21 +1,23 @@
 'use client';
-// The full map (M): the whole play area north-up, drag to pan, wheel or buttons to zoom, every checkpoint with its
-// name and line; clicking one quick-travels there (the camera hops over the map). Esc or M closes it (the game
-// handles those keys). The canvas only redraws when the view changes.
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { personalBest } from '../downhill/Run';
-import { timeLabel } from '../downhill/course';
-import { CHECKPOINTS } from '../checkpoints';
+// Quick travel uses open lifts. The list remains usable at shared stations.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { commands, live } from '../store';
-import type { Checkpoint, Season } from '../types';
-import { bearingOf, drawCheckpoint, drawMap, drawPlayer, fromScreen, INK, pisteStyle, toMap, toScreen, type MapArt, type View } from './mapArt';
+import type { Season } from '../types';
+import { bearingOf, drawCheckpoint, drawMap, drawPlayer, fromScreen, INK, PLAY, pisteStyle, toMap, toScreen, type MapArt, type View } from './mapArt';
 import styles from './hud.module.css';
 
 const listWidth = (width: number) => width <= 600 ? 258 : 316;
 
-export default function MapView({ art, season, discovered, checkpoints }: {
-  art: MapArt | null; season: Season; discovered: string[]; checkpoints: Checkpoint[];
-}) {
+export default function MapView({ art, season }: { art: MapArt | null; season: Season }) {
+  const [end, setEnd] = useState<'bottom' | 'top'>('bottom');
+  const stops = useMemo(() => (art?.lifts ?? [])
+    .filter(l => l.seasons.includes(season) && l.line.length >= 2 && [l.bottom,l.top].every(({pos:[x,,z]}) =>
+      x > PLAY.minX && x < PLAY.maxX && z > PLAY.minZ && z < PLAY.maxZ))
+    .map(l => ({
+      id: String(l.id), name: l.name, pos: l[end].pos, line: l.line,
+      blurb: l.type.replaceAll('_',' ') + ' · ' + l.bottom.name.replace(' (bottom)','') + ' → ' + l.top.name.replace(' (top)',''),
+      distance: Math.hypot(l[end].pos[0]-live.pos[0], l[end].pos[2]-live.pos[2]),
+    })).sort((a,b) => a.distance-b.distance), [art,season,end]);
   const root = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -28,8 +30,8 @@ export default function MapView({ art, season, discovered, checkpoints }: {
   const [hot, setHot] = useState<string | null>(null);
   const hotRef = useRef<string | null>(null);
   hotRef.current = hot;
-  const props = useRef({ art, season, discovered, checkpoints });
-  props.current = { art, season, discovered, checkpoints };
+  const props = useRef({ art, season, stops });
+  props.current = { art, season, stops };
 
   const fitK = useCallback(() => {
     const a = props.current.art, { w, h } = size.current;
@@ -44,19 +46,32 @@ export default function MapView({ art, season, discovered, checkpoints }: {
     if (!a || !cv || !vw) return;
     const g = cv.getContext('2d')!;
     const { dpr } = size.current;
-    // the checkpoints' names (DOM buttons) sit right of their diamonds; map names keep clear of them
-    const avoid = props.current.checkpoints.map((c): [number, number, number, number] => {
+    // the stops' names (DOM buttons) sit right of their diamonds; map names keep clear of them
+    const avoid = props.current.stops.map((c): [number, number, number, number] => {
       const [x, y] = toScreen(vw, ...toMap(a.frame, c.pos[0], c.pos[2]));
       return [x - 12, y - 12, x + 34 + c.name.length * 8.6, y + 14];
     });
     drawMap(g, a, vw, { season: props.current.season, dpr, labels: true, boundary: true, avoid });
-    // checkpoints: canvas diamonds under DOM buttons (which carry the names and the clicks)
-    for (const c of props.current.checkpoints) {
+    const selected = props.current.stops.find(stop => stop.id === hotRef.current);
+    if (selected) {
+      g.save();
+      g.beginPath();
+      for (const [x,,z] of selected.line) g.lineTo(...toScreen(vw,...toMap(a.frame,x,z)));
+      g.strokeStyle = INK.paper; g.lineWidth = 6; g.stroke();
+      g.strokeStyle = '#12607b'; g.lineWidth = 3; g.stroke();
+      g.restore();
+    }
+    // Keep the selected lift visible where multiple routes share a station.
+    for (const c of props.current.stops) {
       const [cu, cv2] = toMap(a.frame, c.pos[0], c.pos[2]);
       const [x, y] = toScreen(vw, cu, cv2);
-      drawCheckpoint(g, x, y, props.current.discovered.includes(c.id), 6.5, hotRef.current === c.id);
+      drawCheckpoint(g, x, y, true, 6.5, hotRef.current === c.id);
       const el = markers.current[c.id];
       if (el) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    }
+    if (selected) {
+      const [x,y] = toScreen(vw,...toMap(a.frame,selected.pos[0],selected.pos[2]));
+      drawCheckpoint(g,x,y,true,8,true);
     }
     // the player, over everything
     const [pu, pv] = toMap(a.frame, live.pos[0], live.pos[2]);
@@ -103,7 +118,7 @@ export default function MapView({ art, season, discovered, checkpoints }: {
       v.k = fitK(); v.cu = (art.playBox[0] + art.playBox[2]) / 2; v.cv = (art.playBox[1] + art.playBox[3]) / 2;
     }
     redraw();
-  }, [art, season, discovered, checkpoints, hot, fitK, redraw]);
+  }, [art, season, stops, hot, fitK, redraw]);
 
   const zoomAt = useCallback((f: number, x?: number, y?: number) => {
     const v = view.current;
@@ -182,24 +197,17 @@ export default function MapView({ art, season, discovered, checkpoints }: {
     return () => { (document.activeElement as HTMLElement | null)?.blur?.(); };
   }, []);
 
-  const travel = (id: string) => commands.send({ type: 'travel', checkpoint: id });
+  const travel = (id: string) => commands.send({ type: 'station', id: Number(id), end });
   const close = () => commands.send({ type: 'map', open: false });
   const meOnMap = () => { const a = props.current.art; if (!a) return; const [u, v] = toMap(a.frame, live.pos[0], live.pos[2]); centre(u, v); };
-  const [best] = useState(personalBest);
-  const byId = Object.fromEntries(checkpoints.map((c) => [c.id, c]));
   const winter = season === 'winter';
-  const pr = live.pos;
-  const dist = (c?: Checkpoint) => (c ? Math.hypot(c.pos[0] - pr[0], c.pos[2] - pr[2]) : NaN);
   const fmtDist = (d: number) => (!Number.isFinite(d) ? '' : d < 950 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`);
 
   return (
     <div ref={root} className={styles.map} role="dialog" aria-modal="true" aria-label="Map and quick travel" tabIndex={-1} data-hud data-nodrag data-lenis-prevent>
       <div ref={wrap} className={styles.mapCanvas}>
         <canvas ref={canvas} aria-hidden />
-        {checkpoints.map((c) => {
-          const info = CHECKPOINTS.find((x) => x.id === c.id);
-          const found = discovered.includes(c.id);
-          return (
+        {stops.map((c) => (
             <button
               key={c.id}
               ref={(el) => { markers.current[c.id] = el; }}
@@ -210,29 +218,25 @@ export default function MapView({ art, season, discovered, checkpoints }: {
               onMouseLeave={() => setHot((h) => (h === c.id ? null : h))}
               onFocus={() => setHot(c.id)}
               onBlur={() => setHot((h) => (h === c.id ? null : h))}
-              aria-label={`Travel to ${c.name}${found ? '' : ' (not yet discovered)'}`}
+              aria-label={`Travel to ${c.name} ${end} · ${c.blurb}`}
             >
-              <span className={styles.markerName}>{c.name}</span>
-              <span className={styles.markerTip} aria-hidden>
-                <span className={styles.markerPlace}>{info?.place}</span>
-                <span>{c.blurb}</span>
-                <span className={styles.markerGo}>{found ? 'Travel here →' : 'Undiscovered · travel here →'}</span>
-              </span>
+              {hot === c.id && <span className={styles.markerName}>{c.name}</span>}
             </button>
-          );
-        })}
+        ))}
         {!art && <p className={styles.mapWait}>Drawing the map…</p>}
       </div>
 
       <aside className={styles.mapSide}>
         <p className={styles.kicker}><span className={styles.dash} aria-hidden />Map · Zermatt</p>
         <h2 className={styles.mapTitle}>Quick travel</h2>
-        <p className={styles.mapHint}>Choose a section to read it at its mountain stop.</p>
-        <ol className={styles.mapList}>
-          {CHECKPOINTS.map((info) => {
-            const c = byId[info.id];
-            if (!c) return null;
-            const found = discovered.includes(info.id);
+        <p className={styles.mapHint}>Choose a lift base to board with F or start at the top.</p>
+        <div className={styles.liftEnds}>
+          {(['bottom','top'] as const).map(e => <button key={e} aria-pressed={end === e} onClick={() => setEnd(e)}>
+            {e === 'bottom' ? 'Lift bases' : 'Lift tops'}
+          </button>)}
+        </div>
+        <ol key={end} className={styles.mapList}>
+          {stops.map(info => {
             return (
               <li key={info.id}>
                 <button
@@ -244,17 +248,16 @@ export default function MapView({ art, season, discovered, checkpoints }: {
                   onFocus={() => setHot(info.id)}
                   onBlur={() => setHot((h) => (h === info.id ? null : h))}
                 >
-                  <span className={`${styles.diamond} ${found ? styles.diamondOn : ''}`} aria-hidden />
-                  <span className={styles.itemName}>{info.section}</span>
-                  <span className={styles.itemMeta}>{fmtDist(dist(c))}</span>
-                  <span className={styles.itemBlurb}>{info.name}{info.id === 'schwarzsee' && best && ' · ⚑ ' + timeLabel(best.time)}</span>
+                  <span className={`${styles.diamond} ${styles.diamondOn}`} aria-hidden />
+                  <span className={styles.itemName}>{info.name}</span>
+                  <span className={styles.itemMeta}>{fmtDist(info.distance)}</span>
+                  <span className={styles.itemBlurb}>{info.blurb}</span>
                 </button>
               </li>
             );
           })}
         </ol>
-        <button className={styles.chip} onClick={() => commands.send({ type: 'station' })}>Kumme gondola · Tuftern ↗</button>
-        <p className={styles.mapCount}>{discovered.length} of {checkpoints.length} discovered</p>
+        <p className={styles.mapCount}>{art ? stops.length + ' open · nearest first' : 'Loading lifts…'}</p>
       </aside>
 
       <div className={styles.mapTools}>
@@ -279,8 +282,7 @@ export default function MapView({ art, season, discovered, checkpoints }: {
         <span className={styles.scale}><span ref={scaleBar} className={styles.scaleBar} /><span ref={scaleText}>1 km</span></span>
         <ul className={styles.legend}>
           <li><i className={styles.lgPlayer} />You</li>
-          <li><i className={`${styles.diamond} ${styles.diamondOn}`} />Discovered</li>
-          <li><i className={styles.diamond} />Not yet</li>
+          <li><i className={`${styles.diamond} ${styles.diamondOn}`} />Open lift</li>
           {winter ? (
             <>
               <li><i className={styles.lgLine} style={{ background: pisteStyle('easy').c }} />Easy piste</li>

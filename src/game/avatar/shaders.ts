@@ -27,6 +27,11 @@ void main(){
   #endif
   vec3 transformed = position;
   #include <skinning_vertex>
+  #ifdef USE_INSTANCING
+  transformed = (instanceMatrix * vec4(transformed, 1.0)).xyz;
+  objectNormal = mat3(instanceMatrix) * objectNormal;
+  sn = mat3(instanceMatrix) * sn;
+  #endif
   vec4 mv = modelViewMatrix * vec4(transformed, 1.0);
   vN = mat3(modelMatrix) * objectNormal;
   vViewN = normalMatrix * sn;

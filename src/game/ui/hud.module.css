@@ -864,3 +864,23 @@
   line-height: 1.5;
   letter-spacing: .04em;
 }
+
+.liftEnds {
+  display: flex;
+  margin-top: 12px;
+  border: 1px solid var(--hair);
+}
+.liftEnds button {
+  flex: 1;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 9px 0;
+  font: inherit;
+  text-transform: uppercase;
+  color: inherit;
+}
+.liftEnds button[aria-pressed=true] {
+  color: var(--paper);
+  background: var(--ink);
+}

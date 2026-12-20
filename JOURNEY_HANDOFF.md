@@ -225,3 +225,10 @@ Winter launch now aims along Hörnli. Tested four headings on real terrain. At -
 - Tuned edge grip and absorption over small rolls, shortened camera look-ahead at low speed and compensated for vertical lag. The route and bearings are visual guidance only. No automatic steering in production.
 - Manual desktop production run at 1100 × 720 went through freefall, redeployment, automatic ski contact at about 95 km/h and linked turns by Hirli to the Hörnli piste cue. The full 6.35 km ski leg into Zermatt was simulated using the actual terrain, obstacles, player and chase camera. No crash or reset. Camera framing threshold violations fell from 111 frames to zero. All 44 tests, type checks, targeted lint and production build passed.
 - Next manual check is the lower section through Furi and Blatten into town with keyboard steering. Review the flat approach to Hirli with first-time players. Keep steering in the regression test only. Usage remaining at handoff was 62% five-hour and 78% weekly.
+
+### Lower mountain and lift travel
+
+- The approach to Hirli rises about 22 m. Skating now carries across mellow rises and snow drag tapers on flats. The 60 Hz replay tests minimum speeds on the Hirli rise and the Zermatt runout. Hold W across each. S still matters at the Furi bend.
+- M shows open lift bases or tops sorted by distance, with the selected cable highlighted. Travel uses lift IDs and keeps F on the chosen line at shared bases. Top starts wait for W on winter skis where allowed. Portfolio pages remain available at their physical locations and through the tour.
+- Explore uses instanced ride geometry and the game cable paths. Tour symbols stay in the tour. Return strands have their own cable. Traffic is limited to nearby open lines. No scripted steering in the game.
+- Station checks cover both seasons with real building footprints, trees and water. All 45 tests passed. Browser playtest notes follow separately.

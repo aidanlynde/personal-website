@@ -172,7 +172,7 @@ test('fly Hörnli, then carve to the Zermatt checkpoint without a crash or reset
     const error = Math.atan2(tx-x,z-tz) - s.yaw;
     const turn = Math.atan2(Math.sin(error), Math.cos(error)) * Math.max(1.6, s.speed/5);
     const input: InputState = {
-      move: [flying ? 0 : Math.max(-1,Math.min(1,turn)), flying || z < -5500 || s.speed < 15 ? 1 : 0],
+      move: [flying ? 0 : Math.max(-1,Math.min(1,turn)), flying || z < -5500 || s.speed < 20 ? 1 : 0],
       boost: flying, brake: s.speed > 14 && z > -5500 && z < -5200,
       interact: false, switchActivity: false, jump: false, back: false, reset: false,
       map: false, look: [0,0], source: 'gamepad',
@@ -182,6 +182,8 @@ test('fly Hörnli, then carve to the Zermatt checkpoint without a crash or reset
     assert.equal(s.pose.crash, 0, 'impact at ' + s.pos);
     assert.equal(s.spawns, start);
     if (s.activity !== 'ski') continue;
+    if (z > -8750 && z < -8200) assert.ok(s.speed > 18, 'lost speed on the Hirli rise');
+    if (z > -4000 && z < -3500) assert.ok(s.speed > 16, 'stalled on the runout into town');
     metres += s.speed/60;
     const delta = s.pos.map((v,j) => v + (j === 1 ? 1 : 0) - view.pos[j]);
     const dot = delta.reduce((sum,v,j) => sum + v*view.dir[j], 0);

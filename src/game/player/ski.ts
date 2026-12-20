@@ -69,14 +69,19 @@ export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
     vf += (-G * along / L2) * h;
     // A skate push must overcome static drag on flat snow, including the hut apron.
     if (skate && k.brake < 0.3 && vf > -0.5) {
-      const push = (tuck ? 9 : 7.2) * clamp(1 - Math.max(0, vf) / (tuck ? 32 : 24), 0, 1);
+      // Longer pole strokes on flats and short rises. Fade out on steeper
+      // descents where gravity already supplies the speed.
+      const glide = smooth(-.22, -.04, along);
+      const push = (tuck ? 9 : 7.2) * clamp(1 - Math.max(0, vf) / ((tuck ? 32 : 24) + glide * 6), 0, 1);
       const grade = 1 - smooth(0.2, 0.65, along);
       vf += (push + mu * G * cn * clamp(1 - Math.abs(vf) / 10, 0, 1)) * grade * h;
       k.phase += h * 2 * Math.PI * 1.1 * (1 - smooth(4, 10, sp));
     }
-    const kd = (tuck ? DRAG_TUCK : DRAG) + powder * (tuck ? .65 : 1);
+    // Carry momentum over rolling snow, including between skate pushes.
+    const carry = (1 - smooth(.07, .28, Math.abs(along))) * (1 - smooth(.045, .1, mu));
+    const kd = ((tuck ? DRAG_TUCK : DRAG) + powder * (tuck ? .65 : 1)) * (1 - .48 * carry);
     const plough = k.brake * (sp <= 1.2 ? 5 : 3);
-    const loss = (mu * G * cn + kd * vf * vf + plough + k.brake * Math.abs(vf) * .5) * h;
+    const loss = (mu * G * cn * (1 - .35 * carry) + kd * vf * vf + plough + k.brake * Math.abs(vf) * .5) * h;
     vf = Math.abs(vf) <= loss ? 0 : vf - Math.sign(vf) * loss;
     // across: side-slope gravity against the edges
     // (the angle is the motion's, before the side-slope pull: standing across a slope, the edges hold)

@@ -44,7 +44,8 @@ function useMapArt() {
     ensureMapArt()?.then((a) => { if (alive) setArt(a); }, () => {});
     return () => { alive = false; };
   }, [ctx]);
-  return { art, ctx };
+  const ready = useSyncExternalStore(mapContext.subscribe, () => !!mapContext.get()?.trails(), () => false);
+  return { art, ready };
 }
 
 /** blur a button after a mouse click, so Space and Enter go back to the game instead of pressing it again */
@@ -63,10 +64,10 @@ function Hud() {
   const run = useGame(s => s.run);
   const card = useGame((s) => s.card);
   const mapOpen = useGame((s) => s.mapOpen);
-  const discovered = useGame((s) => s.discovered);
+
   const season = useSeason();
-  const { art, ctx } = useMapArt();
-  const checkpoints = ctx?.checkpoints ?? [];
+  const { art, ready } = useMapArt();
+
   const help = useGame(s => s.helpOpen);
   const busy = useGame(s => s.mode !== 'explore' || s.traveling);
   const nearby = useGame(s => s.nearby);
@@ -178,7 +179,7 @@ function Hud() {
   if (busy) return null;
   if (card) return <div className={styles.hud}><GameCard summer={season === 'summer'} id={card} /></div>;
   if (mapOpen) return <div className={styles.hud}>
-    <MapView art={art} season={season} discovered={discovered} checkpoints={checkpoints} />
+    <MapView art={ready ? art : null} season={season} />
   </div>;
   if (help) return <div className={styles.hud}>
     <Controls activity={activity} season={season} onClose={closeHelp} />
@@ -196,7 +197,7 @@ function Hud() {
       </div>
 
       <div className={styles.right} data-hud data-nodrag>
-        {activity !== 'glide' && <Minimap shore={shore} art={art} season={season} discovered={discovered} checkpoints={checkpoints} onOpen={openMap} />}
+        {activity !== 'glide' && <Minimap shore={shore} art={art} season={season} onOpen={openMap} />}
         {shore && <div className={styles.walk}>
           {reached ? <button type="button" className={styles.chip} onClick={() => commands.send({ type: 'travel', checkpoint: 'zermatt' })}>
             ✓ Shore · Projects →
@@ -212,7 +213,7 @@ function Hud() {
           <span className={styles.speed} aria-label="Speed">
             <span ref={speed}>0</span><span className={styles.unit}> km/h</span>
           </span>
-          <button type="button" className={styles.chip} onClick={(e) => { release(e); openMap(); }}>Sections & map <kbd>M</kbd></button>
+          <button type="button" className={styles.chip} onClick={(e) => { release(e); openMap(); }}>Lift map <kbd>M</kbd></button>
         </div>
       </div>
 

@@ -1,4 +1,5 @@
 // Explore landmarks and lift cables. Route ink belongs on the map.
+import { LiftTraffic } from './LiftTraffic';
 import { PADS, PARK, rise } from '../jumps';
 import * as THREE from 'three';
 import type { Checkpoint, GameData, Obstacles, Season, Vec3 } from '../types';
@@ -232,6 +233,7 @@ export class TrailsLayer {
   readonly object = new THREE.Group();
   private ribbonMat: THREE.ShaderMaterial;
   private markMat: THREE.ShaderMaterial;
+  private traffic?: LiftTraffic;
   private cables: Ribbons;
   private kickers?: THREE.InstancedMesh;
   private drapeKickers(ground: HeightFn) {
@@ -277,6 +279,8 @@ export class TrailsLayer {
       const up = l.type === 't-bar' || l.type === 'drag_lift' ? (l.osmType === 'magic_carpet' ? 0.6 : 5) : l.type === 'funicular' ? 0.5 : 0;
       this.cables.add(l.line.map((p) => [p[0], p[1] + up, p[2]]), 6);
     }
+    this.traffic = new LiftTraffic(this.markMat.uniforms.uSun.value, data.lifts, line => this.cables.add(line, 6));
+    this.object.add(this.traffic.group);
     const fix = (x: number, z: number, r: number): [number, number] => { const o = obstacles?.resolve(x, z, r); return o ? [o.x, o.z] : [x, z]; };
 
     // lift signs, one per station (several lifts share most of them); ink while something there runs this season
@@ -370,9 +374,10 @@ export class TrailsLayer {
     for (const m of this.markers) { m.drape(ground); this.object.add(m.mesh); }
   }
 
-  update(dt: number, time: number, season: Season, visible: boolean, fade: number, x: number, z: number, ground: HeightFn, discovered: string[]) {
+  update(dt: number, time: number, season: Season, visible: boolean, fade: number, x: number, z: number, ground: HeightFn, discovered: string[], riding = false) {
     this.object.visible = visible && this.built;
     if (!this.object.visible) return;
+    this.traffic?.update(time, season, x, z, riding);
     const winter = season === 'winter';
     this.ribbonMat.uniforms.uFade.value = fade;
     this.markMat.uniforms.uWinter.value = winter ? 1 : 0;
@@ -388,6 +393,7 @@ export class TrailsLayer {
 
   dispose() {
     this.kickers?.geometry.dispose();
+    this.traffic?.dispose();
     this.cables.dispose();
     for (const m of this.markers) m.dispose();
     this.ribbonMat.dispose(); this.markMat.dispose();

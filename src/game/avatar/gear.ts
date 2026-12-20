@@ -279,7 +279,7 @@ function cabin(b: Builder, w: number, d: number, h: number, waist: number, posts
   b.add(xform(box(w * 0.7, 0.14, d * 0.7, K.PAPER, 0.6), M(0, h + 0.07, 0)), 0, O);
 }
 
-function carGeometry(k: CarKind, hang: number): THREE.BufferGeometry {
+export function carGeometry(k: CarKind, hang: number): THREE.BufferGeometry {
   const b = new Builder(), O = new THREE.Vector3();
   if (k === 'gondola') {
     cabin(b, 1.5, 1.5, 1.95, 0.85, 1);

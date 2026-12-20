@@ -1,13 +1,13 @@
 'use client';
 // The minimap, top right: heading-up (the camera's view points up), the player in the middle a little below
-// centre so more of the way ahead shows, checkpoints (and pointers at the rim for ones out of view), a north tick.
+// centre so more of the way ahead shows, open lift bases, a north tick.
 // It reads `live` in its own requestAnimationFrame and only redraws when something moved: no React render per frame.
 import { useEffect, useRef } from 'react';
 import { HORNLI } from '../hornli';
 import { JUMPS } from '../jumps';
 import { SHORE } from '../lakeshore';
 import { live } from '../store';
-import type { Activity, Checkpoint, Season } from '../types';
+import type { Activity, Season } from '../types';
 import { bearingOf, drawCheckpoint, drawMap, drawPlayer, INK, mono, toMap, toScreen, type MapArt, type View } from './mapArt';
 import styles from './hud.module.css';
 
@@ -15,15 +15,15 @@ const SIZE = 196;
 /** metres across the minimap, by activity (it eases between them) */
 const SPAN: Record<Activity, number> = { foot: 950, bike: 1500, ski: 1600, glide: 3000, climb: 800, lift: 2400 };
 
-export default function Minimap({ art, season, discovered, shore, checkpoints, onOpen }: {
+export default function Minimap({ art, season, shore, onOpen }: {
 
-  shore: boolean; art: MapArt | null; season: Season; discovered: string[]; checkpoints: Checkpoint[]; onOpen: () => void;
+  shore: boolean; art: MapArt | null; season: Season; onOpen: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const props = useRef({ art, season, discovered, shore, checkpoints });
-  props.current = { art, season, discovered, shore, checkpoints };
+  const props = useRef({ art, season, shore });
+  props.current = { art, season, shore };
   const dirty = useRef(true);
-  useEffect(() => { dirty.current = true; }, [art, season, discovered, shore, checkpoints]);
+  useEffect(() => { dirty.current = true; }, [art, season, shore]);
 
   useEffect(() => {
     const cv = canvas.current!;
@@ -38,7 +38,7 @@ export default function Minimap({ art, season, discovered, shore, checkpoints, o
       if (!dirty.current && now - lastDraw < 1000 / 24) return;
       const elapsed = Math.min(0.15, (now - lastDraw) / 1000);
       lastDraw = now;
-      const { art: a, season: s, discovered: found, checkpoints: cps } = props.current;
+      const { art: a, season: s } = props.current;
       if (!a) {
         if (last === 'empty') return;
         last = 'empty';
@@ -69,20 +69,11 @@ export default function Minimap({ art, season, discovered, shore, checkpoints, o
         g.strokeStyle = '#12607b'; g.lineWidth = 2.5; g.stroke();
         g.restore();
       }
-      // checkpoints, and a pointer on the rim toward each one out of view
-      if (!nearby) for (const c of cps) {
-        const [cu, cv2] = toMap(a.frame, c.pos[0], c.pos[2]);
-        const [x, y] = toScreen(vw, cu, cv2), got = found.includes(c.id);
-        const m = 10;
-        if (x > m && y > m && x < SIZE - m && y < SIZE - m) { drawCheckpoint(g, x, y, got, 4.5); continue; }
-        if (descent && c.id !== 'zermatt') continue;
-        const dx = x - vw.ox, dy = y - vw.oy;
-        const t = Math.min(Math.abs((dx > 0 ? SIZE - 7 - vw.ox : 7 - vw.ox) / (dx || 1e-6)), Math.abs((dy > 0 ? SIZE - 7 - vw.oy : 7 - vw.oy) / (dy || 1e-6)));
-        const ex = vw.ox + dx * t, ey = vw.oy + dy * t, an = Math.atan2(dy, dx);
-        g.save(); g.translate(ex, ey); g.rotate(an);
-        g.beginPath(); g.moveTo(4, 0); g.lineTo(-3, -3.5); g.lineTo(-3, 3.5); g.closePath();
-        g.fillStyle = got ? INK.ink : INK.paper; g.strokeStyle = INK.ink; g.lineWidth = 1.2; g.fill(); g.stroke();
-        g.restore();
+      if (!nearby) for (const lift of a.lifts) {
+        if (!lift.seasons.includes(s)) continue;
+        const [lx,,lz] = lift.bottom.pos;
+        const [x,y] = toScreen(vw, ...toMap(a.frame,lx,lz));
+        if (x > 6 && y > 6 && x < SIZE-6 && y < SIZE-6) drawCheckpoint(g,x,y,true,4);
       }
       if (props.current.shore) {
         const [x, y] = toScreen(vw, ...toMap(a.frame, SHORE.x, SHORE.z));

@@ -151,6 +151,7 @@ export type MapArt = {
   feats: Features;
   /** the play area's outline and bounding box in map metres */
   play: [number, number][]; playBox: BBox;
+  lifts: GameData['lifts'];
   hasGame: boolean;
 };
 
@@ -302,7 +303,7 @@ async function buildArt(ctx: MapContext): Promise<MapArt> {
     cv.getContext('2d')!.putImageData(out[s], 0, 0);
     relief[s] = cv;
   }
-  return { frame: f, u0, v0, mpp: MPP, w, h, relief, feats: features(ctx, f, game), play, playBox, hasGame: !!game };
+  return { frame: f, u0, v0, mpp: MPP, w, h, relief, feats: features(ctx, f, game), play, playBox, lifts: game?.lifts ?? [], hasGame: !!game };
 }
 
 async function loadGame(ctx: MapContext): Promise<GameData | null> {

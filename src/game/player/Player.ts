@@ -39,6 +39,7 @@ export class Player {
   private crash = 0;
   private fromWing = false;
   private after: 'respawn' | 'ski' | 'stand' = 'stand';
+  preferredLift: number | null = null;
   private ride: LiftRide | null = null;
   private rideWith: Activity = 'foot';
   private climb: ClimbRail | null = null;
@@ -61,6 +62,7 @@ export class Player {
   /** Put the player on the ground at (x, z), facing yaw, on foot (or in the given sport if it is allowed there). */
   spawn(pos: Vec3, yaw: number, w: World3, activity: Activity = 'foot') {
     this.fromWing = false;
+    this.preferredLift = null;
     this.place(pos, yaw, w);
     this.planted = activity === 'foot' ? 'foot' : null;
     this.tricks = new Tricks();
@@ -68,7 +70,10 @@ export class Player {
     this.ride = null; this.climb = null; this.wing = null; this.crash = 0; this.fold = 0; this.acc = 0;
     this.state.activity = 'foot';
     this.look(w);
-    if ((activity === 'bike' || activity === 'ski') && this.allowed(activity, w)) this.become(activity);
+    if ((activity === 'bike' || activity === 'ski') && this.allowed(activity, w)) {
+      this.become(activity);
+      if (activity === 'ski') this.planted = 'ski';
+    }
     this.home = { pos: [...this.k.pos] as Vec3, yaw };
     this.safe.clear();
     this.safe.push(this.k.pos, yaw, this.t, true);
@@ -246,6 +251,7 @@ export class Player {
 
   private startLift(lift: Lift, end: 'bottom' | 'top', w: World3) {
     this.rideWith = this.state.activity;
+    this.preferredLift = null;
     this.ride = new LiftRide(lift, end, w.ground);
     this.climb = null; this.wing = null;
     this.state.activity = 'lift';
@@ -416,7 +422,9 @@ export class Player {
     const free = (act === 'foot' || act === 'bike' || act === 'ski') && k.grounded && this.crash <= 0;
     const acts: Action[] = [];
     if (tr && free) {
-      for (const st of tr.stationsNear(x, z, 30)) {
+      const stations = tr.stationsNear(x, z, 30);
+      if (!stations.some(st => st.lift.id === this.preferredLift)) this.preferredLift = null;
+      for (const st of stations) {
         const l = st.lift;
         if (!canRide(l, st.end, w.season)) continue;
         // several lifts share a station (Furi): prefer the one whose line leaves the way you face
@@ -424,7 +432,7 @@ export class Player {
         const face = Math.cos(wrap(yawOf([b[0] - a[0], 0, b[2] - a[2]]) - k.yaw));
         const dest = st.end === 'bottom' ? l.top : l.bottom;
         const label = `Ride ${l.name}${dest.name && dest.name !== l.name ? ` to ${dest.name}` : st.end === 'bottom' ? ' up' : ' down'}`;
-        acts.push({ kind: 'lift', dist: st.dist - 8 * face, prompt: { key: 'F', label }, run: () => this.startLift(l, st.end, w) });
+        acts.push({ kind: 'lift', dist: l.id === this.preferredLift ? -50 : st.dist - 8 * face, prompt: { key: 'F', label }, run: () => this.startLift(l, st.end, w) });
       }
       const to = tr.takeoffNear(x, z, 40);
       if (to) acts.push({ kind: 'glide', dist: Math.hypot(to.pos[0] - x, to.pos[2] - z), prompt: { key: 'F', label: 'Launch paraglider' }, run: () => this.startGlide(to.yaw, w) });

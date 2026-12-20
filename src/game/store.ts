@@ -65,7 +65,7 @@ export type Command =
   | { type: 'leave'; chapter?: string }
   | { type: 'read' }
   | { type: 'help'; open: boolean }
-  | { type: 'station' }
+  | { type: 'station'; id: number; end: 'bottom' | 'top' }
   | { type: 'travel'; checkpoint: string }
   | { type: 'activity'; activity: Activity }
   | { type: 'closeCard' }
@@ -104,6 +104,7 @@ let mapCtx: MapContext | null = null;
 const mapListeners = new Set<Listener>();
 export const mapContext = {
   get: () => mapCtx,
+  trailsReady() { mapListeners.forEach(l => l()); },
   set(c: MapContext | null) { mapCtx = c; mapListeners.forEach((l) => l()); },
   subscribe(l: Listener) { mapListeners.add(l); return () => { mapListeners.delete(l); }; },
 };
