@@ -4,6 +4,8 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { LINES, PARK, rampHeight, type Lip } from '../src/game/jumps';
+import { HORNLI, SUMMIT_YAW } from '../src/game/hornli';
+import { ChaseCamera } from '../src/game/camera';
 import { Player } from '../src/game/player/Player';
 import { TrailIndex } from '../src/game/trails/TrailIndex';
 import { Buildings } from '../src/game/trails/geom';
@@ -15,14 +17,14 @@ const read = (file: string) => JSON.parse(readFileSync(root + file + '.json', 'u
 
 // Decode only the 4 m chunks around these lines. The apron and triangle diagonal
 // match PlayTerrain.heightAt. These runs are far from the play boundary blend.
-async function terrain(summit = false): Promise<Ground> {
+async function terrain(summit: boolean | 'zermatt' = false): Promise<Ground> {
   const { rect, chunk, cell, heights, exists } = read('play/index');
   const tiles = new Map<string, Buffer>();
   const key = (x: number, z: number) =>
     Math.floor((x - rect.minX) / chunk) + '_' + Math.floor((z - rect.minZ) / chunk);
   const keys = new Set<string>();
   if (summit) {
-    for (let i = 8; i < 17; i++) for (let j = 0; j < 10; j++) {
+    for (let i = 8; i < 17; i++) for (let j = 0; j < (summit === 'zermatt' ? 23 : 10); j++) {
       if (exists[j][i] === '1') keys.add(i + '_' + j);
     }
   } else for (const line of LINES) {
@@ -145,4 +147,46 @@ test('summit wing dives reach playable snow on the real Matterhorn', async () =>
       switchActivity: false, back: false, reset: true, map: false, source: 'keyboard' }, world);
     assert.ok(Math.hypot(landing[0] - p.state.pos[0], landing[1] - p.state.pos[2]) < 60, label + ' reset should stay local');
   }
+});
+
+// Test-only steering. The game itself only displays bearings on the HUD.
+test('fly Hörnli, then carve to the Zermatt checkpoint without a crash or reset', async () => {
+  const ground = await terrain('zermatt');
+  const data: GameData = read('game');
+  const buildings = new Buildings(read('osm').buildings, ground.groundAt);
+  const trails = new TrailIndex(data, { buildings, groundAt: ground.groundAt });
+  const obstacles = new WorldObstacles(data, buildings, read('route').trees);
+  obstacles.season = 'winter';
+  const w: World3 = { ground, trails, obstacles, season: 'winter', time: 0 };
+  const p = new Player(), camera = new ChaseCamera();
+  p.spawn([2498, 0, -11568], 0, w);
+  p.launchSummit(w, SUMMIT_YAW);
+  const s = p.state, start = s.spawns;
+  camera.snap(s, ground);
+  let leg = 1, metres = 0;
+  for (let frame = 0; frame < 450*60; frame++) {
+    const [x,,z] = s.pos, [tx,tz] = HORNLI[leg];
+    const flying = s.activity === 'glide';
+    const radius = z > -3900 ? 7 : z > -5500 ? 12 : 45;
+    if (!flying && Math.hypot(tx-x,tz-z) < radius && ++leg === HORNLI.length) break;
+    const error = Math.atan2(tx-x,z-tz) - s.yaw;
+    const turn = Math.atan2(Math.sin(error), Math.cos(error)) * Math.max(1.6, s.speed/5);
+    const input: InputState = {
+      move: [flying ? 0 : Math.max(-1,Math.min(1,turn)), flying || z < -5500 || s.speed < 15 ? 1 : 0],
+      boost: flying, brake: s.speed > 14 && z > -5500 && z < -5200,
+      interact: false, switchActivity: false, jump: false, back: false, reset: false,
+      map: false, look: [0,0], source: 'gamepad',
+    };
+    p.update(1/60, input, w);
+    const view = camera.update(1/60, s, input, ground);
+    assert.equal(s.pose.crash, 0, 'impact at ' + s.pos);
+    assert.equal(s.spawns, start);
+    if (s.activity !== 'ski') continue;
+    metres += s.speed/60;
+    const delta = s.pos.map((v,j) => v + (j === 1 ? 1 : 0) - view.pos[j]);
+    const dot = delta.reduce((sum,v,j) => sum + v*view.dir[j], 0);
+    assert.ok(dot / Math.hypot(...delta) > Math.cos(view.fovY*.4), 'skier out of frame at ' + s.pos);
+  }
+  assert.ok(metres > 6000);
+  assert.ok(Math.hypot(s.pos[0]-2819, s.pos[2]+3208) < 80, 'missed town at ' + s.pos);
 });

@@ -12,6 +12,7 @@ import { commands, gameStore, live, mapContext, useGame } from '../store';
 import { SKI_EQUIP_HEIGHT, type Activity } from '../types';
 import Controls from './Controls';
 import RunHud from './RunHud';
+import { descentLabel } from '../hornli';
 import { SHORE, shoreDistance } from '../lakeshore';
 import { CHECKPOINTS } from '../checkpoints';
 import GameCard from './GameCard';
@@ -77,6 +78,7 @@ function Hud() {
   const hint = useRef<HTMLDivElement>(null);
   const descent = useRef<HTMLSpanElement>(null);
   const clearance = useRef<HTMLSpanElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
   const flight = useRef<HTMLSpanElement>(null);
   const speed = useRef<HTMLSpanElement>(null);
   useEffect(() => { (document.activeElement as HTMLElement | null)?.blur?.(); }, []);
@@ -127,22 +129,18 @@ function Hud() {
       const t = String(Math.round(Math.abs(live.speed) * 3.6));
       if (descent.current) {
         const [x,,z] = live.pos;
-        const flying = live.activity === 'glide';
-        const [name, tx, tz] = flying && z < -10100 ? ['Hörnli ridge', 2242, -9996] as const
-          : z < -8300 ? ['Hirli', 1981, -8153] as const
-          : z < -7610 ? ['Hörnli piste', 2331, -7512] as const
-          : z < -5350 ? ['Furi', 1792, -5255] as const
-          : z < -3960 ? ['Blatten', 2565, -3877] as const
-          : ['Zermatt', 2819, -3208] as const;
-        const bearing = Math.atan2(tx-x, z-tz) - live.camYaw;
-        const arrow = '↑↗→↘↓↙←↖'[(Math.round(bearing*4/Math.PI)+8)%8];
-        const label = Math.hypot(x-2819,z+3208) < 100 ? 'Zermatt'
-          : arrow + ' ' + name + ' · ' + Math.round(Math.hypot(tx-x,tz-z)) + ' m';
+        const label = descentLabel(x, z, live.camYaw, live.speed, live.activity === 'glide');
         if (descent.current.textContent !== label) descent.current.textContent = label;
       }
       if (clearance.current && live.activity === 'glide') {
         const m = Math.round(live.clearance);
-        const label = (live.diving && m < 100 ? 'F · Deploy now · ' : '') + m + ' m above ground';
+        const label = (live.diving && m < 100 && !tip.current ? 'F · Deploy now · ' : '') + m + ' m above ground';
+        if (tip.current) {
+          const text = live.diving ? (m < 180 ? 'F · Deploy now' : 'A/D · Steer in freefall')
+            : live.pos[2] < -10000 ? 'W + Shift · Dive along the ridge'
+            : m < 100 ? 'Aim downhill · Skis on touchdown' : 'W + Shift · Descend to Hirli';
+          if (tip.current.textContent !== text) tip.current.textContent = text;
+        }
         if (clearance.current.textContent !== label) clearance.current.textContent = label;
       }
       if (flight.current && live.activity === 'glide') {
@@ -206,8 +204,10 @@ function Hud() {
           <button type="button" aria-label="Hide shore walk" className={styles.chip} onClick={() => setHideWalk(true)}>×</button>
         </div>}
         {live.summitRun && season === 'winter' && (activity === 'glide' || activity === 'ski') &&
-          <span ref={descent} className={styles.clearance} />}
+          <span ref={descent} className={styles.descent} />}
         {activity === 'glide' && <span ref={clearance} className={styles.clearance} />}
+        {live.summitRun && season === 'winter' && activity === 'glide' &&
+          <span className={styles.flightTip} ref={tip} />}
         <div className={styles.under}>
           <span className={styles.speed} aria-label="Speed">
             <span ref={speed}>0</span><span className={styles.unit}> km/h</span>

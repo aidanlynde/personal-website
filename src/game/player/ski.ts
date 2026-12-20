@@ -21,9 +21,7 @@ const DRAG = 0.0032, DRAG_TUCK = 0.0016;
 /** lateral grip, in g, by the skis' angle to the travel: an edge holds, lets go past ~6 deg, full skid by 11 */
 function edgeGrip(a: number) {
   const d = a / DEG;
-  if (d < 4) return 1.3;
-  if (d < 7) return lerp(1.3, 0.2, (d - 4) / 3);
-  return lerp(0.2, 0.45, smooth(7, 11, d));
+  return lerp(1.3, .45, smooth(4, 15, d));
 }
 
 export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
@@ -49,9 +47,9 @@ export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
       omega = clamp(wrap(travel + k.stopSide * 1.35 - k.yaw) * 10, -6, 6);
     } else {
       k.stopSide = 0;
-      // carve: radius from the sidecut (15 m) and the edge angle, no tighter than ~1.22 g allows (1 g tucked)
+      // carve: radius from the sidecut (15 m) and the edge angle, no tighter than ~1.45 g allows (1.15 g tucked)
       const edge = Math.abs(k.steer) * 60 * DEG;
-      const R = Math.max(15 * Math.cos(edge) * (tuck ? 1.4 : 1), (sp * sp) / ((tuck ? 1 : 1.22) * G));
+      const R = Math.max(15 * Math.cos(edge) * (tuck ? 1.4 : 1), (sp * sp) / ((tuck ? 1.15 : 1.45) * G));
       const carve = (k.steer * sp) / R;
       // slow, you pivot the skis instead (a skid turn)
       const pivot = k.steer * 1.7 * clamp(1 - sp / 7, 0, 1);
@@ -84,7 +82,11 @@ export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
     // (the angle is the motion's, before the side-slope pull: standing across a slope, the edges hold)
     const ang = sp < 0.5 ? 0 : Math.atan2(Math.abs(vr), Math.abs(vf) + 1e-3);
     vr += (-G * (gx * r[0] + gz * r[2]) / L2) * h;
-    const cap = ((edgeGrip(ang) + 0.36 * k.brake) * G * cn + kd * vr * vr) * h;
+    // A loaded edge has to counter both centrifugal force and downhill
+    // pull on a traverse. Release it on brake, then bite again progressively.
+    const load = (1 - smooth(.05, .45, k.brake)) * (1 - smooth(15*DEG, 50*DEG, ang));
+    const grip = lerp(edgeGrip(ang) + .36*k.brake, 1.95, load);
+    const cap = (grip * G * Math.max(cn, .84) + kd * vr * vr) * h;
     vr = Math.abs(vr) <= cap ? 0 : vr - Math.sign(vr) * cap;
     k.vel[0] = vf * f[0] + vr * r[0];
     k.vel[2] = vf * f[2] + vr * r[2];
@@ -123,7 +125,9 @@ export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
   if (imp > 0) {
     // skis are symmetric: landing switch is fine, landing sideways is not
     const off = Math.abs(wrap(2 * (yawOf(k.vel) - k.yaw))) / 2;
-    if (imp > Math.max(9, cushion + 4.5) || (sp > 4 && off > 60 * DEG)) return 'crash';
+    // Allow a straight runout over steep rolls in the surveyed pistes.
+    const absorption = here.surf === 'piste' && off < 25*DEG ? 14 : 9;
+    if (imp > Math.max(absorption, cushion + 4.5) || (sp > 4 && off > 60 * DEG)) return 'crash';
     const keep = 1 - (cushion ? 0.008 : 0.025) * imp;
     k.vel[0] *= keep; k.vel[2] *= keep;
     k.squash = Math.max(k.squash, clamp(imp / 7, 0, 1));

@@ -3,6 +3,7 @@
 // centre so more of the way ahead shows, checkpoints (and pointers at the rim for ones out of view), a north tick.
 // It reads `live` in its own requestAnimationFrame and only redraws when something moved: no React render per frame.
 import { useEffect, useRef } from 'react';
+import { HORNLI } from '../hornli';
 import { JUMPS } from '../jumps';
 import { SHORE } from '../lakeshore';
 import { live } from '../store';
@@ -49,7 +50,8 @@ export default function Minimap({ art, season, discovered, shore, checkpoints, o
         return;
       }
       const nearby = JUMPS.some(j => Math.hypot(j.x-live.pos[0], j.z-live.pos[2]) < 130);
-      const want = SIZE / (nearby ? 185 : props.current.shore ? 210 : SPAN[live.activity] ?? 1200);
+      const descent = live.summitRun && s === 'winter' && live.activity === 'ski';
+      const want = SIZE / (descent ? (live.pos[2] < -5500 ? 520 : 310) : nearby ? 185 : props.current.shore ? 210 : SPAN[live.activity] ?? 1200);
       k = k ? k + (want - k) * (1 - Math.exp(-elapsed * 5)) : want;
       const [pu, pv] = toMap(a.frame, live.pos[0], live.pos[2]);
       const camB = bearingOf(a.frame, live.camYaw);
@@ -58,12 +60,22 @@ export default function Minimap({ art, season, discovered, shore, checkpoints, o
       last = key; dirty.current = false;
       const vw: View = { cu: pu, cv: pv, k, rot: -camB, ox: SIZE / 2, oy: SIZE * 0.58, w: SIZE, h: SIZE };
       drawMap(g, a, vw, { season: s, dpr });
+      if (descent) {
+        g.save();
+        g.beginPath();
+        for (const [x,z] of HORNLI) g.lineTo(...toScreen(vw, ...toMap(a.frame, x, z)));
+        g.lineJoin = 'round';
+        g.strokeStyle = INK.paper; g.lineWidth = 5; g.stroke();
+        g.strokeStyle = '#12607b'; g.lineWidth = 2.5; g.stroke();
+        g.restore();
+      }
       // checkpoints, and a pointer on the rim toward each one out of view
       if (!nearby) for (const c of cps) {
         const [cu, cv2] = toMap(a.frame, c.pos[0], c.pos[2]);
         const [x, y] = toScreen(vw, cu, cv2), got = found.includes(c.id);
         const m = 10;
         if (x > m && y > m && x < SIZE - m && y < SIZE - m) { drawCheckpoint(g, x, y, got, 4.5); continue; }
+        if (descent && c.id !== 'zermatt') continue;
         const dx = x - vw.ox, dy = y - vw.oy;
         const t = Math.min(Math.abs((dx > 0 ? SIZE - 7 - vw.ox : 7 - vw.ox) / (dx || 1e-6)), Math.abs((dy > 0 ? SIZE - 7 - vw.oy : 7 - vw.oy) / (dy || 1e-6)));
         const ex = vw.ox + dx * t, ey = vw.oy + dy * t, an = Math.atan2(dy, dx);

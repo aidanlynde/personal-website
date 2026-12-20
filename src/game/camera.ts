@@ -117,7 +117,9 @@ export class ChaseCamera {
   private want(p: PlayerState, g: Ground, snap: boolean): Want {
     const a = p.activity, arm = ARMS[a], pose = p.pose, sp = p.speed, v = p.vel;
     const travel = sp > 1.5 ? yawOf(v) : p.yaw;
-    const la = a === 'glide' ? 0.6 : 0.4;
+    // Limit the distance ahead on fast carves so the rider stays visible
+    // when the fall line drops sharply below the camera.
+    const la = a === 'glide' ? .6 : a === 'ski' ? Math.min(.32, 5.5/Math.max(1,sp)) : .4;
     // rides move fast along their rails: lead the pivot by the spring's lag so the camera keeps up
     const lag = a === 'lift' || a === 'climb' ? 0.12 : 0;
     const w: Want = {
@@ -142,7 +144,14 @@ export class ChaseCamera {
           const f = forward(p.yaw);
           const ahead = Math.max(0, v[0] * f[0] + v[2] * f[2]) * la;
           w.lead = [f[0] * ahead, w.lead[1], f[2] * ahead];
-        } else w.yaw = sp > 2 || pose.airborne ? travel : p.yaw;
+        } else {
+          const reversing = Math.cos(travel - p.yaw) < 0;
+          w.yaw = sp > (reversing ? 5 : 2) ? travel : p.yaw;
+          w.yawHalf = reversing ? .32 : .085;
+          // Predict the height change from the filtered ski pitch instead
+          // of reacting to each bump with the full vertical spring delay.
+          if (!pose.airborne) w.pivot[1] += clamp(Math.sin(pose.pitch)*sp*.06, -1, 1);
+        }
         // steep descents: pitch down to see the way ahead
         w.pitch += clamp(-pose.pitch, 0, 0.6) * 0.75;
         // Look down the slope through takeoff instead of pitching up with the jump.

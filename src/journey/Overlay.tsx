@@ -37,9 +37,7 @@ export function initialSeason(): Season {
 
 const { starts, gaps, max } = layout(CHAPTERS);
 
-function SeasonToggle() {
-  const [season, setSeason] = useState<Season>('winter');
-  useEffect(() => { setSeason(initialSeason()); }, []);
+function SeasonToggle({ season, setSeason }: { season: Season; setSeason: (s: Season) => void }) {
   const pick = (s: Season) => {
     setSeason(s);
     try { localStorage.setItem('journey-season', s); } catch { /* private mode */ }
@@ -58,6 +56,8 @@ function SeasonToggle() {
 
 export default function Overlay() {
   const desktop = useDesktop();
+  const [season, setSeason] = useState<Season>('winter');
+  useEffect(() => { setSeason(initialSeason()); }, []);
   const root = useRef<HTMLDivElement>(null);
   const hudNo = useRef<HTMLSpanElement>(null);
   const hudLabel = useRef<HTMLSpanElement>(null);
@@ -227,7 +227,7 @@ export default function Overlay() {
     <div ref={root} className={styles.overlay}>
       <div className={styles.hud}>
         <ExploreEntry />
-        <SeasonToggle />
+        <SeasonToggle season={season} setSeason={setSeason} />
         <span className={styles.hudLabel} data-tone="light" data-tour-only="collapse" aria-hidden>
           <span ref={hudNo} className={styles.no} />
           <span ref={hudLabel}>Stellisee</span>
@@ -289,7 +289,10 @@ export default function Overlay() {
             <p className={styles.meta}><span className={styles.chip}>09</span><span className={styles.chip}>Matterhorn · 4 478 m</span></p>
             <h2 className={styles.display} data-tone="light">Summit</h2>
           </div>
-          {desktop && <button className={styles.play} type="button" onClick={() => commands.send({ type: 'enter', fly: true })}>Play the game · Fly down ↗</button>}
+          {desktop && <button className={styles.play} type="button" onClick={() => commands.send({ type: 'enter', fly: true })}>
+            Play the game ↗
+            <span>{season === 'winter' ? 'Fly the Hörnli ridge · Ski to Zermatt' : 'Paraglide from the summit'}</span>
+          </button>}
           <SummitCards />
         </div>
       ))}

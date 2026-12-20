@@ -5,6 +5,7 @@
 import type { CamState } from '../journey/camera';
 import type { Assets } from '../journey/data';
 import type { World } from '../journey/world';
+import { SUMMIT_YAW } from './hornli';
 import { rampHeight } from './jumps';
 import { Run } from './downhill/Run';
 import { makeTrack } from './downhill/Track';
@@ -94,7 +95,7 @@ export class Game {
     if (live.summitRun) {
       this.destination = null;
       // Aim down Hörnli toward Hirli, allowing for lateral wind.
-      this.player.launchSummit(this.w3(time), this.season() === 'winter' ? -2.95 : null);
+      this.player.launchSummit(this.w3(time), this.season() === 'winter' ? SUMMIT_YAW : null);
     }
     this.camera.snap(this.player.state, this.ground);
     const distance = Math.hypot(tour.pos[0] - spawn.pos[0], tour.pos[2] - spawn.pos[2]);
@@ -129,7 +130,6 @@ export class Game {
   travel(id: string, time: number) {
     const c = this.checkpoints.find((x) => x.id === id);
     if (!c || this.mode !== 'explore') return;
-    live.summitRun = false;
     this.moveTo(this.openSpawn(c.spawn.pos, c.spawn.yaw), time, id);
   }
 
@@ -138,6 +138,7 @@ export class Game {
     this.playSettled = false;
     const from = this.last;
     this.avatar.resetCrash();
+    live.summitRun = false;
     this.player.spawn(sp.pos, sp.yaw, this.w3(time), 'foot');
     this.camera.snap(this.player.state, this.ground);
     if (from) {

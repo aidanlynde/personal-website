@@ -702,3 +702,11 @@ button.mpinOn {
   cursor: pointer;
 }
 .play:hover { background: #384e58; }
+.play span {
+  display: block;
+  font-size: 11px;
+  line-height: 1.35;
+  font-weight: 500;
+  margin-top: 5px;
+  text-transform: none;
+}

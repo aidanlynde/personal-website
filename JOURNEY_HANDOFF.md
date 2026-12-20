@@ -217,3 +217,11 @@ Open-world first. Removed jump selection, scoring, bests, L/T shortcuts and retr
 
 ### Priority · Hörnli ridge to Zermatt
 Winter launch now aims along Hörnli. Tested four headings on real terrain. At -2.95 radians both sustained Shift+W and a timed cut/redeploy reached skis without a crash. Summit-only HUD bearings point toward Hirli, Hörnli piste, Furi, Blatten and Zermatt. Ski contact absorbs small rolls. Next verify in browser and refine the actual skiing line all the way to town. Keep 3119 as original preview. 1% five-hour and 85% weekly left.
+
+### Hörnli to Zermatt · production playtest
+
+- Latest local preview is http://127.0.0.1:3123/journey. The existing desktop entry requires a fine pointer, hover and at least 520 CSS pixels of width. Widen the panel before launching. Winter → Contact ↓ → Play the game.
+- The summit invitation names the route. Use W + Shift along the ridge, F to cut and F again to reopen with room to spare. Land under the wing or press Q within 30 m. Follow the blue minimap line or choose your own turns with A/D. Carry speed with W across the flat by Hirli and brake with S before the tighter bends at Furi.
+- Tuned edge grip and absorption over small rolls, shortened camera look-ahead at low speed and compensated for vertical lag. The route and bearings are visual guidance only. No automatic steering in production.
+- Manual desktop production run at 1100 × 720 went through freefall, redeployment, automatic ski contact at about 95 km/h and linked turns by Hirli to the Hörnli piste cue. The full 6.35 km ski leg into Zermatt was simulated using the actual terrain, obstacles, player and chase camera. No crash or reset. Camera framing threshold violations fell from 111 frames to zero. All 44 tests, type checks, targeted lint and production build passed.
+- Next manual check is the lower section through Furi and Blatten into town with keyboard steering. Review the flat approach to Hirli with first-time players. Keep steering in the regression test only. Usage remaining at handoff was 62% five-hour and 78% weekly.

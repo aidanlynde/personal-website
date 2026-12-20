@@ -847,3 +847,20 @@
   color: var(--paper);
   font-variant-numeric: tabular-nums;
 }
+
+.descent {
+  display: block;
+  padding: 7px 9px;
+  background: #124d62;
+  color: #fffdf3;
+  letter-spacing: .06em;
+  font-weight: 600;
+}
+.flightTip {
+  display: block;
+  padding: 7px 9px;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.5;
+  letter-spacing: .04em;
+}
