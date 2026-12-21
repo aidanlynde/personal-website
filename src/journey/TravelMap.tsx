@@ -35,42 +35,32 @@ const Countries = memo(function Countries() {
   </Geographies> : null;
 });
 
-function Caption({ d }: { d: Destination | null }) {
-  return (
-    <div className={styles.mapCaption} aria-live="polite">
-      {d ? (
-        <>
-          <p className={styles.metaLabel}>{d.coordinates[1].toFixed(2)}° · {d.coordinates[0].toFixed(2)}°</p>
-          <p className={styles.mapPlace}>{d.name}</p>
-          <p className={styles.small}>{d.description}</p>
-        </>
-      ) : (
-        <p className={styles.small}>Select a pin to read about a place.</p>
-      )}
-    </div>
-  );
-}
-
 export default function TravelMap() {
   const [sel, setSel] = useState<Destination | null>(null);
+  const [failed, setFailed] = useState(false);
   const coarse = typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   return (
-    <div className={styles.mapGrid}>
+    <div className={styles.mapGrid} onKeyDown={e => { if (e.key === 'Escape' && sel) { e.stopPropagation(); setSel(null); } }}>
       <div className={styles.map}>
-        {TOKEN ? (
+        {TOKEN && !failed ? (
           <Map
-            initialViewState={{ latitude: 32, longitude: -20, zoom: 0.9 }}
+            initialViewState={{ bounds: [[-162, 10], [145, 60]], fitBoundsOptions: { padding: 24 } }}
+            minZoom={-2}
+            projection={{ name: 'mercator' }}
+            onClick={() => setSel(null)}
+            onError={e => {
+              if ('status' in e.error && (e.error.status === 401 || e.error.status === 403)) setFailed(true);
+            }}
             mapStyle="mapbox://styles/aidanlynde/cm23trh5i00do01p3fe7o6ocy"
             mapboxAccessToken={TOKEN}
             scrollZoom={false}
             cooperativeGestures={coarse}
-            attributionControl={false}
             style={{ width: '100%', height: '100%' }}
           >
             <NavigationControl position="top-right" showCompass={false} />
             {DESTINATIONS.map((d) => (
               <Marker key={d.name} longitude={d.coordinates[0]} latitude={d.coordinates[1]} anchor="center"
-                onClick={(e) => { e.originalEvent.stopPropagation(); setSel(d); }}>
+                onClick={(e) => { e.originalEvent.stopPropagation(); setSel(sel === d ? null : d); }}>
                 <button type="button" aria-label={d.name} className={`${styles.mpin} ${sel === d ? styles.mpinOn : ''}`} />
               </Marker>
             ))}
@@ -79,18 +69,26 @@ export default function TravelMap() {
           <ComposableMap projection="geoEqualEarth" projectionConfig={{ scale: 160 }} width={800} height={400} style={{ width: '100%', height: '100%' }}>
             <Countries />
             {DESTINATIONS.map((d) => (
-              <SvgMarker key={d.name} coordinates={d.coordinates} onClick={() => setSel(d)} style={{ cursor: 'pointer' } as React.CSSProperties}>
+              <SvgMarker key={d.name} coordinates={d.coordinates} onClick={() => setSel(sel === d ? null : d)} style={{ cursor: 'pointer' } as React.CSSProperties}>
                 <circle r={sel === d ? 7 : 4.5} className={sel === d ? styles.svgPinOn : styles.svgPin} />
                 <circle r={12} fill="transparent" aria-label={d.name} role="button" tabIndex={0}
                   onKeyDown={e => {
-                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(d); }
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(sel === d ? null : d); }
                   }} />
               </SvgMarker>
             ))}
           </ComposableMap>
         )}
       </div>
-      <Caption d={sel} />
+      {sel ? (
+        <aside className={styles.mapCaption} aria-live="polite">
+          <button type="button" aria-label="Close destination" onClick={() => setSel(null)}>×</button>
+          <p className={styles.mapPlace}>{sel.name}</p>
+          <p className={styles.small}>{sel.description}</p>
+        </aside>
+      ) : (
+        <h2 className={styles.mapLabel}>02 / Travel</h2>
+      )}
     </div>
   );
 }

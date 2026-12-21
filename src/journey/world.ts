@@ -20,7 +20,7 @@ export type Tier = 'high' | 'low';
 type Bucket = {
   x: number; z: number;
   feet: Map<THREE.ShaderMaterial, { bs: OsmBuilding[]; mesh: THREE.Mesh | null }>;
-  /** line segments: x0, z0, x1, z1, ink, lift, dash0, dash1 */
+  /** line segments: x0, z0, x1, z1, ink, lift */
   segs: number[];
   lines: THREE.LineSegments | null;
 };
@@ -242,7 +242,7 @@ export class World {
       this.addFootprints(osm.buildings.filter((b) => !inHorn(b)));
       this.pendingFoot = osm.buildings.filter(inHorn);
       const lm = lineMaterial(S);
-      const lines = new THREE.LineSegments(lineGeometry(osm, this.terrain, route.trail.points), lm);
+      const lines = new THREE.LineSegments(lineGeometry(osm, this.terrain), lm);
       lines.frustumCulled = false; lines.renderOrder = 7;
       this.scene.add(lines);
       this.lineMesh = lines;
@@ -446,22 +446,18 @@ export class World {
     for (const f of this.feet) this.cutFeet(f.bs, f.m, false);
     const osm = this.assets.osm;
     if (osm && this.lineMesh) {
-      // lines as short segments (so the drape follows 4 m relief), each in the bucket of its middle; the dash keeps
-      // its distance along the whole line. The same inks and lifts as osm.ts lineGeometry.
-      const add = (line: Vec3[], w: number, lift: number, dashed = false) => {
-        let d = 0;
+      // Subdivide mapped features to follow the 4 m relief.
+      const add = (line: Vec3[], w: number, lift: number) => {
         for (let i = 0; i < line.length - 1; i++) {
           const a = line[i], b = line[i + 1], l = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.ceil(l / 6));
           for (let k = 0; k < n; k++) {
             const x0 = a[0] + ((b[0] - a[0]) * k) / n, z0 = a[2] + ((b[2] - a[2]) * k) / n;
             const x1 = a[0] + ((b[0] - a[0]) * (k + 1)) / n, z1 = a[2] + ((b[2] - a[2]) * (k + 1)) / n;
-            this.bucket((x0 + x1) / 2, (z0 + z1) / 2).segs.push(x0, z0, x1, z1, w, lift, dashed ? d + (l * k) / n : -1, dashed ? d + (l * (k + 1)) / n : -1);
+            this.bucket((x0 + x1) / 2, (z0 + z1) / 2).segs.push(x0, z0, x1, z1, w, lift);
           }
-          d += l;
         }
       };
       for (const p of osm.paths) add(p, 0.35, 1.2);
-      add(this.assets.route.trail.points, 1, 1.6, true);
       for (const r of osm.rail) add(r.line, 0.75, 0.8);
       for (const r of osm.water.rivers) add(r.line, 0.6, 0.5);
     }
@@ -487,7 +483,7 @@ export class World {
     if (osm && old) {
       // the lifts (cables in the air, pylons) stay one mesh, on the new ground
       old.geometry.dispose();
-      old.geometry = lineGeometry({ ...osm, paths: [], rail: [], water: { ...osm.water, rivers: [] } }, this.terrain, []);
+      old.geometry = lineGeometry({ ...osm, paths: [], rail: [], water: { ...osm.water, rivers: [] } }, this.terrain);
       this.disposables.push(old.geometry);
     }
     this.scene.add(S.group);

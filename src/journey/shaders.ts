@@ -707,10 +707,10 @@ void main(){
 // Drawn with MAX blending: they only ever add key ink to the plates, and their geo output (-60000 depth, zero
 // normal) leaves the scene's geometry buffer as it is, so they get no outline of their own.
 export const LINE_VERT = /* glsl */ `
-in float aInk; in float aDash;
-out float vInk; out float vDash; out float vDepth; out float vY;
+in float aInk;
+out float vInk; out float vDepth; out float vY;
 void main(){
-  vInk = aInk; vDash = aDash;
+  vInk = aInk;
   vec4 w = modelMatrix * vec4(position, 1.0);
   vY = w.y;
   vec4 v = viewMatrix * w; vDepth = -v.z;
@@ -720,7 +720,7 @@ void main(){
 
 export const LINE_FRAG = /* glsl */ `
 precision highp float;
-in float vInk; in float vDash; in float vDepth; in float vY;
+in float vInk; in float vDepth; in float vY;
 uniform float uClip, uWinter;
 ${OUT}
 void main(){
@@ -729,8 +729,7 @@ void main(){
   // footpaths fade with distance and go under the snow in winter; cables and rails carry further
   float reach = k < 0.5 ? 1800.0 : 7000.0;
   k *= 1.0 - smoothstep(reach * 0.4, reach, vDepth);
-  if (vInk < 0.5) k *= 1.0 - 0.75 * uWinter;
-  if (vDash >= 0.0) { k *= step(fract(vDash / 9.0), 0.62); k *= 0.75; }
+  if (vInk < 0.5) k *= 1.0 - uWinter;
   if (k < 0.02) discard;
   oPlates = vec4(0.0, 0.0, k * 0.3, k);
   oGeo = vec4(0.0, 0.0, 0.0, -60000.0);

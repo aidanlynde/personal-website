@@ -7,7 +7,6 @@ import dynamic from 'next/dynamic';
 import PixelMorph from '@/app/components/landing/PixelMorph';
 import { createContext, useContext, useEffect, useState, type CSSProperties } from 'react';
 import { CONSULTING, PERSON, PROJECTS } from './chapters';
-import { DESTINATIONS } from '@/data/destinations';
 import styles from './overlay.module.css';
 
 const TravelMap = dynamic(() => import('./TravelMap'), { ssr: false, loading: () => <div className={styles.mapLoading} /> });
@@ -99,15 +98,9 @@ export function AboutCard() {
 }
 
 export function TravelCard() {
-  const countries = new Set(DESTINATIONS.map((d) => d.name.split(', ').pop())).size;
   return (
-    <article className={`${styles.card} ${styles.travel}`}>
-      <div className={styles.travelHead}>
-        <B i={0}><Num n="02" label="What I do for fun" /></B>
-        <B i={1} as="h2" className={styles.cardTitle}>Travel</B>
-        <B i={1.5} as="p" className={styles.small}>{DESTINATIONS.length} places · {countries} countries and states. Tap a pin.</B>
-      </div>
-      <B i={2} className={styles.mapWrap}><TravelMap /></B>
+    <article aria-label="Travel" className={`${styles.card} ${styles.travel}`}>
+      <TravelMap />
     </article>
   );
 }

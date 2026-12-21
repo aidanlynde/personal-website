@@ -229,38 +229,32 @@ export function buildingGeometry(bs: OsmBuilding[], terrain: Terrain) {
 }
 
 // ------------------------------------------------------------------------------------------------ lines
-/** Lines drawn in ink: footpaths (faint), the route itself (a dashed trace), rails, the river, lift cables and
- *  pylons. aInk: weight 0..1; aDash: metres along the line (for the trail's dash). */
-export function lineGeometry(osm: Osm, terrain: Terrain, trail: Vec3[]) {
-  const pos: number[] = [], ink: number[] = [], dash: number[] = [];
+/** Ink for mapped features. The camera trail is never drawn on the terrain. */
+export function lineGeometry(osm: Osm, terrain: Terrain) {
+  const pos: number[] = [], ink: number[] = [];
   const drape = (p: Vec3, lift: number): Vec3 => [p[0], Math.max(p[1], terrain.groundAt(p[0], p[2])) + lift, p[2]];
-  const add = (line: Vec3[], w: number, lift: number, dashed = false, raw = false) => {
-    let d = 0;
+  const add = (line: Vec3[], w: number, lift: number, raw = false) => {
     for (let i = 0; i < line.length - 1; i++) {
       const a = raw ? line[i] : drape(line[i], lift), b = raw ? line[i + 1] : drape(line[i + 1], lift);
-      const l = Math.hypot(b[0] - a[0], b[2] - a[2]);
-      pos.push(...a, ...b); ink.push(w, w); dash.push(dashed ? d : -1, dashed ? d + l : -1);
-      d += l;
+      pos.push(...a, ...b); ink.push(w, w);
     }
   };
   for (const p of osm.paths) add(p, 0.35, 1.2);
-  add(trail, 1, 1.6, true);
   for (const r of osm.rail) add(r.line, 0.75, 0.8);
   for (const r of osm.water.rivers) add(r.line, 0.6, 0.5);
   for (const l of osm.lifts) {
     if (l.tunnel) continue;
     const c = cable(l, terrain);
-    add(c, 0.8, 0, false, true);
+    add(c, 0.8, 0, true);
     // pylons at the intermediate vertices
     for (let i = 1; i < l.line.length - 1; i++) {
       const g = terrain.groundAt(l.line[i][0], l.line[i][2]);
-      add([[l.line[i][0], g - 1, l.line[i][2]], [l.line[i][0], g + pylonH(l), l.line[i][2]]], 0.9, 0, false, true);
+      add([[l.line[i][0], g - 1, l.line[i][2]], [l.line[i][0], g + pylonH(l), l.line[i][2]]], 0.9, 0, true);
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('aInk', new THREE.Float32BufferAttribute(ink, 1));
-  g.setAttribute('aDash', new THREE.Float32BufferAttribute(dash, 1));
   return g;
 }
 

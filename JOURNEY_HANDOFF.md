@@ -280,3 +280,9 @@ Winter launch now aims along Hörnli. Tested four headings on real terrain. At -
 
 - Added the supplied headshot as a 23 KB WebP, aligned the animated glyph to the name baseline, split the roles and added five static pixel links with accessible names. The landing title stays unchanged.
 - Checked desktop, 375×667 and 320×568. Verified winter terrain after restoring the temporary preview public symlink. Sync individual public files through the link, never replace the directory. All 48 checks, TypeScript and targeted lint passed. Remaining usage was 75% five-hour and 52% weekly.
+
+### Stellisee artwork and Travel
+
+- Replaced the knot with an animated pixel mountain, changed the season icons to pixel art, restored the color headshot and removed the Zermatt subtitle. Terrain credits fade after 4 px and return at the top. Removed the dashed camera path in both terrain passes and suppressed faint footpath ink in winter.
+- Travel fills the card. Pin details open on demand. Verified the fallback map with Oahu, the lake shoreline, About and Zermatt in the browser. Mapbox uses the existing custom style. NEXT_PUBLIC_MAPBOX_API_KEY was absent locally. Once supplied in the ignored project .env.local, load only the public token into the isolated preview, restart and verify tiles, controls and pins at phone and desktop sizes. Never commit the token.
+- TypeScript, targeted lint and 48 tests passed. Remaining usage was 62% five-hour and 50% weekly.

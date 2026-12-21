@@ -17,7 +17,7 @@ import { CHAPTERS, PERSON } from './chapters';
 import { layout } from './progress';
 import { AboutCard, Clock, ProjectsCard, SummitCards, ToolsCard, TravelCard, VideosCard } from './cards';
 import { commands } from '@/game/store';
-import PixelKnot from './PixelKnot';
+import PixelPeak from './PixelPeak';
 import { useExploreShortcut } from '@/game/ui/ExploreEntry';
 import styles from './overlay.module.css';
 
@@ -49,13 +49,12 @@ function SeasonToggle({ season, setSeason }: { season: Season; setSeason: (s: Se
       {(['summer', 'winter'] as Season[]).map((s) => (
         <button key={s} type="button" role="radio" aria-checked={season === s} className={season === s ? styles.seasonOn : ''} aria-label={s === 'summer' ? 'Summer' : 'Winter'}
           title={s === 'summer' ? 'Summer' : 'Winter'} onClick={() => pick(s)}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
-            {s === 'summer' ? <>
-              <circle cx="12" cy="12" r="4.5" />
-              <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
-            </> : [0,60,120,180,240,300].map(angle =>
-              <path key={angle} transform={`rotate(${angle} 12 12)`} d="M12 12V1.5M9 4l3 3 3-3" />
-            )}
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" shapeRendering="crispEdges" aria-hidden>
+            {s === 'summer' ? (
+              <path d="M8 0h2v3H8zM8 15h2v3H8zM0 8h3v2H0zM15 8h3v2h-3zM2 2h2v2H2zM14 2h2v2h-2zM2 14h2v2H2zM14 14h2v2h-2zM7 4h4v1h2v2h1v4h-1v2h-2v1H7v-1H5v-2H4V7h1V5h2z" />
+            ) : [0, 90, 180, 270].map(angle => (
+              <path key={angle} transform={`rotate(${angle} 9 9)`} d="M8 0h2v4h1V2h2v2h-1v1h-2v4H8V5H6V4H5V2h2v2h1zM4 4h2v2H4zM6 6h2v2H6z" />
+            ))}
           </svg>
         </button>
       ))}
@@ -88,6 +87,7 @@ export default function Overlay() {
     const shown = secs.map(() => false);
     const update = () => {
       const y = (Math.max(0, scrollY) / scrollUnit()) * 100;
+      el.toggleAttribute('data-scrolled', scrollY > 4);
       let active = 0;
       secs.forEach((s, i) => {
         const c = CHAPTERS[i], s0 = starts[i];
@@ -268,7 +268,7 @@ export default function Overlay() {
             <p className={styles.meta}><span className={styles.chip}>46.015° N · 7.801° E</span><span className={styles.chip}>Stellisee, Zermatt · 2 538 m</span></p>
             <h1 className={styles.display} data-tone="light">
               <span><span>{PERSON.name[0]}</span><span>{PERSON.name[1]}</span></span>
-              <PixelKnot />
+              <PixelPeak />
             </h1>
             <p className={styles.role}><span className={styles.chip}>{PERSON.role}</span></p>
           </header>
@@ -286,7 +286,6 @@ export default function Overlay() {
         <div className={styles.place}>
           <p className={styles.meta}><span className={styles.chip}>03</span><span className={styles.chip}>Valais · 1 608 m · <Clock tz="Europe/Zurich" /></span></p>
           <h2 className={styles.display} data-tone="light">Zermatt</h2>
-          <p className={styles.role}><span className={styles.chip}>A family destination for generations. The trail runs straight down the main street.</span></p>
         </div>
       ))}
 
