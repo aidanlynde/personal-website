@@ -24,9 +24,16 @@ function edgeGrip(a: number) {
   return lerp(1.3, .45, smooth(4, 15, d));
 }
 
+// Same wind field as TERRAIN_FRAG. Lee slopes collect snow and exposed
+// faces scour down to hardpack. Signed from polished ice (-1) to powder (+1).
+export function snowAt(x: number, z: number, nx: number, ny: number, nz: number) {
+  const drift = Math.sin(x*.043 + z*.021) + .6*Math.sin(z*.063 - x*.02) + .35*Math.sin(x*.117 + z*.084);
+  return clamp(drift + .65*nx - .45*nz - 1.5*(1-ny), -1, 1);
+}
+
 export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
   const { w, inp, here } = c, g = w.ground;
-  const [mu, powder] = skiSurface(here.surf);
+  const [baseMu, powder] = skiSurface(here.surf);
   const [gx, gz] = grad(g, k.pos[0], k.pos[2]);
   const L2 = 1 + gx * gx + gz * gz, cn = 1 / Math.sqrt(L2);
   const tuck = inp.boost;
@@ -37,6 +44,12 @@ export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
   let skid = 0;
 
   if (k.grounded) {
+    const field = snowAt(k.pos[0], k.pos[2], -gx*cn, cn, -gz*cn);
+    const target = here.surf === 'piste' ? field*.35 : here.surf === 'glacier' ? field*.7-.3 : field;
+    k.snow = lerp(k.snow, w.season === 'winter' ? target : 0, ease(h, .16));
+    const soft = Math.max(0, k.snow), ice = Math.max(0, -k.snow);
+    const resistance = tuck ? .3 : 1;
+    const mu = baseMu * (1 + resistance*(.15*soft - .25*ice));
     const travel = sp > 0.5 ? yawOf(k.vel) : k.yaw;
     let a = wrap(k.yaw - travel);
     if (Math.abs(a) > Math.PI / 2) a = wrap(a + Math.PI); // riding switch (tails first)
@@ -50,7 +63,7 @@ export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
       // carve: radius from the sidecut (15 m) and the edge angle, no tighter than ~1.45 g allows (1.15 g tucked)
       const edge = Math.abs(k.steer) * 60 * DEG;
       const R = Math.max(15 * Math.cos(edge) * (tuck ? 1.4 : 1), (sp * sp) / ((tuck ? 1.15 : 1.45) * G));
-      const carve = (k.steer * sp) / R;
+      const carve = (k.steer * sp) / R * (1 + .06*soft - .15*ice);
       // slow, you pivot the skis instead (a skid turn)
       const pivot = k.steer * 1.7 * clamp(1 - sp / 7, 0, 1);
       omega = Math.abs(pivot) > Math.abs(carve) ? pivot : carve;
@@ -79,7 +92,7 @@ export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
     }
     // Carry momentum over rolling snow, including between skate pushes.
     const carry = (1 - smooth(.07, .28, Math.abs(along))) * (1 - smooth(.045, .1, mu));
-    const kd = ((tuck ? DRAG_TUCK : DRAG) + powder * (tuck ? .65 : 1)) * (1 - .48 * carry);
+    const kd = ((tuck ? DRAG_TUCK : DRAG) + (powder + resistance*(.0014*soft - .5*powder*ice)) * (tuck ? .65 : 1)) * (1 - .48 * carry);
     const plough = k.brake * (sp <= 1.2 ? 5 : 3);
     const loss = (mu * G * cn * (1 - .35 * carry) + kd * vf * vf + plough + k.brake * Math.abs(vf) * .5) * h;
     vf = Math.abs(vf) <= loss ? 0 : vf - Math.sign(vf) * loss;
@@ -90,7 +103,7 @@ export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
     // A loaded edge has to counter both centrifugal force and downhill
     // pull on a traverse. Release it on brake, then bite again progressively.
     const load = (1 - smooth(.05, .45, k.brake)) * (1 - smooth(15*DEG, 50*DEG, ang));
-    const grip = lerp(edgeGrip(ang) + .36*k.brake, 1.95, load);
+    const grip = lerp(edgeGrip(ang) + .36*k.brake, 1.95 + .15*soft - .36*ice, load);
     const cap = (grip * G * Math.max(cn, .84) + kd * vr * vr) * h;
     vr = Math.abs(vr) <= cap ? 0 : vr - Math.sign(vr) * cap;
     k.vel[0] = vf * f[0] + vr * r[0];

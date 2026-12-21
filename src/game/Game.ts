@@ -314,6 +314,8 @@ export class Game {
     const current = gameStore.get();
     const paused = !!(current.card || current.mapOpen || current.helpOpen);
     if (!paused) this.avatar.update(ps.pose, dt, time);
+    const contact = playing && !paused && this.season() === 'winter' && !rampHeight(ps.pos[0], ps.pos[2]);
+    this.world.skiTracks.update(contact ? ps : null, Math.max(0, this.player.snow));
     let view = paused && this.last ? this.last : this.camera.update(dt, ps, playing ? this.input.state : idleInput, this.ground);
     let opacity = 1;
     if (this.hop) {

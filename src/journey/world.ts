@@ -1,4 +1,5 @@
 // Builds the scene from the baked assets and renders one frame: reflection -> scene (plates) -> print.
+import { SkiTracks } from '../game/SkiTracks';
 import * as THREE from 'three';
 import type { Assets, TileData, TileName, Vec3 } from './data';
 import { followHeading, JourneyCamera, V } from './camera';
@@ -87,6 +88,7 @@ export class World {
   progress = 0;
   private rt: THREE.WebGLRenderTarget | null = null;
   private reflRt: THREE.WebGLRenderTarget | null = null;
+  readonly skiTracks = new SkiTracks();
   private terrainMats: THREE.ShaderMaterial[] = [];
   private clipMats: THREE.ShaderMaterial[] = [];
   private skyMat: THREE.ShaderMaterial;
@@ -361,6 +363,7 @@ export class World {
     const m = mat(S.TERRAIN_VERT, S.TERRAIN_FRAG, {
       uMask: { value: tex }, uRect: { value: rectOf(data.tile.info) }, uSun: { value: this.sun },
       uLakeAbs: { value: this.assets.route.lakeAbs }, uContour: { value: 0.15 }, uClip: { value: 0 },
+      uTracks: { value: null }, uTrackRect: { value: this.skiTracks.rect },
       uMaskKind: { value: kind }, uHatch: { value: 1 }, uSnowLine: { value: 3050 }, uLinePx: { value: 1 }, uWinter: { value: 0 },
     });
     const mesh = new THREE.Mesh(g, m);
@@ -500,17 +503,16 @@ export class World {
       this.seat!.group.add(f.mesh);
     }
     if (k.segs.length && this.lineMesh) {
-      const sg = k.segs, n = sg.length / 8, pos = new Float32Array(n * 6), ink = new Float32Array(n * 2), dash = new Float32Array(n * 2);
+      const sg = k.segs, n = sg.length / 6, pos = new Float32Array(n * 6), ink = new Float32Array(n * 2);
       for (let i = 0; i < n; i++) {
-        const o = i * 8;
+        const o = i * 6;
         pos[i * 6] = sg[o]; pos[i * 6 + 1] = this.terrain.groundAt(sg[o], sg[o + 1]) + sg[o + 5]; pos[i * 6 + 2] = sg[o + 1];
         pos[i * 6 + 3] = sg[o + 2]; pos[i * 6 + 4] = this.terrain.groundAt(sg[o + 2], sg[o + 3]) + sg[o + 5]; pos[i * 6 + 5] = sg[o + 3];
-        ink[i * 2] = ink[i * 2 + 1] = sg[o + 4]; dash[i * 2] = sg[o + 6]; dash[i * 2 + 1] = sg[o + 7];
+        ink[i * 2] = ink[i * 2 + 1] = sg[o + 4];
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setAttribute('aInk', new THREE.BufferAttribute(ink, 1));
-      g.setAttribute('aDash', new THREE.BufferAttribute(dash, 1));
       g.computeBoundingSphere();
       if (k.lines) { k.lines.geometry.dispose(); k.lines.geometry = g; }
       else {
@@ -661,7 +663,12 @@ export class World {
     }
     // seasons: snow comes down the mountain to the valley floor
     const wn = this.winter, wOn = wn > 0.5 ? 1 : 0;
-    for (const m of this.terrainMats) { m.uniforms.uSnowLine.value = 3050 - 1700 * wn; m.uniforms.uWinter.value = wOn; }
+    if (!game || !wOn) this.skiTracks.clear();
+    for (const m of this.terrainMats) {
+      m.uniforms.uSnowLine.value = 3050 - 2150 * wn;
+      m.uniforms.uWinter.value = wOn;
+      m.uniforms.uTracks.value = this.skiTracks.rect.w ? this.skiTracks.texture : null;
+    }
     for (const m of this.winterMats) m.uniforms.uWinter.value = wOn;
     // Re-seated route chunks share this material. Keep map ink out of the ride.
     if (this.lineMesh) (this.lineMesh.material as THREE.Material).visible = !game;
@@ -737,6 +744,7 @@ export class World {
 
   dispose() {
     this.rt?.dispose(); this.reflRt?.dispose();
+    this.skiTracks.texture.dispose();
     for (const d of this.disposables) d.dispose();
     for (const k of this.seat?.buckets.values() ?? []) {
       for (const f of k.feet.values()) f.mesh?.geometry.dispose();

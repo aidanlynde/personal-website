@@ -30,7 +30,7 @@ export type Kin = {
   /** contact point (feet, wheels, ski base, harness) and world velocity */
   pos: Vec3; vel: Vec3;
   /** heading of the body / bike / skis / wing, and how fast it turned last step */
-  yaw: number; yawRate: number;
+  yaw: number; yawRate: number; snow: number;
   /** touching the ground, or within the suspension's reach of it */
   grounded: boolean;
   /** seconds since the last ground contact */
@@ -47,7 +47,7 @@ export type Kin = {
 };
 
 export const newKin = (): Kin => ({
-  pos: [0, 0, 0], vel: [0, 0, 0], yaw: 0, yawRate: 0, grounded: true, air: 0, slide: false, stopSide: 0,
+  pos: [0, 0, 0], vel: [0, 0, 0], yaw: 0, yawRate: 0, snow: 0, grounded: true, air: 0, slide: false, stopSide: 0,
   steer: 0, brake: 0, crouch: 0, roll: 0, pitch: 0, phase: 0, squash: 0, hopping: false,
 });
 

@@ -53,6 +53,8 @@ export class Player {
   private actions: Action[] = [];
   private climbOf: { data: unknown; trail: Trail | null } = { data: null, trail: null };
 
+  get snow() { return this.k.snow; }
+
   constructor() {
     this.state = {
       activity: 'foot', pos: [0, 0, 0], vel: [0, 0, 0], yaw: 0, grounded: true, speed: 0, prompt: null, can: { foot: true }, rough: 0, spawns: 0,
@@ -393,7 +395,7 @@ export class Player {
     k.pos = [pos[0], w.ground.groundAt(pos[0], pos[2]), pos[2]];
     if (w.obstacles) { const o = w.obstacles.resolve(k.pos[0], k.pos[2], 0.5); if (o.hit) k.pos = [o.x, w.ground.groundAt(o.x, o.z), o.z]; }
     k.vel = [0, 0, 0]; k.yaw = yaw; k.yawRate = 0; k.grounded = true; k.air = 0; k.slide = false; k.hopping = false; k.takeoff = undefined;
-    k.squash = 0; k.roll = 0; k.pitch = 0; k.steer = 0; k.brake = 0;
+    k.snow = 0; k.squash = 0; k.roll = 0; k.pitch = 0; k.steer = 0; k.brake = 0;
     this.prev = [...k.pos] as Vec3; this.prevYaw = yaw;
     if (!continuous) this.state.spawns = (this.state.spawns ?? 0) + 1;
   }

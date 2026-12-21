@@ -337,3 +337,9 @@ Featured roles appear separately from descriptions. Consultant opens the existin
 - Videos uses the original work and wander clips. Tested manual play and pause at 390 and 768 px, automatic pause when leaving the chapter or entering Explore, and playback on return. Reduced motion starts with posters.
 - Tools features a clickable HEIC converter preview, My Gym Tracker and the free developer tools teaser. Federated Learning stays in Projects. Verified the converter shortcut, shelf navigation and summit game entry with the skier button.
 - TypeScript, targeted lint and 48 tests passed. Usage snapshot was 28% remaining for five hours and 29% weekly.
+
+### Winter snow and carving
+
+Winter snow now reaches farther down the valley and across steep faces, with lighter shadows and broken forest cover. The wind field in player/ski.ts and TERRAIN_FRAG drives powder and ice. Keep those formulas together. Groomed runs have less grip variation and tucking reduces the change in drag to protect high-speed wing landings. Snow depth is simulated through shading, turns and resistance. Ground heights are unchanged.
+
+SkiTracks stamps both edges into a rolling 38.4 m terrain texture. Carves load the outer edge and braking broadens the scrape. Tracks clear on return to Tour or Summer. Also corrected the streamed map line stride in World.seatBucket to match six values per segment. Verified with check-game.sh (50 tests including landing and summit-to-town coverage), targeted ESLint and a Chromium ski preview on the lower mountain.

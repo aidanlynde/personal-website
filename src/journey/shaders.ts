@@ -36,6 +36,7 @@ export const TERRAIN_FRAG = /* glsl */ `
 precision highp float;
 in vec3 vW; in vec3 vN; in vec3 vViewN; in float vDepth;
 uniform sampler2D uMask; uniform vec4 uRect;
+uniform sampler2D uTracks; uniform vec4 uTrackRect;
 uniform vec3 uSun; uniform float uLakeAbs, uContour, uClip, uMaskKind, uHatch, uSnowLine, uLinePx, uWinter;
 ${NOISE}
 ${OUT}
@@ -66,8 +67,9 @@ void main(){
   float light = lam * mix(0.18, 1.0, sun) * mix(0.45, 1.0, ao);
   light += (fbm(vW.xz * 0.015) - 0.5) * 0.10;                           // drawn, not computed, band edges
 
+  float loading = uWinter * (.15 + .11 * vnoise(vW.xz * .033));
   float snow = smoothstep(uSnowLine - 120.0, uSnowLine + 120.0, alt + (fbm(vW.xz * 0.01) - 0.5) * 220.0)
-             * (1.0 - smoothstep(0.34, 0.5, slope));
+             * (1.0 - smoothstep(0.34, 0.5, slope - loading));
   float forest = step(0.45, extra) * (1.0 - snow);
 
   // three depth planes, like separate stones: near (full palette), middle, far (blue only)
@@ -110,8 +112,27 @@ void main(){
 
   // winter: forest shows through the snow as dark stands; groomed pistes and the valley stay clean white
   if (uWinter > 0.5 && snow > 0.5 && extra > 0.45 && plane < 1.5) {
-    float stand = step(0.42, fbm(vW.xz * 0.09));
-    P = light > 0.4 ? vec4(0.0, 0.55 * stand, 0.35 * stand, 0.12 * stand) : vec4(0.0, 0.8, 0.85, 0.45);
+    float stand = smoothstep(.48, .63, fbm(vW.xz * .09));
+    P = mix(P, vec4(0.0, .53, .54, .14), stand);
+  }
+
+  if (uWinter > .5 && snow > .5) {
+    P *= vec4(1., .85, .72, .66);
+    if (dist < 110.) {
+      // Mirror snowAt in ski.ts. Blue streaks on scoured faces, broken
+      // wind lips in the drifts. Anchor the grain in metres on the slope.
+      vec2 q = vW.xz;
+      float drift = sin(q.x*.043 + q.y*.021) + .6*sin(q.y*.063 - q.x*.02) + .35*sin(q.x*.117 + q.y*.084);
+      float packField = drift + .65*n.x - .45*n.z - 1.5*slope;
+      float nearSnow = 1. - smoothstep(40.,110.,dist);
+      float ice = smoothstep(.18,1.,-packField)*nearSnow;
+      float soft = smoothstep(.18,1.,packField)*nearSnow;
+      float streak = vnoise(vec2(q.x*.75, (q.y+.4*q.x)*6.));
+      float lip = vnoise(vec2(q.x*1.4,(q.y+.4*q.x)*3. + vnoise(q*.6)*3.));
+      P.z = mix(P.z, .57, ice*.52);
+      P.z += ice*.17*smoothstep(.68,.85,streak) + soft*.14*smoothstep(.58,.78,lip);
+      P *= 1. - soft*(.22+.42*smoothstep(.56,.78,1.-lip)) - ice*.5*smoothstep(.73,.84,1.-streak);
+    }
   }
 
   // Swiss-map contours: 100 m thin, 500 m heavy; faded where they would crowd
@@ -121,6 +142,15 @@ void main(){
   k *= 1.0 - smoothstep(5000.0, 12000.0, vDepth);                       // and on the distant ranges
   P.w = max(P.w, k * uContour);
 
+  if (uTrackRect.w > .5) {
+    vec2 uv = (vW.xz - uTrackRect.xy)*uTrackRect.z;
+    float edge = max(abs(uv.x-.5), abs(uv.y-.5));
+    if (edge < .5) {
+      float cut = texture(uTracks, uv).r * (1.-smoothstep(.41,.5,edge));
+      P *= 1. - .92*smoothstep(.01,.19,cut);
+      P = mix(P, vec4(0.,0.,.66,.08), smoothstep(.26,.88,cut));
+    }
+  }
   oPlates = P;
   writeGeo(vViewN, vDepth);
 }`;
