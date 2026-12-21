@@ -46,6 +46,15 @@ export function Clock({ tz }: { tz: string }) {
   return <span className={styles.clock}>{t || '--:--:--'}</span>;
 }
 
+// Static 16×16 silhouettes in the same two inks as the animated glyph.
+const linkArt = {
+  resume: ['M2 0h8v1h1v1h1v1h1v1h1v12H2z M4 2v12h8V6H8V2z M5 8h6v1H5z M5 11h6v1H5z', 'M5 4h2v2H5z'],
+  mail: ['M0 2h16v12H0z M2 4v8h12V4z', 'M2 4h2v1h2v2h4V5h2V4h2v2h-2v1h-2v2H6V7H4V6H2z'],
+  linkedin: ['M1 5h3v10H1z M6 5h3v1h1V5h4v1h1v9h-3V8h-2v1H9v6H6z', 'M1 1h3v3H1z'],
+  github: ['M2 1h2v1h2v1h4V2h2V1h2v4h1v5h-1v1h-2v1h-2v4H6v-2H3v-1H2v-2h1v1h1v1h2v-1H4v-1H2v-1H1V5h1z M4 7v2h2V7z M10 7v2h2V7z', ''],
+  strava: ['M5 0h2v2h1v2h1v2h1v2h1v2H8V8H7V6H5v2H4v2H1V8h1V6h1V4h1V2h1z', 'M7 10h3v2h2v-2h3v2h-1v2h-1v1h-1v1h-2v-1H9v-1H8v-2H7z'],
+};
+
 export function AboutCard() {
   return (
     <article className={`${styles.card} ${styles.about}`}>
@@ -55,13 +64,13 @@ export function AboutCard() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={PERSON.portrait} alt="Aidan Lynde" />
         </B>
-        <div>
-          <B i={2} as="h2" className={`${styles.cardTitle} ${styles.aboutName}`}>
-            <span>{PERSON.name.join(' ')}</span>
-            <PixelMorph tone="alpine" start="mountain" />
-          </B>
-          <B i={2.5} as="p" className={styles.small}>{PERSON.role}</B>
-        </div>
+        <B i={2} as="h2" className={`${styles.cardTitle} ${styles.aboutName}`}>
+          <span>{PERSON.name.join(' ')}</span>
+          <PixelMorph tone="alpine" start="mountain" />
+        </B>
+        <B i={2.5} as="p" className={styles.small}>
+          {PERSON.positions.map(position => <span key={position}>{position}</span>)}
+        </B>
       </div>
       <B i={3} as="p" className={styles.lede}>{PERSON.bio}</B>
       <B i={4} className={styles.facts}>
@@ -74,7 +83,16 @@ export function AboutCard() {
         ))}
       </B>
       <B i={5} as="ul" className={styles.links}>
-        {PERSON.links.map((l) => <li key={l.label}><a href={l.href} {...ext(l.href)}>{l.label}<span aria-hidden> ↗</span></a></li>)}
+        {PERSON.links.map(({ label, href, icon }) => (
+          <li key={label}>
+            <a href={href} {...ext(href)} aria-label={label} title={label}>
+              <svg viewBox="0 0 16 16" fill="currentColor" fillRule="evenodd" shapeRendering="crispEdges" aria-hidden>
+                <path d={linkArt[icon][0]} />
+                {linkArt[icon][1] && <path fill="#4f7089" d={linkArt[icon][1]} />}
+              </svg>
+            </a>
+          </li>
+        ))}
       </B>
     </article>
   );

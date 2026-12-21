@@ -275,3 +275,8 @@ Winter launch now aims along Hörnli. Tested four headings on real terrain. At -
 - The lake crossing now has a single gradual turn and 20 vh more room before About. Peak opening turn per vh fell from .65° to .17° in the route sampler. Scroll to continue eases over 2.65 seconds. About begins at 230 vh and the full Tour spans 3678 vh.
 - A rotating pixel knot sits beside the landing name. The original morph now appears beside the name in About. Tour cards center on both axes, with the summit centered as a group. On short screens the reader scrolls internally until the content ends.
 - Checked the winter preview from 320×568 to 1280×800, including resizing mid-card and scrolling through the last Projects link into Videos. Physical phone touch momentum remains unverified. TypeScript, targeted lint and all 48 tests passed, including new opening turn checks. Remaining usage at this check was 80% five-hour and 53% weekly.
+
+### About card details
+
+- Added the supplied headshot as a 23 KB WebP, aligned the animated glyph to the name baseline, split the roles and added five static pixel links with accessible names. The landing title stays unchanged.
+- Checked desktop, 375×667 and 320×568. Verified winter terrain after restoring the temporary preview public symlink. Sync individual public files through the link, never replace the directory. All 48 checks, TypeScript and targeted lint passed. Remaining usage was 75% five-hour and 52% weekly.

@@ -37,18 +37,19 @@ export const PERSON = {
   name: ['Aidan', 'Lynde'],
   role: 'Senior product engineer · Founder, Lynde Engineering',
   bio: 'I build products people actually use: end to end, from the first sketch to the thing in your pocket.',
-  portrait: '/hero-portrait.jpg',
+  portrait: '/aidan-lynde.webp',
+  positions: ['Senior Product Engineer @ Vestian', 'Founder of Lynde Engineering'],
   facts: [
     ['Based', 'Chicago, IL'],
     ['Building', 'Vestian · product engineering'],
     ['Next stop', 'Puerto Escondido, MX'],
   ] as [string, string][],
   links: [
-    { label: 'Résumé', href: '/pdfs/resume.pdf' },
-    { label: 'Email', href: 'mailto:aidanlynde@gmail.com' },
-    { label: 'LinkedIn', href: 'https://www.linkedin.com/in/aidan-lynde-1b97a31b4/' },
-    { label: 'GitHub', href: 'https://github.com/aidanlynde' },
-    { label: 'Strava', href: 'https://www.strava.com/athletes/36497221' },
+    { label: 'Résumé', icon: 'resume' as const, href: '/pdfs/resume.pdf' },
+    { label: 'Email', icon: 'mail' as const, href: 'mailto:aidanlynde@gmail.com' },
+    { label: 'LinkedIn', icon: 'linkedin' as const, href: 'https://www.linkedin.com/in/aidan-lynde-1b97a31b4/' },
+    { label: 'GitHub', icon: 'github' as const, href: 'https://github.com/aidanlynde' },
+    { label: 'Strava', icon: 'strava' as const, href: 'https://www.strava.com/athletes/36497221' },
   ],
 };
 
