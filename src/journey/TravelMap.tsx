@@ -1,7 +1,6 @@
 'use client';
 // The travel map inside the journey. Uses the site's Mapbox style when NEXT_PUBLIC_MAPBOX_API_KEY is set; without
-// it, an ink-on-paper world map so the chapter still works (local dev, previews). Scroll-wheel zoom is off in
-// both, so the wheel keeps driving the journey; drag pans, pins select.
+// it, an ink-on-paper world map so the chapter still works (local dev, previews). The tour owns wheel input until the globe is activated.
 import 'mapbox-gl/dist/mapbox-gl.css';
 import Image from 'next/image';
 import { memo, useEffect, useRef, useState } from 'react';
@@ -107,6 +106,7 @@ function Album({ trip, close, open, nearby }: { nearby: Destination[]; trip: Des
 
 export default function TravelMap() {
   const [sel, setSel] = useState<Destination | null>(null);
+  const [zoomActive, setZoomActive] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pins, setPins] = useState<Destination[][]>([]);
   const signature = useRef('');
@@ -120,6 +120,26 @@ export default function TravelMap() {
     }
     setSel(d);
   };
+  // Mapbox handles the gesture itself. Keep the browser from scrolling the
+  // document at zoom limits, including trackpad pinch (a ctrl+wheel event).
+  const surface = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = surface.current;
+    if (!zoomActive || !el) return;
+    const contain = (event: WheelEvent) => event.preventDefault();
+    const release = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setZoomActive(false);
+    };
+    el.addEventListener('wheel', contain, { passive: false });
+    window.addEventListener('keydown', release);
+    const blur = () => setZoomActive(false);
+    window.addEventListener('blur', blur);
+    return () => {
+      el.removeEventListener('wheel', contain);
+      window.removeEventListener('keydown', release);
+      window.removeEventListener('blur', blur);
+    };
+  }, [zoomActive]);
   const refresh = () => {
     const map = mapRef.current;
     if (!map) return;
@@ -127,17 +147,31 @@ export default function TravelMap() {
     const key = next.map(group => group.map(d => d.name).join('|')).join('/');
     if (key !== signature.current) { signature.current = key; setPins(next); }
   };
+  const overviewZoom = useRef<number | null>(null);
   const frame = () => {
     const map = mapRef.current;
     if (!map) return;
     const { clientWidth, clientHeight } = map.getContainer();
     const diameter = Math.min(clientWidth, clientHeight) * .86;
-    if (diameter) map.jumpTo({ zoom: Math.log2(Math.PI * diameter / 512) });
+    if (!diameter) return;
+    // Fit the whole globe on resize only while viewing the overview.
+    const fit = Math.log2(Math.PI * diameter / 512);
+    if (overviewZoom.current === null || Math.abs(map.getZoom() - overviewZoom.current) < .05) {
+      map.jumpTo({ zoom: fit });
+    }
+    overviewZoom.current = fit;
     refresh();
   };
   return (
     <div className={styles.mapGrid}>
-      <div className={styles.map} style={{ visibility: sel ? 'hidden' : 'visible' }} aria-hidden={!!sel}>
+      <div ref={surface} className={styles.map}
+        data-lenis-prevent-wheel={zoomActive ? '' : undefined}
+        data-lenis-prevent-touch={TOKEN && !failed ? '' : undefined}
+        onPointerDownCapture={e => {
+          if (TOKEN && !failed && e.pointerType !== 'touch' && e.button === 0) setZoomActive(true);
+        }}
+        onPointerLeave={e => { if (e.pointerType !== 'touch') setZoomActive(false); }}
+        style={{ visibility: sel ? 'hidden' : 'visible' }} aria-hidden={!!sel}>
         {TOKEN && !failed ? (
           <Map ref={mapRef}
             initialViewState={{ longitude: -38, latitude: 35, zoom: 1 }}
@@ -149,11 +183,14 @@ export default function TravelMap() {
             onResize={frame}
             onMove={refresh}
             onError={e => {
-              if ('status' in e.error && (e.error.status === 401 || e.error.status === 403)) setFailed(true);
+              if ('status' in e.error && (e.error.status === 401 || e.error.status === 403)) { setFailed(true); setZoomActive(false); }
             }}
             mapStyle="mapbox://styles/aidanlynde/cm23trh5i00do01p3fe7o6ocy"
             mapboxAccessToken={TOKEN}
-            scrollZoom={false}
+            scrollZoom={zoomActive}
+            dragPan
+            touchZoomRotate
+            cooperativeGestures={false}
             dragRotate={false}
             touchPitch={false}
             style={{ width: '100%', height: '100%' }}
@@ -162,10 +199,10 @@ export default function TravelMap() {
             {pins.map(group => {
               const d = group[0];
               return (
-                <Marker key={d.name} longitude={d.coordinates[0]} latitude={d.coordinates[1]} anchor="center">
+                <Marker key={d.name} longitude={d.coordinates[0]} latitude={d.coordinates[1]} anchor="center" offset={[0, group.length === 1 ? -23 : 0]}>
                   <button type="button" title={group.map(t => t.name).join(' · ')}
-                    aria-label={'Photos from ' + group.map(t => t.name).join(', ')} className={styles.mpin}
-                    onClick={e => { e.stopPropagation(); trigger.current = e.currentTarget; nearby.current = group; setSel(d); }}>
+                    aria-label={'Photos from ' + group.map(t => t.name).join(', ')} className={styles.mpin} data-single={group.length === 1}
+                    onClick={e => { e.stopPropagation(); trigger.current = e.currentTarget; nearby.current = group; setZoomActive(false); setSel(d); }}>
                     {d.emoji}{group.length > 1 && <span>{group.length}</span>}
                   </button>
                 </Marker>
@@ -193,7 +230,12 @@ export default function TravelMap() {
           requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
         }} />
       ) : (
-        <h2 className={styles.mapLabel}>02 / Travel</h2>
+        <h2 className={styles.mapLabel}>02 / Travel
+          {TOKEN && !failed && <>
+            <span className={styles.wheelHint}>{zoomActive ? 'Scroll to zoom · Esc to exit' : 'Click to zoom'}</span>
+            <span className={styles.touchHint}>Pinch to zoom</span>
+          </>}
+        </h2>
       )}
     </div>
   );

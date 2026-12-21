@@ -399,6 +399,21 @@
   overflow: hidden;
 }
 .map > svg { display: block; }
+.map :global(.mapboxgl-canvas-container),
+.map :global(.mapboxgl-canvas) {
+  touch-action: none;
+}
+.mapLabel span {
+  display: block;
+  margin-top: 4px;
+  font-size: 9px;
+  letter-spacing: .06em;
+}
+.mapLabel .touchHint { display: none; }
+@media (pointer: coarse) {
+  .mapLabel .wheelHint { display: none; }
+  .mapLabel .touchHint { display: block; }
+}
 .mapLabel {
   position: absolute;
   top: 12px;
@@ -428,6 +443,17 @@ button.mpin {
   background: var(--paper);
   font-size: 18px;
   cursor: pointer;
+}
+/* The 23px marker offset includes the radius and the tip. */
+.mpin[data-single='true']::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 8px solid transparent;
+  border-bottom: 0;
+  border-top-color: var(--ink);
 }
 .mpin span {
   position: absolute;

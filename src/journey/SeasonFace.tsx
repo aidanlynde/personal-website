@@ -2,17 +2,18 @@
 
 import { useEffect, useRef } from 'react';
 import type { Season } from './Overlay';
+import { INKS } from './palette';
 import styles from './overlay.module.css';
 
 const grid = 40;
-const cold = ['#152b46','#235991','#3689c6','#55b2e8','#87d6f6','#bcf0ff'];
-const hot = ['#491e30','#a63832','#e55536','#ff7841','#ffa848','#ffd16a'];
+const cold = [INKS.black, INKS.blue, '#526d87', '#859bad', '#b6c2c8', INKS.paper];
+const hot = [INKS.black, INKS.mid, '#768a74', INKS.light, '#c7c7ac', INKS.paper];
 
 function draw(ctx: CanvasRenderingContext2D, season: Season, t: number) {
   const winter = season === 'winter';
   const palette = winter ? cold : hot;
   const [ink, shadow, , , , highlight] = palette;
-  const white = '#f6fcff';
+  const white = '#f3f0e6';
   const shiver = winter && t % 3.6 < 1.35;
   const breath = Math.round(Math.sin(4*t));
   ctx.clearRect(0, 0, grid, grid);
@@ -27,7 +28,9 @@ function draw(ctx: CanvasRenderingContext2D, season: Season, t: number) {
     for (let x = 3; x <= 36; x++) {
       const r = Math.hypot(x-19.5, y-19.5);
       if (r > 17) continue;
-      const light = Math.hypot(x-16, y-12);
+      // Keep the halftone fixed on the face while it moves.
+      const stipple = ((x*13 + y*7 + x*y*3) % 17) / 17 - .5;
+      const light = Math.hypot(x-16, y-12) + 4*stipple;
       const shade = r > 16 ? 0 : r > 15 ? 1 : light < 9 ? 4 : light < 15 ? 3 : light < 21 ? 2 : 1;
       rect(palette[shade], x, y, 1);
     }
@@ -71,13 +74,13 @@ function draw(ctx: CanvasRenderingContext2D, season: Season, t: number) {
     rect(ink, 12, 24, 16, 6);
     rect(ink, 14, 23, 12, 9);
     rect(ink, 17, 28, 11, 7+breath);
-    rect('#fc6681', 18, 28, 9, 7+breath);
-    rect('#dc385b', 20, 35+breath, 5);
-    rect('#bf324c', 22, 28, 1, 4);
+    rect('#bb8070', 18, 28, 9, 7+breath);
+    rect('#89594e', 20, 35+breath, 5);
+    rect('#714d45', 22, 28, 1, 4);
     for (const [x,phase] of [[6,0],[32,.5]]) {
       const y = 10 + Math.floor(14*((t*.63+phase)%1));
-      rect('#28538a', x-2, y+2, 5, 5);
-      rect('#62cefc', x-1, y, 3, 6);
+      rect(INKS.blue, x-2, y+2, 5, 5);
+      rect(cold[3], x-1, y, 3, 6);
       rect(white, x-1, y+3, 1, 2);
     }
   }

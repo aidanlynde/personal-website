@@ -298,3 +298,8 @@ Winter launch now aims along Hörnli. Tested four headings on real terrain. At -
 
 - Winter shivers and chatters, summer pants and sweats. Both respect reduced motion. Mapbox now opens in globe projection. Drag to spin, zoom to separate overlapping icons, or open a numbered icon and use the destination picker to see nearby trips. The tokenless fallback stays flat.
 - Verified 57 local image paths and metadata for 19 trips. In the browser switched seasons, spun to Tokyo, advanced photos, returned to the same orientation, and checked Zermatt thumbnails, switching to Naples and keyboard arrows at desktop and compact widths. Touch swiping still needs a physical phone check. All 48 tests, TypeScript and targeted lint passed. Remaining usage was 34% five-hour and 45% weekly.
+
+### Seasonal inks and globe gestures
+
+- Seasonal faces use terrain inks with stippled shading. Click the globe to enable wheel and trackpad zoom. Escape or leaving the map releases it. Touch pan and pinch target the Mapbox canvas. Single pins point to the saved coordinates and groups separate as you zoom.
+- Verified Tour scrolling before activation, a stationary page while zooming into separate Zermatt and Chamonix markers, Escape, and keeping zoom on resize to 390 px. Physical multitouch is still unverified. TypeScript, targeted lint and 48 tests passed. Remaining usage was 18% five-hour and 43% weekly.
