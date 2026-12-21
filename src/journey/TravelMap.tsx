@@ -166,8 +166,6 @@ export default function TravelMap() {
   return (
     <div className={styles.mapGrid}>
       <div ref={surface} className={styles.map}
-        data-lenis-prevent-wheel={zoomActive ? '' : undefined}
-        data-lenis-prevent-touch={TOKEN && !failed ? '' : undefined}
         onPointerDownCapture={e => {
           if (TOKEN && !failed && e.pointerType !== 'touch' && e.button === 0) setZoomActive(true);
         }}

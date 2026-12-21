@@ -1,17 +1,6 @@
 'use client';
-// The editorial layer over the canvas. Each chapter is a spacer (the travel gap, nothing on screen) and a section
-// holding a sticky panel, so the browser does the motion natively (panels slide up, pin, slide away) and Lenis
-// smooths it.
-// Appearing and disappearing are not scrubbed by the scroll: each chapter has a window of scroll in which it is
-// shown, and crossing into or out of it sets data-shown, which plays a timed transition (the card's lines build
-// in one after another; leaving is a quick fade). The window has hysteresis, so rocking the wheel at its edge
-// can't leave type half-faded or flickering, and a transition reverses cleanly from wherever it is.
-// State is written in the same step that moves the page (Lenis's scroll callback, and the native scroll event
-// for touch and reduced motion), never on a separate frame loop that could run a frame behind.
-// Free-standing type (no card behind it) takes its tone from the print beneath it: a sampler reads the canvas a
-// few times a second and flips any [data-tone] element between ink and paper.
-// The cards' content lives in cards.tsx, shared with Explore mode's checkpoint cards.
-import Lenis from 'lenis';
+// Native sticky panels keep scrolling independently of the WebGL frame rate.
+// Only free-standing labels use a timed reveal and adapt to the print underneath.
 import { useEffect, useRef, useState } from 'react';
 import { CHAPTERS, PERSON } from './chapters';
 import { layout } from './progress';
@@ -84,29 +73,30 @@ export default function Overlay() {
     };
     setUnit();
     let lastActive = -1, reading = false;
-    const shown = secs.map(() => false);
+    const shown = secs.map((_, i) => i === 0);
     const update = () => {
       const y = (Math.max(0, scrollY) / scrollUnit()) * 100;
       el.toggleAttribute('data-scrolled', scrollY > 4);
       let active = 0;
       secs.forEach((s, i) => {
         const c = CHAPTERS[i], s0 = starts[i];
-        // shown from when the panel is two thirds of the way up to its place until just after it starts to leave
-        // (or earlier, for place names that clear out of the way of the view: `hide`, a fraction of the read)
-        const a = i === 0 ? -Infinity : s0 - 34;
-        const b = s0 + c.read * (c.hide ?? 1) + 14;
+        // Make readers interactive on entry, but only hand vertical wheel
+        // and touch scrolling to a tall reader once it has reached its pin.
+        const a = i === 0 ? -Infinity : s0 - (c.card ? 76 : 34);
+        const b = s0 + c.read * (c.hide ?? 1) + (c.card ? 65 : 14);
+        if (c.card) s.toggleAttribute('data-pinned', y >= s0 - .1 && y <= s0 + c.read + .1);
         const h = 7; // hysteresis, in viewport-height percent
         const on = shown[i] ? y > a - h && y < b + h : y >= a && y <= b;
-        const inactive = !on || !!document.documentElement.dataset.jmode || document.documentElement.hasAttribute('data-jcatchup');
+        const inactive = !on || !!document.documentElement.dataset.jmode || (!c.card && document.documentElement.hasAttribute('data-jcatchup'));
         if (s.inert !== inactive) s.inert = inactive;
         if (on !== shown[i]) {
           shown[i] = on;
           s.dataset.shown = on ? '1' : '0';
         }
-        if (y >= s0 - 60) active = i;
+        if (y >= s0 - (c.card ? 76 : 60)) active = i;
       });
       // the scene softens behind a card while you read it (not behind place names: there the view is the point)
-      const r = CHAPTERS.some((c, i) => shown[i] && c.card);
+      const r = CHAPTERS.some((c, i) => c.card && y >= starts[i] - 48 && y <= starts[i] + c.read + 30);
       if (r !== reading) { reading = r; if (r) document.documentElement.dataset.jread = '1'; else delete document.documentElement.dataset.jread; }
       if (active !== lastActive) {
         lastActive = active;
@@ -116,47 +106,50 @@ export default function Overlay() {
       }
       if (rail.current) rail.current.style.transform = `scaleY(${clamp01(y / max).toFixed(4)})`;
     };
-    history.scrollRestoration = 'manual';
-    scrollTo(0, 0);
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Lenis smooths wheel and trackpad input; touch keeps native momentum
-    const lenis = reduce ? null : new Lenis({ autoRaf: true, allowNestedScroll: true, lerp: 0.16, wheelMultiplier: 0.85 });
-    lenis?.on('scroll', update);
-    const cue = continueButton.current;
+    // Leave all manual gestures native. Only the explicit down arrow
+    // needs a timed flight. Any user input takes over immediately.
+    let flight = 0;
+    const cancel = () => cancelAnimationFrame(flight);
     const advance = () => {
-      const y = (starts[1] + 4) * scrollUnit() / 100;
-      const focus = () => secs[1].focus({ preventScroll: true });
-      if (lenis) lenis.scrollTo(y, { duration: 2.65, easing: t => t*t*(3-2*t), onComplete: focus });
-      else {
-        scrollTo(0, y);
-        update();
-        focus();
-      }
+      cancel();
+      const start = performance.now(), from = scrollY;
+      const target = (starts[1] + 4) * scrollUnit() / 100;
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const tick = (now: number) => {
+        const t = reduce ? 1 : clamp01((now - start) / 2650);
+        scrollTo(0, from + (target - from) * t*t*(3-2*t));
+        if (t < 1) flight = requestAnimationFrame(tick);
+        else { update(); secs[1].focus({ preventScroll: true }); }
+      };
+      flight = requestAnimationFrame(tick);
     };
+    const cue = continueButton.current;
     cue?.addEventListener('click', advance);
+    const interrupts = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    interrupts.forEach(type => addEventListener(type, cancel, { passive: true }));
     const onResize = () => {
       const progress = scrollY / scrollUnit();
+      const old = scrollUnit();
       setUnit();
-      if (!document.documentElement.dataset.jmode && matchMedia('(pointer: fine)').matches) {
-        lenis?.resize();
-        if (lenis) lenis.scrollTo(progress * scrollUnit(), { immediate: true });
-        else scrollTo(0, progress * scrollUnit());
+      if (old !== scrollUnit() && !document.documentElement.dataset.jmode) {
+        cancel();
+        scrollTo(0, progress * scrollUnit());
       }
       update();
     };
     // Explore mode holds the page still; leaving it puts the scroll back where the journey resumes
     const onMode = (e: Event) => {
       const m = (e as CustomEvent<string>).detail;
-      if (m === 'explore') lenis?.stop();
-      else {
-        lenis?.start();
+      cancel();
+      if (m !== 'explore') {
         requestAnimationFrame(() => el.querySelector<HTMLElement>('[data-chapter][data-shown="1"]:not([inert])')?.focus({ preventScroll: true }));
       }
       update();
     };
     const onScrollTo = (e: Event) => {
       const px = (e as CustomEvent<number>).detail;
-      if (lenis) { lenis.scrollTo(px, { immediate: true, force: true }); } else scrollTo(0, px);
+      cancel();
+      scrollTo(0, px);
       update();
     };
     addEventListener('scroll', update, { passive: true });
@@ -168,7 +161,8 @@ export default function Overlay() {
     return () => {
       delete document.documentElement.dataset.jread;
       cue?.removeEventListener('click', advance);
-      lenis?.destroy();
+      cancel();
+      interrupts.forEach(type => removeEventListener(type, cancel));
       removeEventListener('scroll', update);
       removeEventListener('resize', onResize);
       removeEventListener('journey:mode', onMode);
@@ -193,7 +187,8 @@ export default function Overlay() {
         lastY = scrollY; lastWidth = innerWidth; lastHeight = innerHeight;
         settledAt = performance.now();
       }
-      if (performance.now() - settledAt > 2500 || document.documentElement.hasAttribute('data-jcatchup')) return;
+      const still = performance.now() - settledAt;
+      if (still < 250 || still > 2500 || document.documentElement.hasAttribute('data-jcatchup')) return;
       const gl = document.querySelector<HTMLCanvasElement>('main[data-journey] [data-terrain] canvas');
       if (!gl || !gl.width) return;
       try { ctx.drawImage(gl, 0, 0, W, H); } catch { return; }
@@ -237,6 +232,8 @@ export default function Overlay() {
         key={c.id}
         tabIndex={-1}
         data-chapter={c.id}
+        data-shown={i === 0 ? '1' : undefined}
+        data-reader={c.card ? '' : undefined}
         aria-label={c.label}
         className={`${styles.chapter} ${styles[cls] ?? ''}`}
         style={{ height: `calc(var(--jvh, 1svh) * ${c.read + 100})` }}
@@ -250,6 +247,11 @@ export default function Overlay() {
 
   return (
     <div ref={root} className={styles.overlay}>
+      <picture className={styles.openingScene}>
+        <source media="(orientation: portrait)" srcSet={`/journey/${season}-portrait.webp`} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img alt="" fetchPriority="high" src={`/journey/${season}-landscape.webp`} />
+      </picture>
       <div className={styles.hud}>
         <span className={styles.hudLabel} data-tone="light" data-tour-only="collapse" aria-hidden>
           <span ref={hudNo} className={styles.no} />

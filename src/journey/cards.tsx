@@ -1,8 +1,5 @@
 'use client';
-// The content of the journey's cards, shared by the scroll tour (Overlay.tsx) and Explore mode (the game's
-// checkpoint cards, src/game/ui). Both render the same components with the same styles; the only difference is how
-// the lines arrive: the tour builds them in when the chapter is shown (overlay.module.css .build), the game passes
-// its own class through CardBuild (they build in when the card opens).
+// Shared with Explore, which supplies its own entrance animation via CardBuild.
 import dynamic from 'next/dynamic';
 import PixelMorph, { PixelGlyph, type LifeIcon } from '@/app/components/landing/PixelMorph';
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -18,8 +15,7 @@ const TravelMap = dynamic(() => import('./TravelMap'), {
   loading: () => <div className={styles.mapLoading} />,
 });
 
-/** The class each line of a card builds in with (the tour's by default). */
-export const CardBuild = createContext<string>(styles.build);
+export const CardBuild = createContext<string>('');
 
 export function Num({ n, label }: { n?: string; label: string }) {
   return (
@@ -143,10 +139,30 @@ export function AboutCard() {
   );
 }
 
+function useNearbyCard() {
+  const card = useRef<HTMLElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = card.current!;
+    if (!el.closest('[data-chapter]') || !window.IntersectionObserver) {
+      setNear(true);
+      return;
+    }
+    // Load media on approach, then preserve state when scrolling away.
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setNear(true); observer.disconnect(); }
+    }, { rootMargin: `${innerHeight * 2}px 0px` });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { card, near };
+}
+
 export function TravelCard() {
+  const { card, near } = useNearbyCard();
   return (
-    <article aria-label="Travel" className={`${styles.card} ${styles.travel}`}>
-      <TravelMap />
+    <article ref={card} aria-label="Travel" className={`${styles.card} ${styles.travel}`}>
+      {near ? <TravelMap /> : <div className={styles.mapLoading} />}
     </article>
   );
 }
@@ -313,7 +329,7 @@ export function ProjectsCard() {
   );
 }
 
-function PreviewClip({ file, label }: { file: string; label: string }) {
+function PreviewClip({ file, label, near }: { file: string; label: string; near: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const paused = useRef(false);
@@ -365,7 +381,7 @@ function PreviewClip({ file, label }: { file: string; label: string }) {
         playsInline
         preload="none"
         aria-hidden="true"
-        poster={`/videos/${file}-poster.jpg`}
+        poster={near ? `/videos/${file}-poster.jpg` : undefined}
         src={`/videos/${file}.mp4`}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
@@ -379,8 +395,9 @@ function PreviewClip({ file, label }: { file: string; label: string }) {
 }
 
 export function VideosCard() {
+  const { card, near } = useNearbyCard();
   return (
-    <article className={`${styles.card} ${styles.videos}`}>
+    <article ref={card} className={`${styles.card} ${styles.videos}`}>
       <B i={0}>
         <Num n="05" label="Videos" />
       </B>
@@ -390,8 +407,8 @@ export function VideosCard() {
         building, what I’m learning and where I’ve been.
       </B>
       <B i={3} className={styles.clips}>
-        <PreviewClip file="work" label="The office" />
-        <PreviewClip file="wander" label="After hours" />
+        <PreviewClip near={near} file="work" label="The office" />
+        <PreviewClip near={near} file="wander" label="After hours" />
       </B>
       <B i={4} className={styles.release}>
         <svg aria-hidden="true" viewBox="0 0 24 16" width="24" fill="currentColor">
@@ -469,7 +486,7 @@ export function ToolsCard() {
 function Services({ backLabel, onBack }: { backLabel: string; onBack: () => void }) {
   const [view, set] = useState('pricing');
   return (
-    <article key={view} data-lenis-prevent className={`${styles.card} ${styles.offers}`}>
+    <article key={view} className={`${styles.card} ${styles.offers}`}>
       <button autoFocus className={styles.action} onClick={() => (view === 'pricing' ? onBack() : set('pricing'))}>
         ← {view === 'pricing' ? backLabel : 'Services'}
       </button>

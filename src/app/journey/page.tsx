@@ -5,6 +5,9 @@ import styles from './journey.module.css';
 export default function JourneyPage() {
   return (
     <main className={styles.root} data-journey>
+      {['route.json', 'h_near.png', 'm_near.png', 'm_far.png'].map(file => (
+        <link key={file} rel="preload" href={`/journey/${file}`} as="fetch" crossOrigin="anonymous" />
+      ))}
       <JourneyClient />
       <Overlay />
       <p className={styles.summary}>

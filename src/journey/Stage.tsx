@@ -28,7 +28,7 @@ declare global { interface Window { __journey?: Hook } }
 
 /** Shared between the loader, the scroll listener and the frame loop without re-rendering React. */
 type Live = {
-  target: number; stage2: number; horn: Stage2 | null; scrolled: boolean; pinned: boolean;
+  target: number; horn: Stage2 | null; pinned: boolean;
   /** scroll offset in viewport-height percent; the timeline maps it to camera progress */
   x: number; tl: Timeline | null;
   /** the camera's distance along the trail (m) and its velocity (m/s): a critically damped spring in metres, so
@@ -83,7 +83,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
     const w = new World(assets, tier, reduce);
     world.current = w;
     hook.hornReady = false;
-    w.plates.set(0, 0, 0, 0);
+    w.plates.set(1, 1, 1, 1);
     const params = new URLSearchParams(location.search);
     if (params.has('s')) params.set('p', String(w.jc.pAt(Number(params.get('s')))));
     if (params.has('p')) { live.current.pinned = true; w.progress = live.current.target = Math.min(1, Math.max(0, Number(params.get('p')))); live.current.sCam = w.jc.arcAt(w.progress); }
@@ -94,6 +94,14 @@ function Scene({ assets, tier, hook, live, overlay }: {
     reducedMotion.current = reduce;
     const tl = buildTimeline(CHAPTERS, w.jc, reduce);
     live.current.tl = tl;
+    // Scrolling is available while assets stream. Start at the reader's
+    // current chapter rather than flying through everything they passed.
+    if (!live.current.pinned) {
+      live.current.x = Math.max(0, scrollY) * 100 / scrollUnit();
+      live.current.look.lastX = live.current.x;
+      live.current.sCam = tl.s(live.current.x);
+      w.progress = live.current.target = w.jc.pAt(live.current.sCam);
+    }
     hook.map = (u) => tl.p(Math.min(1, Math.max(0, u)) * tl.max);
     hook.setS = (m) => hook.setProgress(w.jc.pAt(m));
     hook.setProgress = (p) => { live.current.pinned = true; w.progress = live.current.target = p; live.current.sCam = w.jc.arcAt(p); hook.progress = p; };
@@ -155,31 +163,18 @@ function Scene({ assets, tier, hook, live, overlay }: {
     const dt = Math.min(0.1, (now - last.current) / 1000);
     last.current = now;
     const L = live.current;
-    // the scroll position (the overlay owns Lenis; reading scrollY each frame keeps this side independent of it)
+    // Follow native document scrolling without blocking input on a render.
     const g = game.current;
     const exploring = !!g && g.mode !== 'tour';
-    if (scrollY > 4) L.scrolled = true;
     if (!exploring) L.x = (Math.max(0, scrollY) / scrollUnit()) * 100;
     if (L.horn && !hook.hornReady) { hook.hornReady = w.addStage2(L.horn.horn, L.horn.outer); }
 
-    // print-run intro: the plates print light -> mid -> shade -> key, each waiting on real loading progress of the
-    // peak tile; scrolling hurries it along
+    // Recordings can still scrub the individual ink plates.
     if (introFixed.current != null) {
-      // fixed intro position (tests and recordings): plates stagger the way the live intro prints them
       const x = introFixed.current;
       const pl = (i: number) => Math.min(1, Math.max(0, (x - i * 0.22) / 0.34));
       w.plates.set(pl(0), pl(1), pl(2), pl(3));
-    } else if (w.plates.w < 1) {
-      const P = [w.plates.x, w.plates.y, w.plates.z, w.plates.w];
-      const gate = [0, 0.34, 0.67, 1];
-      const speed = L.scrolled ? 5 : 1.6;
-      for (let i = 0; i < 4; i++) {
-        const prevOk = i === 0 || P[i - 1] > 0.6;
-        const loaded = L.stage2 >= gate[i] && (i < 3 || hook.hornReady);
-        if (prevOk && (loaded || L.scrolled)) P[i] = Math.min(1, P[i] + dt * speed);
-      }
-      w.plates.set(P[0], P[1], P[2], P[3]);
-    }
+    } else if (w.plates.w < 1) w.plates.set(1, 1, 1, 1);
 
     let gap = 0;
     // never let a bad value (a hot reload keeping older state, a NaN from anywhere) wedge the loop: start again
@@ -248,6 +243,9 @@ function Scene({ assets, tier, hook, live, overlay }: {
     if (c.style.opacity !== opacity) c.style.opacity = opacity;
     w.render(state.gl, c.width, c.height, state.viewport.dpr, time, gf);
 
+    // Reveal only after the renderer has drawn an actual landscape.
+    if (!document.documentElement.hasAttribute('data-jready')) document.documentElement.setAttribute('data-jready', '');
+
     const o = overlay.current;
     if (o.alt) {
       const t = fmtAlt(gf && gf.k > 0.5 ? gameLive.alt : w.jc.altitudeAt(w.progress));
@@ -264,23 +262,22 @@ function Scene({ assets, tier, hook, live, overlay }: {
 
 export default function Stage() {
   const [assets, setAssets] = useState<Assets | null>(null);
-  const [loaded, setLoaded] = useState(0);
   // client-only (dynamic import with ssr: false), so window exists; ?tier=low|high overrides for testing
   const [tier] = useState<Tier>(() => {
     const t = new URLSearchParams(location.search).get('tier');
     return t === 'low' || t === 'high' ? t : detectTier();
   });
-  // ?dpr=N renders at a fixed device-pixel ratio (screenshots); live pages cap it at 1.5
+  // ?dpr=N renders at a fixed device-pixel ratio (screenshots); reduce fill cost on small or memory-constrained devices
   const [dprSetting] = useState<number | [number, number]>(() => {
     const d = Number(new URLSearchParams(location.search).get('dpr'));
-    return d > 0 ? d : [1, 1.5];
+    return d > 0 ? d : [1, tier === 'low' ? 1.15 : 1.5];
   });
   const [hook] = useState<Hook>(() => ({
     ready: false, error: null, progress: 0, variant: 'A', hornReady: false, manual: false,
     setProgress() {}, setS() {}, setVariant() {}, setTime() {}, setIntro() {}, map: () => 0, frame: async () => {}, info: () => null,
     game: null,
   }));
-  const live = useRef<Live>({ target: 0, stage2: 0, horn: null, scrolled: false, pinned: false, x: 0, tl: null, sCam: 0, vel: 0, mx: 0, my: 0, winter: 0, sync: 1,
+  const live = useRef<Live>({ target: 0, horn: null, pinned: false, x: 0, tl: null, sCam: 0, vel: 0, mx: 0, my: 0, winter: 0, sync: 1,
     look: { yaw: 0, pitch: 0, vYaw: 0, vPitch: 0, dragging: false, lastX: 0 } });
   const overlay = useRef<Overlay>({ alt: null });
 
@@ -289,22 +286,29 @@ export default function Stage() {
     return () => { if (window.__journey === hook) delete window.__journey; };
   }, [hook]);
 
-  // stage 1 is everything frame 0 needs; the peak tile then streams in behind the print-run intro
+  // Reuse the route request when Strict Mode replays the loader effect.
+  const routeRequest = useRef<ReturnType<typeof loadRoute> | null>(null);
+  // Render the lake first, then stream the distant peak.
   useEffect(() => {
     let alive = true;
     const low = tier === 'low';
     (async () => {
-      const route = await loadRoute();
-      const a = await loadStage1(route, low, (f) => { if (alive) setLoaded(f); });
+      const route = await (routeRequest.current ??= loadRoute());
+      if (!alive) return;
+      const a = await loadStage1(route, low);
       if (!alive) return;
       setAssets(a);
-      const horn = await loadStage2(route, low, (f) => { live.current.stage2 = f; });
+      const horn = await loadStage2(route, low);
       if (alive) live.current.horn = horn;
     })().catch((e) => { hook.error = String(e); console.error(e); });
     return () => { alive = false; };
   }, [tier, hook]);
 
-  useEffect(() => () => { document.documentElement.style.removeProperty('--jsync'); document.documentElement.removeAttribute('data-jcatchup'); }, []);
+  useEffect(() => () => {
+    document.documentElement.style.removeProperty('--jsync');
+    document.documentElement.removeAttribute('data-jcatchup');
+    document.documentElement.removeAttribute('data-jready');
+  }, []);
 
   // season (the toggle lives in the overlay) and pointer look-around
   useEffect(() => {
@@ -373,7 +377,7 @@ export default function Stage() {
 
   return (
     <>
-      {assets ? (
+      {assets && (
         <Canvas
           aria-hidden
           data-terrain
@@ -385,10 +389,6 @@ export default function Stage() {
         >
           <Scene assets={assets} tier={tier} hook={hook} live={live} overlay={overlay} />
         </Canvas>
-      ) : (
-        <div className={styles.paper} aria-hidden>
-          <span className={styles.loadLine} style={{ transform: `scaleX(${loaded})` }} />
-        </div>
       )}
       <div className={styles.altimeter} data-tone="light" aria-hidden>
         <span className={styles.stopName}>Elevation</span>
