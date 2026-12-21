@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
+import PalletoCover from "../../components/PalletoCover";
 import Layout from "../../components/Layout";
 
 type Project = {
@@ -55,7 +56,6 @@ const PHOTO_SRC: Record<string, string> = {
   "photo-ebay": "/images/modelcar.png",
 };
 
-const PALLETO_SWATCHES = ["#D14B2D", "#1F1B19", "#C9B591", "#5A6E64", "#EFE7D7"];
 const SCATTER_PTS = [[20,80],[35,66],[45,72],[58,54],[66,60],[78,40],[88,46],[30,74],[52,58],[72,50]];
 
 export default function ProjectsPage() {
@@ -96,19 +96,7 @@ export default function ProjectsPage() {
 
               {/* ── cover thumbnail ── */}
               {p.cover === "palleto" && (
-                <div className="thumb palleto">
-                  <span className="thumb-label">{p.label}</span>
-                  <div className="pcard-stage">
-                    <div className="pcard">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <div className="pcard-photo"><img src="/images/palleto-koi.png" alt="" /></div>
-                      <div className="pcard-pal">
-                        {PALLETO_SWATCHES.map((c) => <span key={c} style={{ background: c }} />)}
-                      </div>
-                      <div className="pcard-title">Wet Pavement, Bright Fish</div>
-                    </div>
-                  </div>
-                </div>
+                <div className="thumb"><PalletoCover /></div>
               )}
 
               {p.cover === "peanuts" && (
@@ -267,7 +255,6 @@ export default function ProjectsPage() {
         .thumb{ height:168px; position:relative; overflow:hidden; background:linear-gradient(135deg,#d8dcd5,#c9d4ce); }
         .thumb-label{ position:absolute; top:13px; left:13px; z-index:4; font-family:var(--font-mono); font-size:0.62rem; letter-spacing:0.12em; text-transform:uppercase; color:var(--ink-2); opacity:0.8; }
         .thumb.slush .thumb-label,.thumb.photo .thumb-label{ color:#fff; opacity:0.9; text-shadow:0 1px 4px rgba(0,0,0,0.5); }
-        .thumb.palleto .thumb-label{ color:#8B847A; opacity:1; }
         .thumb.peanuts .thumb-label,.thumb.federated .thumb-label,.thumb.code .thumb-label{ color:#fff; opacity:0.85; text-shadow:0 1px 4px rgba(0,0,0,0.4); }
 
         /* ── card body ── */
@@ -287,17 +274,6 @@ export default function ProjectsPage() {
         /* ── slush ── */
         .thumb.slush{ background:#1a1a1a; display:grid; place-items:center; }
         .slush-img{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; padding:22px 28px; }
-
-        /* ── palleto ── */
-        .thumb.palleto{ background:#F2EEE4; }
-        .thumb.palleto::after{ content:''; position:absolute; inset:0; z-index:1; pointer-events:none; background:radial-gradient(70% 60% at 18% 8%,rgba(255,255,255,0.6),transparent 55%),radial-gradient(80% 70% at 95% 100%,rgba(214,202,180,0.35),transparent 60%); }
-        .pcard-stage{ position:absolute; inset:0; z-index:2; display:flex; align-items:center; justify-content:center; }
-        .pcard{ position:relative; z-index:2; width:210px; background:#fff; border-radius:14px; box-shadow:0 2px 6px rgba(28,22,10,0.06),0 16px 34px rgba(28,22,10,0.18); padding:9px; transform:rotate(-3deg); }
-        .pcard-photo{ width:100%; aspect-ratio:2/1; border-radius:8px; overflow:hidden; background:#F7F4ED; }
-        .pcard-photo img{ width:100%; height:100%; object-fit:cover; }
-        .pcard-pal{ display:flex; gap:4px; padding:7px 1px 0; }
-        .pcard-pal span{ flex:1; height:13px; border-radius:4px; box-shadow:inset 0 0 0 1px rgba(0,0,0,0.05); }
-        .pcard-title{ font-family:'Instrument Serif',Georgia,serif; font-size:16px; color:#1C1A17; padding:6px 2px 1px; line-height:1; }
 
         /* ── peanuts ── */
         .thumb.peanuts{ background:linear-gradient(150deg,#1c2620,#0e1410); }

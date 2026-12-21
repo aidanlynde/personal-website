@@ -1,0 +1,59 @@
+.hud {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+  color: #f7f4e6;
+  font: 600 11px/1.4 var(--font-geist-mono), monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  --ink: #142824;
+  --mint: #b7f2c1;
+}
+.hud button {
+  pointer-events: auto;
+  background: var(--ink);
+  color: inherit;
+  cursor: pointer;
+  padding: 10px;
+  font: inherit;
+  text-transform: inherit;
+  border: 1px solid #ffffff44;
+}
+.hud button:hover, .panel button:last-child { background: var(--mint); color: var(--ink); }
+.panel, .bar, .cue, .foot {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  width: min(92%, 480px);
+  box-sizing: border-box;
+}
+.panel { bottom: 6%; padding: 16px; text-align: center; border-top: 4px solid var(--mint); }
+.panel h2 { color: inherit; font: bold clamp(24px,6vw,39px)/1.15 var(--font-geist-sans), sans-serif; letter-spacing: -.05em; margin: 8px 0; text-transform: none; }
+.panel p { color: inherit; font: 14px/1.6 var(--font-geist-sans), sans-serif; text-transform: none; letter-spacing: normal; margin: 10px 0; }
+.panel footer, .bar, .foot { display: flex; justify-content: space-between; align-items: center; }
+.panel footer { margin-top: 16px; }
+.bar { top: 18px; padding: 9px 14px; }
+.bar b { font-size: clamp(14px,3vw,19px); letter-spacing: -.03em; }
+.bar em, .panel strong { color: var(--mint); font-style: normal; }
+.rail { position: absolute; inset: 100% 0 auto; background: #757d70; height: 5px; }
+.rail div { height: 100%; background: var(--mint); }
+.rail i { position: absolute; top: 0; height: 100%; width: 2px; background: white; }
+.cue { top: 81px; width: max-content; padding: 7px 13px; }
+.foot { bottom: 6%; background: transparent; }
+.foot strong:not(:empty) { background: var(--mint); color: var(--ink); padding: 9px; }
+@media (max-width: 440px) {
+  .hud { font-size: 9px; }
+  .hud button { padding: 8px; }
+  .panel { padding: 12px; }
+  .bar em { display:block; }
+}
+.panel .sound { padding: 4px 7px; margin-top: 6px; font-size: 10px; }
+.stats { display: flex; align-items: baseline; gap: 12px; justify-content: center; }
+.panel .sound[aria-pressed="true"]:not(:hover) { color: var(--mint); }
+@media (max-height: 610px) {
+  .panel { bottom: 4%; padding: 10px; }
+  .panel p, .panel h2, .panel footer { margin: 4px 0; }
+  .panel h2 { font-size: 24px; }
+}
