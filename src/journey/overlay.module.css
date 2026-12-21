@@ -851,15 +851,43 @@ button.mpin {
 .dark .heading canvas { filter: invert(1); }
 .gallery {
   width: min(550px, 100%);
-  height: 466px;
+  min-height: 534px;
   display: flex;
   flex-direction: column;
+}
+.projectNav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: -8px 0 10px;
+}
+.projectNav .kicker { margin: 0; }
+.projectNav button {
+  cursor: pointer;
+  font: 600 11px/1.3 var(--mono);
+  color: inherit;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  background: transparent;
+  border: 1px solid currentColor;
+  padding: 8px 10px;
+}
+.projectNav button:is(:hover,:focus-visible) { background: var(--ink); color: var(--paper); }
+.projectSummary { font-size: 13px; line-height: 1.35; margin-bottom: 8px; }
+.cover[data-art='auth'] { background: #1e303d; color: var(--paper); font-size: clamp(12px, 2vw, 17px); }
+.cover code span { color: #a2cfb9; }
+.cover:is([data-art='energy'],[data-art='econometrics'],[data-art='ml']) img {
+  object-fit: contain;
+  background: white;
 }
 .tiles {
   margin-top: 18px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 20px 14px;
+  align-content: space-between;
   flex: 1;
 }
 .tiles button, .tools > a, .tools > button, .action, .ctaRow button.more {
@@ -872,13 +900,13 @@ button.mpin {
   cursor: pointer;
 }
 .tiles button { display: flex; flex-direction: column; font: inherit; }
-.tiles strong { margin: 8px 0 4px; line-height: 1.15; font-size: clamp(14px, 2vw, 18px); }
+.tiles strong { text-wrap: balance; margin: 8px 0 4px; line-height: 1.15; font-size: clamp(14px, 2vw, 18px); }
 .tiles small, .detail small, .tools small, .shop strong {
   font: 500 11px/1.4 var(--mono);
   letter-spacing: .06em;
   text-transform: uppercase;
 }
-.tiles small { border-left: 6px solid #777876; padding-left: 6px; }
+.tiles small { margin-top: auto; border-left: 6px solid #777876; padding-left: 6px; }
 .tiles [data-art='peanuts'] ~ small { border-color: #427457; }
 .tiles [data-art='palleto'] ~ small { border-color: #ab7337; }
 .cover {
@@ -896,7 +924,7 @@ button.mpin {
 .cover img { object-fit: cover; }
 .cover[data-art='slush'] img { object-fit: contain; transform: scale(.78); }
 .tiles button:hover .cover { outline: 2px solid var(--ink); }
-.detail { overflow: auto; overflow-wrap: anywhere; }
+.detail { max-height: 486px; overflow: auto; overflow-wrap: anywhere; }
 .detail .cover { margin: 14px 0; }
 .detail p, .news, .tools, .offers { font-size: 15px; line-height: 1.5; }
 .action, .detail a {
@@ -976,8 +1004,7 @@ button.mpin {
   .offers :global(.calculator-page) :global(.intro) { padding: 12px 0; }
 }
 @media (max-width: 520px) {
-  .gallery { height: 430px; }
-  .tiles { gap: 10px; }
+  .tiles { gap: 18px 10px; }
   .cover { height: 80px; }
   .detail .cover { height: 64px; margin: 6px 0 10px; }
   .detail p { font-size: 14px; line-height: 1.4; margin: 8px 0; }

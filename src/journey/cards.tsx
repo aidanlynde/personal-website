@@ -6,7 +6,7 @@
 import dynamic from 'next/dynamic';
 import PixelMorph, { PixelGlyph, type LifeIcon } from '@/app/components/landing/PixelMorph';
 import { createContext, useContext, useEffect, useState, type CSSProperties } from 'react';
-import { PERSON, PROJECTS } from './chapters';
+import { PERSON, PROJECTS, RESEARCH_PROJECTS } from './chapters';
 import NewsletterForm from '@/app/components/landing/NewsletterForm';
 import { CALENDLY_URL, PACKAGES, PROCESS, FAQS } from '@/app/routes/consulting/offers';
 import Image from 'next/image';
@@ -162,17 +162,23 @@ function Title({ icon, children }: { icon: LifeIcon; children: string }) {
   );
 }
 
-type Project = (typeof PROJECTS)[number];
+type Project = (typeof PROJECTS | typeof RESEARCH_PROJECTS)[number];
+const covers = {
+  palleto: 'palleto-koi.png',
+  slush: 'slush-logo.png',
+  energy: 'heatmap.png',
+  econometrics: 'output1.png',
+  ml: 'k-means-clust-5.png',
+};
 function Cover({ id }: { id: Project['id'] }) {
   return (
     <span aria-hidden className={styles.cover} data-art={id}>
-      {id === 'palleto' || id === 'slush' ? (
-        <Image
-          fill
-          sizes="400px"
-          alt=""
-          src={id === 'slush' ? '/images/slush-logo.png' : '/images/palleto-koi.png'}
-        />
+      {id === 'auth' ? (
+        <code>
+          <span>POST</span> /auth/login
+        </code>
+      ) : id !== 'peanuts' && id !== 'learning' ? (
+        <Image fill sizes="400px" alt="" src={`/images/${covers[id]}`} />
       ) : (
         <svg viewBox="0 0 180 96" fill="#eeeade">
           {id === 'peanuts' ? (
@@ -202,24 +208,27 @@ function Cover({ id }: { id: Project['id'] }) {
 }
 
 export function ProjectsCard() {
+  const [research, setResearch] = useState(false);
+  const projects = research ? RESEARCH_PROJECTS : PROJECTS;
   const [item, select] = useState<Project | null>(null);
   return (
     <article
       className={`${styles.card} ${styles.gallery}`}
       onKeyDown={(e) => {
-        if (item && e.key === 'Escape') {
+        if ((item || research) && e.key === 'Escape') {
           e.preventDefault();
-          select(null);
+          if (item) select(null);
+          else setResearch(false);
         }
       }}
     >
       {item ? (
         <div className={styles.detail}>
           <button className={styles.action} autoFocus onClick={() => select(null)}>
-            ← Projects
+            ← {research ? 'Research projects' : 'Projects'}
           </button>
           <Cover id={item.id} />
-          <Title icon="laptop">{item.title}</Title>
+          <Title icon={research ? 'book' : 'laptop'}>{item.title}</Title>
           <small>
             {item.status} · {item.stack}
           </small>
@@ -234,15 +243,19 @@ export function ProjectsCard() {
         </div>
       ) : (
         <>
-          <B i={0}>
+          <B i={0} className={styles.projectNav}>
             <Num n="04" label="Projects" />
+            <button type="button" onClick={() => setResearch(!research)}>
+              {research ? '← Featured projects' : 'Research projects →'}
+            </button>
           </B>
-          <Title icon="laptop">Things I’ve built</Title>
+          <Title icon={research ? 'book' : 'laptop'}>{research ? 'Research projects' : 'Things I’ve built'}</Title>
           <B i={2} className={styles.tiles}>
-            {PROJECTS.map((p) => (
+            {projects.map((p) => (
               <button key={p.id} onClick={() => select(p)}>
                 <Cover id={p.id} />
-                <strong>{p.title} ↗</strong>
+                <strong>{p.title}&nbsp;↗</strong>
+                <span className={styles.projectSummary}>{p.summary}</span>
                 <small>{p.status}</small>
               </button>
             ))}

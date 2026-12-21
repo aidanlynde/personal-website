@@ -316,3 +316,9 @@ Winter launch now aims along Hörnli. Tested four headings on real terrain. At -
 - Verified TypeScript, targeted lint and all 48 Journey tests. Playwright Chromium at 1024×844 and 390×844 covered four project details and back, tools and converter navigation, signup UI with a stub, service navigation and estimate changes. Verified both sample PDFs contain only the proposal and preserve the summit position. Still check a real HEIC batch, touch hardware and Explore dialogs. No production writes.
 - Local preview on 127.0.0.1:3127 uses an isolated Next copy. Its temporary CRM_API_URL points to the existing newsletter router on 127.0.0.1:4017 with local PostgreSQL. Initialized newsletter storage only, leaving unrelated training migrations alone. Tested blank validation and duplicate handling through the local Next proxy and removed the one generated test row. Normal development uses the existing backend on 4000. Check the production CRM_API_URL and newsletter endpoint before release.
 - Usage snapshot at handoff was 78% of the five-hour window and 36% of the weekly allowance remaining. Recheck live limits before a longer pass.
+
+### Research gallery
+
+Chapter 04 now switches between Featured and Research projects in the shared Tour and Explore reader. All eight tiles show short summaries. Research uses the three original charts, the energy paper link, and repository links from the original project pages, including both auth templates. Project details return to their originating gallery.
+
+Verified the gallery at 390 and 768 CSS pixels in Chromium, with TypeScript, lint and 48 Journey tests passing. External destinations were copied from the original routes and were not live-tested. Usage at this checkpoint was 67% remaining for five hours and 35% remaining weekly.

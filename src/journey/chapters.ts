@@ -79,3 +79,34 @@ export const PROJECTS = [
     links: [['Live demo', 'https://ppfl-demo.vercel.app/'], ['API docs', 'https://ppfl-demo-production.up.railway.app/docs'], ['Frontend', 'https://github.com/aidanlynde/ppfl-demo-frontend'], ['Backend', 'https://github.com/aidanlynde/ppfl-demo']],
   },
 ] as const;
+
+export const RESEARCH_PROJECTS = [
+  {
+    id: 'energy', title: 'Energy Consumption Analysis', status: '2023',
+    summary: 'Compare energy use and emissions across countries.',
+    story: 'I combined IEA and World Bank data to see how reliance on coal, oil and renewables varied with economic growth. I grouped countries by their energy use and mapped the results.',
+    stack: 'Environmental economics · Regression · Clustering',
+    links: [['Paper', 'https://github.com/aidanlynde/energy-consumption-analysis/blob/main/energy-consumption-analysis/ECO415_dataproject_Lynde_Aidan.pdf'], ['Code', 'https://github.com/aidanlynde/energy-consumption-analysis']],
+  },
+  {
+    id: 'econometrics', title: 'Applied Econometrics', status: '2023',
+    summary: 'Test economic hypotheses with real data in R.',
+    story: 'For ECON 471 at UIUC, Kareem B., Luigi D. and I worked through problem sets using regression, instrumental variables and panel data. I also simulated data to test statistical assumptions.',
+    stack: 'UIUC · ECON 471 · R',
+    links: [['Problem sets', 'https://github.com/aidanlynde/applied-econometrics']],
+  },
+  {
+    id: 'ml', title: 'Applied Machine Learning', status: '2023–24',
+    summary: 'Explore clusters and train neural networks.',
+    story: 'In ECON 491 at UIUC, I used k-means to discover groups in unlabeled data and trained neural networks to model nonlinear relationships. I chose the data and designed the features for my experiments.',
+    stack: 'UIUC · ECON 491 · Neural networks · K-means',
+    links: [['Projects', 'https://github.com/aidanlynde/Applied-Machine-Learning']],
+  },
+  {
+    id: 'auth', title: 'FastAPI Auth Templates', status: '2024',
+    summary: 'Add Firebase sign-in to a new app.',
+    story: 'I paired a FastAPI backend with a Next.js frontend so I could reuse the same login flow across projects. Firebase handles email and password sign-in, OAuth and database synchronization.',
+    stack: 'FastAPI · Firebase · Next.js · Google Cloud',
+    links: [['FastAPI template', 'https://github.com/aidanlynde/Python-FastAPI-TEMPLATE'], ['Next.js template', 'https://github.com/aidanlynde/Next-js-TEMPLATE']],
+  },
+] as const;
