@@ -288,3 +288,8 @@ Winter launch now aims along Hörnli. Tested four headings on real terrain. At -
 - TypeScript, targeted lint and 48 tests passed. Remaining usage was 62% five-hour and 50% weekly.
 
 - Refined PixelPeak with a hand-shaped Stellisee profile, steep summit, broken snow bands and a narrower turn. Checked the animation over the lake. TypeScript, targeted lint and 48 tests passed. Remaining usage was 58% five-hour and 49% weekly.
+
+### Alpine scene and live Mapbox verification
+
+- Replaced the rotating solo peak with three ridges, drifting clouds and a rippling lake reflection. Checked desktop and 390 px wide.
+- The public token is now configured locally and in the isolated preview. Verified custom Mapbox tiles and Oahu on desktop. Fixed cropping on resize and verified Hawaii through Japan fit at 390 px, then opened Tokyo and closed its details. TypeScript, targeted lint and 48 tests passed. Remaining usage was 49% five-hour and 48% weekly.

@@ -665,7 +665,7 @@ button.mpinOn {
   .facts {
     grid-template-columns: 1fr 1fr;
   }
-  .map, .mapLoading { height: min(56svh, 440px); }
+  .map, .mapLoading { height: min(56svh, 72vw, 440px); }
   .rail {
     display: none;
   }

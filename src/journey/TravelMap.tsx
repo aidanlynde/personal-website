@@ -10,6 +10,8 @@ import { DESTINATIONS, type Destination } from '@/data/destinations';
 import styles from './overlay.module.css';
 
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
+const bounds: [[number, number], [number, number]] = [[-162, 10], [145, 60]];
+const fitBoundsOptions = { padding: 16, duration: 0 };
 
 // Both readers use the same projection. Reuse its outlines rather than fetching and
 // projecting the world again on the frame that opens the hut.
@@ -44,7 +46,8 @@ export default function TravelMap() {
       <div className={styles.map}>
         {TOKEN && !failed ? (
           <Map
-            initialViewState={{ bounds: [[-162, 10], [145, 60]], fitBoundsOptions: { padding: 24 } }}
+            initialViewState={{ bounds, fitBoundsOptions }}
+            onResize={({ target }) => target.fitBounds(bounds, fitBoundsOptions)}
             minZoom={-2}
             projection={{ name: 'mercator' }}
             onClick={() => setSel(null)}

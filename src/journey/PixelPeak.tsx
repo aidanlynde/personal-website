@@ -3,89 +3,69 @@
 import { useEffect, useRef } from 'react';
 import styles from './overlay.module.css';
 
-const grid = 44;
-const ink = [[21,23,27], [46,64,84], [82,109,135], [150,171,186], [227,224,214]];
+// A small cutout of the Stellisee skyline. Draw whole pixels so the moving
+// cloud banks and lake reflection stay crisp at the same scale as the rocks.
+const grid = 48;
+const inks = ['#15171b', '#2e4054', '#526d87', '#96abba', '#e3e0d6', '#f6f5ef'];
+type Point = [number, number];
 
-// Profile from Stellisee. Each ledge gives the drop from the summit,
-// left skyline, near ridge, right skyline and depth in sprite pixels.
-// The summit leans left over the steep wall above the lower shoulder.
-const ledges = [
-  [0,  -3, -3, -2,  0],
-  [3,  -5, -1,  0,  2],
-  [6,  -7,  0,  2,  3],
-  [7,  -6,  1,  3,  4],
-  [10, -6,  1,  4,  5],
-  [14, -7,  2,  7,  7],
-  [18, -8,  1,  8,  9],
-  [21,-11,  0, 10, 11],
-  [23,-11, -2, 13, 12],
-  [26,-15, -3, 15, 14],
-  [29,-19, -6, 19, 16],
-];
-
-const rings = Array.from({ length: 88 }, (_, row) => {
-  const y = row / 3;
-  const end = ledges.findIndex(([drop], i) => i > 0 && drop >= y);
-  const a = ledges[end-1], b = ledges[end];
-  const t = (y-a[0]) / (b[0]-a[0]);
-  const [, left, ridge, right, depth] = a.map((v, i) => v + t*(b[i]-v));
-  const corners = [[right,0], [ridge,depth], [left,0], [(left+right)/2,-depth]];
-  return Array.from({ length: 96 }, (_, i) => {
-    const face = Math.floor(i/24), u = (i%24)/24;
-    const [x0,z0] = corners[face], [x1,z1] = corners[(face+1)%4];
-    // Broken snow ledges cut diagonally across the two exposed faces.
-    const strata = y + (face === 1 ? -6 : 5)*u + .6*Math.sin(i*2.3);
-    const gully = Math.sin(i*1.56 + y*.32) + .55*Math.sin(i*3.17 - y*.8);
-    const rock = .38*gully*Math.sin(Math.PI*u);
-    return {
-      x: x0 + u*(x1-x0),
-      z: z0 + u*(z1-z0) + rock,
-      y: 4 + y,
-      snow: y < 1 || (face === 1 && y > 6 && (strata%5 < 1 || gully > 1.2)) ||
-        (face === 0 && (u > .9 || (y > 12 && strata%7 < .85))),
-    };
-  });
-});
-
-function draw(image: ImageData, depth: Float32Array, time: number) {
-  const angle = .38*Math.sin(time*.43);
-  const ca = Math.cos(angle), sa = Math.sin(angle);
-  const pixels = image.data;
-  pixels.fill(0);
-  depth.fill(-Infinity);
-  const paint = (index: number, color: number) => {
-    const offset = 4*index;
-    pixels[offset] = ink[color][0];
-    pixels[offset+1] = ink[color][1];
-    pixels[offset+2] = ink[color][2];
-    pixels[offset+3] = 255;
+function draw(ctx: CanvasRenderingContext2D, time: number) {
+  ctx.clearRect(0, 0, grid, grid);
+  const bar = (color: number, x: number, y: number, width: number, height = 1) => {
+    ctx.fillStyle = inks[color];
+    ctx.fillRect(x, y, width, height);
   };
-  for (let row = rings.length-1; row >= 0; row--) {
-    const ring = rings[row];
-    for (let i = 0; i < ring.length; i++) {
-      const p = ring[i], q = ring[(i+1) % ring.length];
-      const x = p.x*ca - p.z*sa, z = p.x*sa + p.z*ca;
-      const dx = (q.x-p.x)*ca - (q.z-p.z)*sa;
-      const dz = (q.x-p.x)*sa + (q.z-p.z)*ca;
-      if (dx >= 0) continue;
-      const light = -dz / Math.hypot(dx,dz);
-      const shade = light > .94 ? 3 : light > .12 ? 2 : light > -.85 ? 1 : 0;
-      const col = Math.round(22+x), y = Math.round(p.y+z*.28);
-      for (let j = 0; j < 2; j++) {
-        for (let k = -1; k <= 0; k++) {
-          const index = (y+j)*grid + col+k;
-          if (z <= depth[index]) continue;
-          depth[index] = z;
-          paint(index, Math.min(4, shade + (p.snow ? 2 : 0)));
-        }
-      }
+  // Scan-convert the outlines to avoid antialiasing along shared ridges.
+  const facet = (color: number, points: Point[]) => {
+    const ys = points.map(p => p[1]);
+    for (let y = Math.min(...ys); y < Math.max(...ys); y++) {
+      const xs: number[] = [];
+      points.forEach(([x0,y0], i) => {
+        const [x1,y1] = points[(i+1) % points.length];
+        if ((y0 > y) !== (y1 > y)) xs.push(Math.round(x0+(y+.5-y0)*(x1-x0)/(y1-y0)));
+      });
+      xs.sort((a,b) => a-b);
+      for (let i = 0; i < xs.length; i += 2) bar(color, xs[i], y, xs[i+1]-xs[i]);
     }
+  };
+  const drift = Math.round(3*Math.sin(time*.54));
+  for (let y = -5; y <= 5; y++) {
+    const r = Math.round(Math.sqrt(29-y*y));
+    bar(2, 11-r, 12+y, 2*r+1);
   }
-  // Outline only the outer silhouette so the interior keeps its blue planes.
-  for (let i = grid; i < depth.length-grid; i++) {
-    if (Number.isFinite(depth[i])) continue;
-    if (Number.isFinite(depth[i-1]) || Number.isFinite(depth[i+1]) ||
-        Number.isFinite(depth[i-grid]) || Number.isFinite(depth[i+grid])) paint(i, 0);
+  bar(3, 4+drift, 13, 8);
+  bar(3, 6+drift, 12, 4);
+  bar(3, 34-drift, 10, 9);
+  bar(3, 37-drift, 9, 4);
+
+  // Two lower summits frame the high, windward snow face.
+  facet(0, [[1,31],[9,21],[12,19],[15,22],[24,9],[26,8],[31,18],[34,21],[38,16],[47,30],[47,34],[1,34]]);
+  facet(2, [[2,31],[12,20],[17,26],[11,33]]);
+  facet(4, [[4,29],[12,20],[10,25],[8,25]]);
+  facet(1, [[12,20],[16,25],[10,31],[13,25]]);
+  facet(2, [[30,28],[38,18],[46,31],[37,33]]);
+  facet(4, [[32,27],[38,18],[37,23],[35,23]]);
+  facet(1, [[38,18],[46,31],[39,27]]);
+  facet(0, [[5,33],[15,23],[24,10],[26,9],[32,21],[43,34]]);
+  facet(1, [[9,33],[25,10],[30,20],[40,33]]);
+  facet(3, [[8,33],[18,20],[25,10],[23,20],[25,23],[19,30],[22,26],[17,33]]);
+  facet(5, [[13,27],[25,10],[22,18],[19,20],[20,18]]);
+  facet(4, [[11,32],[22,21],[19,26],[17,26]]);
+  facet(2, [[25,11],[30,21],[28,20],[32,27],[27,22]]);
+  facet(2, [[18,33],[26,25],[28,28],[26,27]]);
+  facet(3, [[30,32],[33,28],[37,32]]);
+  bar(0, 1, 33, 46);
+  for (let y = 0; y < 8; y++) {
+    const x = 3+2*y;
+    const ripple = Math.round(2*Math.sin(time*2+y*1.8));
+    bar(y%2 ? 2 : 3, x, 34+y, 48-2*x);
+    bar(1, 16+y+ripple, 34+y, 16-2*y);
+    bar(4, 13+y+ripple, 34+y, 5);
+  }
+  for (const [x,y] of [[4,26],[8,28],[42,25],[45,29]]) {
+    bar(0, x, y, 1, 35-y);
+    bar(0, x-1, y+2, 3, 2);
+    bar(0, x-2, y+4, 5, 2);
   }
 }
 
@@ -94,12 +74,6 @@ export default function PixelPeak() {
   useEffect(() => {
     const canvas = ref.current, ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    const image = ctx.createImageData(grid, grid);
-    const depth = new Float32Array(grid*grid);
-    const render = (time: number) => {
-      draw(image, depth, time);
-      ctx.putImageData(image, 0, 0);
-    };
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     let visible = false, elapsed = 0, last = 0;
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -111,10 +85,10 @@ export default function PixelPeak() {
         const now = performance.now();
         elapsed += (now-last)/1000;
         last = now;
-        render(elapsed);
-      }, 1000/16);
+        draw(ctx, elapsed);
+      }, 1000/10);
     };
-    render(0);
+    draw(ctx, 0);
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       update();
