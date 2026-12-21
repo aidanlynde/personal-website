@@ -184,24 +184,24 @@ function Cover({ id }: { id: Project['id'] }) {
           {id === 'peanuts' ? (
             <g shapeRendering="crispEdges">
               {/* Federal courthouse behind the filing and inspection lens. */}
-              <path fill="#83b6eb" d="M16 39h6v-4h7v-4h7v-4h7v-4h7v-4h8v4h7v4h7v4h7v4h7v4h6v5H16z" />
-              <path fill="#204f98" d="M32 38h7v-4h7v-4h5v-3h6v3h5v4h7v4h7v2H32z" />
-              <path fill="#d6eaff" d="M19 46h68v4H19zm0 30h68v4H19zm-5 6h78v3H14z" />
-              {[24, 38, 52, 66].map(x => (
-                <path key={x} fill="#a1c8f4" d={`M${x} 52h10v3h-2v16h2v3h-10v-3h2v-16h-2z`} />
+              <path fill="#90aabc" d="M16 39h6v-4h7v-4h7v-4h7v-4h7v-4h8v4h7v4h7v4h7v4h7v4h6v5H16z" />
+              <path fill="#365772" d="M32 38h7v-4h7v-4h5v-3h6v3h5v4h7v4h7v2H32z" />
+              <path fill="#d5dcd7" d="M19 46h68v4H19zm0 30h68v4H19zm-5 6h78v3H14z" />
+              {[24, 38, 52, 66].map((x) => (
+                <path key={x} fill="#aabec9" d={`M${x} 52h10v3h-2v16h2v3h-10v-3h2v-16h-2z`} />
               ))}
-              <path fill="#102d60" d="M71 21h58v68H71z" />
-              <path fill="#74abed" d="M75 16h52v67H75z" />
-              <path fill="#f1f6ff" d="M81 10h39l13 13v55H81z" />
-              <path fill="#98c4f8" d="M120 10v13h13z" />
-              <path stroke="#1a417d" strokeWidth="4" d="M88 21h21M88 32h37M88 40h27M88 63h33M88 70h21" />
-              <path fill="#73cef9" d="M88 46h38v10H88z" />
-              <path stroke="#102d60" strokeWidth="11" d="M138 63l20 20" />
-              <path stroke="#66bcff" strokeWidth="6" d="M140 65l17 17" />
-              <circle cx="127" cy="51" r="19" fill="#c1eaff" stroke="#102d60" strokeWidth="6" />
-              <circle cx="127" cy="51" r="16" fill="none" stroke="#53adff" strokeWidth="2" />
-              <path fill="none" stroke="#164e9c" strokeWidth="5" d="M117 50l7 7 13-14" />
-              <path fill="#b3e6ff" d="M150 17h3v5h5v3h-5v5h-3v-5h-5v-3h5zM25 12h2v3h3v2h-3v3h-2v-3h-3v-2h3z" />
+              <path fill="#182f42" d="M71 21h58v68H71z" />
+              <path fill="#809bab" d="M75 16h52v67H75z" />
+              <path fill="#eeeade" d="M81 10h39l13 13v55H81z" />
+              <path fill="#aabec9" d="M120 10v13h13z" />
+              <path stroke="#294b67" strokeWidth="4" d="M88 21h21M88 32h37M88 40h27M88 63h33M88 70h21" />
+              <path fill="#9db09a" d="M88 46h38v10H88z" />
+              <path stroke="#182f42" strokeWidth="11" d="M138 63l20 20" />
+              <path stroke="#9db09a" strokeWidth="6" d="M140 65l17 17" />
+              <circle cx="127" cy="51" r="19" fill="#d5dcd7" stroke="#182f42" strokeWidth="6" />
+              <circle cx="127" cy="51" r="16" fill="none" stroke="#809bab" strokeWidth="2" />
+              <path fill="none" stroke="#294b67" strokeWidth="5" d="M117 50l7 7 13-14" />
+              <path fill="#d5dcd7" d="M150 17h3v5h5v3h-5v5h-3v-5h-5v-3h5zM25 12h2v3h3v2h-3v3h-2v-3h-3v-2h3z" />
             </g>
           ) : (
             [30, 70, 110, 150].map((x) => (
@@ -219,10 +219,29 @@ function Cover({ id }: { id: Project['id'] }) {
   );
 }
 
+function ProjectRole({ project }: { project: Project }) {
+  if (!('role' in project)) return null;
+  return project.id === 'peanuts' ? (
+    <a className={styles.projectRole} href={CALENDLY_URL} {...ext(CALENDLY_URL)} title="Book a free consultation">
+      {project.role} ↗
+    </a>
+  ) : (
+    <span className={styles.projectRole}>{project.role}</span>
+  );
+}
+
 export function ProjectsCard() {
+  const [services, showServices] = useState(false);
   const [research, setResearch] = useState(false);
   const projects = research ? RESEARCH_PROJECTS : PROJECTS;
   const [item, select] = useState<Project | null>(null);
+  if (services) {
+    return (
+      <div className={`${styles.summitCards} ${styles.projectServices}`}>
+        <Services backLabel="Peanuts" onBack={() => showServices(false)} />
+      </div>
+    );
+  }
   return (
     <article
       className={`${styles.card} ${styles.gallery}`}
@@ -241,12 +260,22 @@ export function ProjectsCard() {
           </button>
           <Cover id={item.id} />
           <Title icon={research ? 'book' : 'laptop'}>{item.title}</Title>
+          <ProjectRole project={item} />
           <small>
             {item.status} · {item.stack}
           </small>
           <p>
             <strong>{item.summary}</strong> {item.story}
           </p>
+          {'services' in item && (
+            <div className={styles.servicesUsed}>
+              <small>Services used</small>
+              <div>{item.services.join(' · ')}</div>
+              <button className={styles.action} onClick={() => showServices(true)}>
+                View consulting services →
+              </button>
+            </div>
+          )}
           {'disclosure' in item && <p className={styles.disclosure}>{item.disclosure}</p>}
           {item.links.map(([label, url]) => (
             <a key={url} href={url} {...ext(url)}>
@@ -265,12 +294,15 @@ export function ProjectsCard() {
           <Title icon={research ? 'book' : 'laptop'}>{research ? 'Research projects' : 'Things I’ve built'}</Title>
           <B i={2} className={styles.tiles}>
             {projects.map((p) => (
-              <button key={p.id} onClick={() => select(p)}>
+              <div key={p.id} className={styles.tile}>
                 <Cover id={p.id} />
-                <strong>{p.title}&nbsp;↗</strong>
+                <button onClick={() => select(p)}>
+                  <strong>{p.title}&nbsp;↗</strong>
+                </button>
+                <ProjectRole project={p} />
                 <span className={styles.projectSummary}>{p.summary}</span>
-                <small>{p.status}</small>
-              </button>
+                <small data-status={p.status}>{p.status}</small>
+              </div>
             ))}
           </B>
         </>
@@ -346,75 +378,78 @@ export function ToolsCard() {
   );
 }
 
+function Services({ backLabel, onBack }: { backLabel: string; onBack: () => void }) {
+  const [view, set] = useState('pricing');
+  return (
+    <article key={view} data-lenis-prevent className={`${styles.card} ${styles.offers}`}>
+      <button autoFocus className={styles.action} onClick={() => (view === 'pricing' ? onBack() : set('pricing'))}>
+        ← {view === 'pricing' ? backLabel : 'Services'}
+      </button>
+      {view === 'pricing' ? (
+        <>
+          <Title icon="laptop">Lynde Engineering</Title>
+          <p>
+            We start with a free 30-minute call. We’ll pick a scope and a price together. You’ll see what’s working
+            each week and get 30 days of support after launch.
+          </p>
+          <div className={styles.ctaRow}>
+            <button className={styles.cta} onClick={() => set('calculator')}>
+              Estimate your project →
+            </button>
+            <a className={styles.more} href={CALENDLY_URL} {...ext(CALENDLY_URL)}>
+              Book a call ↗
+            </a>
+          </div>
+          {PACKAGES.map((p) => (
+            <details key={p.name}>
+              <summary>
+                {p.name} <strong>{p.price}</strong>
+              </summary>
+              <p>{p.meta.join(' · ')}</p>
+              <p>{p.desc}</p>
+              <ul>
+                {p.incl.map((i) => (
+                  <li key={i}>{i}</li>
+                ))}
+              </ul>
+            </details>
+          ))}
+          <details>
+            <summary>How we’ll work together</summary>
+            {PROCESS.map((p) => (
+              <p key={p.n}>
+                <strong>
+                  {p.when} · {p.title}
+                </strong>
+                <br />
+                {p.desc}
+              </p>
+            ))}
+          </details>
+          <details>
+            <summary>Common questions</summary>
+            {FAQS.map((f) => (
+              <p key={f.q}>
+                <strong>{f.q}</strong>
+                <br />
+                {f.a}
+              </p>
+            ))}
+          </details>
+        </>
+      ) : (
+        <Calculator embedded />
+      )}
+    </article>
+  );
+}
+
 export function SummitCards() {
   const [view, set] = useState('summit');
   return (
     <div className={styles.summitCards}>
       {view !== 'summit' ? (
-        <article key={view} data-lenis-prevent className={`${styles.card} ${styles.offers}`}>
-          <button
-            autoFocus
-            className={styles.action}
-            onClick={() => set(view === 'pricing' ? 'summit' : 'pricing')}
-          >
-            ← {view === 'pricing' ? 'Summit' : 'Services'}
-          </button>
-          {view === 'pricing' ? (
-            <>
-              <Title icon="laptop">Lynde Engineering</Title>
-              <p>
-                We start with a free 30-minute call. We’ll pick a scope and a price together. You’ll see what’s
-                working each week and get 30 days of support after launch.
-              </p>
-              <div className={styles.ctaRow}>
-                <button className={styles.cta} onClick={() => set('calculator')}>
-                  Estimate your project →
-                </button>
-                <a className={styles.more} href={CALENDLY_URL} {...ext(CALENDLY_URL)}>
-                  Book a call ↗
-                </a>
-              </div>
-              {PACKAGES.map((p) => (
-                <details key={p.name}>
-                  <summary>
-                    {p.name} <strong>{p.price}</strong>
-                  </summary>
-                  <p>{p.meta.join(' · ')}</p>
-                  <p>{p.desc}</p>
-                  <ul>
-                    {p.incl.map((i) => (
-                      <li key={i}>{i}</li>
-                    ))}
-                  </ul>
-                </details>
-              ))}
-              <details>
-                <summary>How we’ll work together</summary>
-                {PROCESS.map((p) => (
-                  <p key={p.n}>
-                    <strong>
-                      {p.when} · {p.title}
-                    </strong>
-                    <br />
-                    {p.desc}
-                  </p>
-                ))}
-              </details>
-              <details>
-                <summary>Common questions</summary>
-                {FAQS.map((f) => (
-                  <p key={f.q}>
-                    <strong>{f.q}</strong>
-                    <br />
-                    {f.a}
-                  </p>
-                ))}
-              </details>
-            </>
-          ) : (
-            <Calculator embedded />
-          )}
-        </article>
+        <Services backLabel="Summit" onBack={() => set('summit')} />
       ) : (
         <>
           <article className={`${styles.card} ${styles.dark}`}>

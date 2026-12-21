@@ -899,16 +899,37 @@ button.mpin {
   color: inherit;
   cursor: pointer;
 }
-.tiles button { display: flex; flex-direction: column; font: inherit; }
-.tiles strong { text-wrap: balance; margin: 8px 0 4px; line-height: 1.15; font-size: clamp(14px, 2vw, 18px); }
+.tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; }
+.tile button { font: inherit; }
+.tile button::after { content: ''; position: absolute; inset: 0; }
+.tile .projectRole, .detail .projectRole {
+  display: block;
+  margin: 0 0 5px;
+  padding: 0;
+  color: #345269;
+  font: 600 11px/1.4 var(--mono);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.tile a.projectRole, .detail a.projectRole {
+  position: relative;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tile a.projectRole:hover, .detail a.projectRole:hover { color: var(--ink); }
+.projectServices { width: min(816px, 100%); }
+.servicesUsed { border-top: 1px solid var(--hair); padding-top: 8px; font-size: 14px; }
+.servicesUsed + .disclosure { margin-top: 0; }
+
+.tiles strong { display: block; text-wrap: balance; margin: 8px 0 4px; line-height: 1.15; font-size: clamp(14px, 2vw, 18px); }
 .tiles small, .detail small, .tools small, .shop strong {
   font: 500 11px/1.4 var(--mono);
   letter-spacing: .06em;
   text-transform: uppercase;
 }
 .tiles small { margin-top: auto; border-left: 6px solid #777876; padding-left: 6px; }
-.tiles [data-art='peanuts'] ~ small { border-color: #2766ba; }
-.tiles [data-art='palleto'] ~ small { border-color: #ab7337; }
+.tiles small[data-status='Active'] { border-color: #288452; }
+.tiles small[data-status='On hold'] { border-color: #ab7337; }
 .cover {
   display: grid;
   place-items: center;
@@ -918,16 +939,11 @@ button.mpin {
   height: 102px;
   background: #294b67;
 }
-.cover[data-art='peanuts'] {
-  background:
-    radial-gradient(#c0dcff33 .8px, transparent 1px) 0 0 / 8px 8px,
-    linear-gradient(115deg, #102d60, #235fb3 60%, #133b7d);
-}
 .cover[data-art='slush'] { background: #252832; }
 .cover svg { height: 100%; max-width: 100%; }
 .cover img { object-fit: cover; }
 .cover[data-art='slush'] img { object-fit: contain; transform: scale(.78); }
-.tiles button:hover .cover { outline: 2px solid var(--ink); }
+.tile:has(button:hover) .cover { outline: 2px solid var(--ink); }
 .detail { max-height: 486px; overflow: auto; overflow-wrap: anywhere; }
 .detail .cover { margin: 14px 0; }
 .detail p, .news, .tools, .offers { font-size: 15px; line-height: 1.5; }

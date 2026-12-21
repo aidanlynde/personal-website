@@ -55,26 +55,26 @@ export const PERSON = {
 
 export const PROJECTS = [
   {
-    id: 'peanuts', title: 'Peanuts', status: 'Active', summary: 'As a consultant, I built a tool to spot potential class actions in federal filings.',
+    id: 'peanuts', title: 'Peanuts', status: 'Active', role: 'Consultant', services: ['Security audit', 'MVP build', 'Ongoing support'], summary: 'Screen federal filings for potential class actions.',
     story: 'My pipeline extracts claims and company names from complaints and flags uncertain cases for human review. Researchers can trace each finding back to the original filing.',
     stack: 'Python · Claude · Prefect · PostgreSQL · Next.js',
     disclosure: 'Private client project. The demo and source code aren’t public.',
     links: [['Email the CEO', 'mailto:jake.r.newland01@gmail.com']],
   },
   {
-    id: 'palleto', title: 'Palleto', status: 'On hold', summary: 'I founded Palleto to turn photos into palettes and mood boards.',
+    id: 'palleto', title: 'Palleto', status: 'On hold', role: 'Founder', summary: 'Turn photos into color palettes and mood boards.',
     story: 'As the sole founder, I designed and built the iOS app. You can capture a detail like the pattern on a jacket, save its colors and find it again in a searchable collection.',
     stack: 'React Native · Expo · FastAPI · Firebase · PostgreSQL',
     links: [['Palleto Labs', 'https://www.palleto-labs.com/']],
   },
   {
-    id: 'slush', title: 'Slush', status: 'Archived', summary: 'I co-founded Slush to help friends split restaurant bills.',
+    id: 'slush', title: 'Slush', status: 'Archived', role: 'Co-founder', summary: 'Split restaurant bills and settle up with friends.',
     story: 'I led product design and engineering, from our first whiteboard sketch to a mobile checkout powered by Stripe Connect. I also designed the brand while my partners worked with restaurants.',
     stack: 'React Native · Next.js · FastAPI · Stripe Connect',
     links: [['Website', 'https://www.slush-app.com/'], ['Backend', 'https://github.com/Slush-Community/slushbrain'], ['Frontend', 'https://github.com/Slush-Community/slushface'], ['Whitepaper', '/pdfs/slush-whitepaper.pdf'], ['Concept', '/pdfs/open-slush-concept-design.pdf']],
   },
   {
-    id: 'learning', title: 'Federated Learning', status: 'Archived', summary: 'I researched and built a demo of how to train AI without pooling data.',
+    id: 'learning', title: 'Federated Learning', status: 'Archived', role: 'Researcher & developer', summary: 'Train a shared model without pooling private data.',
     story: 'I wanted to show investors how participants can collaborate without sharing their raw data. Each participant trains locally and sends only model updates. You can follow the training rounds in the browser or run inference through the API.',
     stack: 'React · Python · FastAPI · Docker',
     links: [['Live demo', 'https://ppfl-demo.vercel.app/'], ['API docs', 'https://ppfl-demo-production.up.railway.app/docs'], ['Frontend', 'https://github.com/aidanlynde/ppfl-demo-frontend'], ['Backend', 'https://github.com/aidanlynde/ppfl-demo']],

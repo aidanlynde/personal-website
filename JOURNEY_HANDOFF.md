@@ -326,3 +326,7 @@ Verified the gallery at 390 and 768 CSS pixels in Chromium, with TypeScript, lin
 ### Featured roles and Peanuts
 
 The four featured summaries now state Aidan’s role in both views. Peanuts has blue courthouse artwork and a private client note with a CEO mail link. Verified the gallery, Peanuts reader, mailto destination and Back at 390 and 768 CSS pixels under reduced motion. TypeScript, lint and all 48 Journey tests passed.
+
+### Project roles and services
+
+Featured roles appear separately from descriptions. Consultant opens the existing Calendly booking URL. Peanuts lists the security audit, MVP build and ongoing support and opens the same services and calculator used at the summit. Active markers are green and Peanuts shares the muted Federated Learning palette. Verified the booking target and services → calculator → services → Peanuts → Projects at 390 and 768 px. TypeScript, lint and 48 tests passed.
