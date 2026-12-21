@@ -36,12 +36,12 @@ export const CHAPTERS: Chapter[] = [
 export const PERSON = {
   name: ['Aidan', 'Lynde'],
   role: 'Senior product engineer · Founder, Lynde Engineering',
-  bio: 'I build products people actually use: end to end, from the first sketch to the thing in your pocket.',
+  bio: 'I’m a serial builder who wants to make technology feel more human. I’ve tried a lot of hobbies and explored a lot of places. When something sticks, I tend to build around it. That’s how Zermatt ended up in your browser.',
   portrait: '/aidan-lynde.webp',
   positions: ['Senior Product Engineer @ Vestian', 'Founder of Lynde Engineering'],
   facts: [
     ['Based', 'Chicago, IL'],
-    ['Building', 'Vestian · product engineering'],
+    ['Building', 'Palleto'],
     ['Next stop', 'Puerto Escondido, MX'],
   ] as [string, string][],
   links: [

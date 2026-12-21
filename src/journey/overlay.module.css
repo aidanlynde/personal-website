@@ -353,7 +353,7 @@
 }
 .facts {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr .9fr 1.35fr;
   gap: 12px;
   margin-top: 18px;
   padding-top: 14px;
@@ -775,9 +775,6 @@ button.mpin {
   .card {
     padding: 18px;
   }
-  .facts {
-    grid-template-columns: 1fr 1fr;
-  }
   .mapGrid, .map, .mapLoading { height: min(65svh, 126vw, 480px); }
   .rail {
     display: none;
@@ -902,6 +899,8 @@ button.mpin {
 .summitHead .meta, .summitCards { justify-content: center; }
 .summitCards { text-align: left; }
 @container (max-width: 330px) {
+  .lede { font-size: 15px; line-height: 1.4; }
+  .facts { gap: 8px; font-size: 12px; }
   .aboutHead { column-gap: 12px; }
   .portrait { width: 21cqw; }
   .aboutName { font-size: 21px; }

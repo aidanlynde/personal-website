@@ -303,3 +303,8 @@ Winter launch now aims along Hörnli. Tested four headings on real terrain. At -
 
 - Seasonal faces use terrain inks with stippled shading. Click the globe to enable wheel and trackpad zoom. Escape or leaving the map releases it. Touch pan and pinch target the Mapbox canvas. Single pins point to the saved coordinates and groups separate as you zoom.
 - Verified Tour scrolling before activation, a stationary page while zooming into separate Zermatt and Chamonix markers, Escape, and keeping zoom on resize to 390 px. Physical multitouch is still unverified. TypeScript, targeted lint and 48 tests passed. Remaining usage was 18% five-hour and 43% weekly.
+
+### Short About and steady winter face
+
+- The cold face stays still while blinking and chattering. The About intro now connects building and exploring to Zermatt. Used Palleto from the original About page in the facts row to avoid repeating Vestian. Confirm this is still the current project before publishing.
+- Checked About at 320×568, 375×667 and 1280×800. TypeScript, targeted lint and 48 tests passed. Remaining usage was 11% five-hour and 42% weekly.

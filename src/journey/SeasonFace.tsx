@@ -14,11 +14,11 @@ function draw(ctx: CanvasRenderingContext2D, season: Season, t: number) {
   const palette = winter ? cold : hot;
   const [ink, shadow, , , , highlight] = palette;
   const white = '#f3f0e6';
-  const shiver = winter && t % 3.6 < 1.35;
+  const chatter = winter && t % 3.6 < 1.35;
   const breath = Math.round(Math.sin(4*t));
   ctx.clearRect(0, 0, grid, grid);
   ctx.save();
-  ctx.translate(shiver ? Math.round(Math.sin(39*t)) : 0, winter ? 0 : breath);
+  if (!winter) ctx.translate(0, breath);
   const rect = (color: string, x: number, y: number, w: number, h = 1) => {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
@@ -38,8 +38,8 @@ function draw(ctx: CanvasRenderingContext2D, season: Season, t: number) {
   for (const flip of [false, true]) {
     ctx.save();
     if (flip) { ctx.translate(grid, 0); ctx.scale(-1, 1); }
-    // Worried eyebrows lift during a shiver or pant.
-    const brow = (winter ? 11 : 12) - (shiver || (!winter && breath < 0) ? 1 : 0);
+    // Only the expression moves in winter.
+    const brow = (winter ? 11 : 12) - (chatter || (!winter && breath < 0) ? 1 : 0);
     rect(ink, 9, brow+2, 4, 2);
     rect(ink, 12, brow+1, 3, 2);
     rect(ink, 14, brow-1, 2, 3);
@@ -55,7 +55,7 @@ function draw(ctx: CanvasRenderingContext2D, season: Season, t: number) {
     ctx.restore();
   }
   if (winter) {
-    const jaw = shiver ? Math.round(Math.sin(27*t)) : 0;
+    const jaw = chatter ? Math.round(Math.sin(27*t)) : 0;
     rect(ink, 9, 24, 22, 7+jaw);
     rect(ink, 11, 23, 18, 9+jaw);
     rect(white, 11, 24, 18, 7+jaw);
