@@ -1,7 +1,7 @@
-// Loads the baked /journey assets (see journey-tools/bake.py) in two stages, reporting real byte progress:
+// Loads the baked /journey assets (see journey-tools/bake.py) in two stages:
 //   stage 1: everything frame 0 needs (route, near + far terrain, clouds, figure)
 //   stage 2: the high-resolution tile around the peak ("horn") and the coarse outer ring out to the horizon,
-//            streamed behind the print-run intro
+//            streamed after the first frame assets
 
 export type Rect = { minX: number; maxX: number; minZ: number; maxZ: number; w: number; h: number };
 export type TileName = 'near' | 'horn' | 'far' | 'outer';
@@ -43,22 +43,15 @@ export type Assets = {
 
 const BASE = '/journey/';
 
-async function fetchBlob(url: string, onBytes: (n: number) => void): Promise<Blob> {
-  const r = await fetch(url);
-  if (!r.ok || !r.body) throw new Error(`${url}: ${r.status}`);
-  const reader = r.body.getReader();
-  const parts: Uint8Array[] = [];
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    onBytes(value.byteLength);
-  }
-  return new Blob(parts as BlobPart[], { type: r.headers.get('content-type') ?? '' });
+// Decode each tile as soon as it arrives, without waiting for the slowest
+// request or pushing each network chunk through a React state update.
+function fetchAll(files: string[]) {
+  return Promise.all(files.map(async file => {
+    const response = await fetch(BASE + file);
+    if (!response.ok) throw new Error(file + ' ' + response.status);
+    return createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  }));
 }
-
-// Exact bytes, no colour management and no premultiplication: these images are data, not pictures.
-const bitmap = (b: Blob) => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
 
 function decodeHeights(bm: ImageBitmap, offset: number, scale: number): Float32Array {
   const c = document.createElement('canvas');
@@ -70,23 +63,6 @@ function decodeHeights(bm: ImageBitmap, offset: number, scale: number): Float32A
   const H = new Float32Array(bm.width * bm.height);
   for (let i = 0; i < H.length; i++) H[i] = (px[i * 4] * 256 + px[i * 4 + 1]) / scale - offset;
   return H;
-}
-
-// Approximate sizes (bytes) so progress is meaningful from the first byte.
-const SIZE_HINT: Record<string, number> = {
-  'h_near.png': 620e3, 'h_horn.png': 2.43e6, 'h_horn_lo.png': 760e3, 'h_far.png': 1.86e6, 'h_far_lo.png': 510e3,
-  'm_near.png': 540e3, 'm_horn.png': 520e3, 'm_far.png': 980e3, 'figure.png': 1e4,
-  'h_outer.png': 380e3, 'm_outer.png': 210e3,
-};
-
-/** Fetches files in parallel; progress is bytes received over the expected total. */
-async function fetchAll(files: string[], onProgress: (f: number) => void) {
-  const total = files.reduce((a, f) => a + (SIZE_HINT[f] ?? 8e4), 0);
-  let got = 0;
-  const blobs = await Promise.all(files.map((f) => fetchBlob(BASE + f, (n) => { got += n; onProgress(Math.min(0.99, got / total)); })));
-  const bms = await Promise.all(blobs.map(bitmap));
-  onProgress(1);
-  return bms;
 }
 
 function tileFrom(route: Route, n: TileName, h: ImageBitmap): HeightTile {
@@ -116,13 +92,13 @@ export async function loadOsm(): Promise<Osm | null> {
   } catch { return null; }
 }
 
-export async function loadStage1(route: Route, low: boolean, onProgress: (f: number) => void): Promise<Assets> {
+export async function loadStage1(route: Route, low: boolean): Promise<Assets> {
   const osmP = loadOsm();
   const files = [
     heightFile(route, 'near', low), 'm_near.png', heightFile(route, 'far', low), 'm_far.png',
     ...route.clouds.map((c) => c.file), 'figure.png',
   ];
-  const bms = await fetchAll(files, onProgress);
+  const bms = await fetchAll(files);
   return {
     route,
     near: { tile: tileFrom(route, 'near', bms[0]), mask: bms[1] },
@@ -135,10 +111,10 @@ export async function loadStage1(route: Route, low: boolean, onProgress: (f: num
 
 export type Stage2 = { horn: TileData; outer: TileData | null };
 
-export async function loadStage2(route: Route, low: boolean, onProgress: (f: number) => void): Promise<Stage2> {
+export async function loadStage2(route: Route, low: boolean): Promise<Stage2> {
   const files = [heightFile(route, 'horn', low), 'm_horn.png'];
   if (route.tiles.outer) files.push(heightFile(route, 'outer', low), 'm_outer.png');
-  const [h, m, ho, mo] = await fetchAll(files, onProgress);
+  const [h, m, ho, mo] = await fetchAll(files);
   return {
     horn: { tile: tileFrom(route, 'horn', h), mask: m },
     outer: ho ? { tile: tileFrom(route, 'outer', ho), mask: mo } : null,

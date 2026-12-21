@@ -343,3 +343,11 @@ Featured roles appear separately from descriptions. Consultant opens the existin
 Winter snow now reaches farther down the valley and across steep faces, with lighter shadows and broken forest cover. The wind field in player/ski.ts and TERRAIN_FRAG drives powder and ice. Keep those formulas together. Groomed runs have less grip variation and tucking reduces the change in drag to protect high-speed wing landings. Snow depth is simulated through shading, turns and resistance. Ground heights are unchanged.
 
 SkiTracks stamps both edges into a rolling 38.4 m terrain texture. Carves load the outer edge and braking broadens the scrape. Tracks clear on return to Tour or Summer. Also corrected the streamed map line stride in World.seatBucket to match six values per segment. Verified with check-game.sh (50 tests including landing and summit-to-town coverage), targeted ESLint and a Chromium ski preview on the lower mountain.
+
+### Slow scrolling and first paint
+
+Journey readers now travel as native sticky sheets. Wheel and touch input stay with the page until a tall reader pins. Only the explicit Continue button animates scroll. Keep the cards independent of camera catch-up opacity and avoid sampling canvas colours during motion.
+
+The HTML includes the title and responsive WebP captures of the actual lake scene at t=0 (1280×800 and 490×940, low tier, both seasons). Regenerate from the terrain canvas if the opening composition changes. The rendered world starts at the current scroll position. Shared terrain files preload, images decode as each arrives, and Travel, video posters and game HUD wait until needed. Low-tier DPR tops out at 1.15.
+
+Verified with 50 tests, targeted lint, and journey-tools/reader-scroll.mjs in Chromium. The script holds back terrain, pauses and reverses across all six readers, then releases the download at Summit. Live wheel and emulated touch checks kept About aligned and Explore returned to About. Physical iOS and Android performance remains unmeasured.

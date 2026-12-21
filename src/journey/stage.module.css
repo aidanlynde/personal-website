@@ -5,24 +5,6 @@
   width: 100% !important;
   height: 100% !important;
 }
-.paper {
-  position: fixed;
-  inset: 0;
-  background: #e3e0d6;
-}
-/* the paper the scene dips to on a long jump (Stage drives its opacity) */
-
-.loadLine {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: #15171b;
-  opacity: 0.35;
-  transform-origin: left;
-  transition: transform 0.2s linear;
-}
 .altimeter {
   position: fixed;
   left: max(16px, env(safe-area-inset-left));
