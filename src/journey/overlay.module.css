@@ -303,14 +303,25 @@
   gap: .22em;
   width: fit-content;
 }
-.title :global(.pixel-glyph-wrap) {
+.title .knot {
+  width: 1.32em;
+  height: 1.32em;
   flex: none;
-  width: 1.22em;
-  height: 1.22em;
-  margin-top: -.12em;
+  image-rendering: pixelated;
 }
-.title :global(.pixel-glyph),
-.title canvas {
+.aboutName {
+  display: flex;
+  gap: .34em;
+  align-items: center;
+  font-size: clamp(23px, 2.2vw, 32px);
+}
+.aboutName :global(.pixel-glyph-wrap) {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+.aboutName :global(.pixel-glyph),
+.aboutName canvas {
   display: block;
   width: 100%;
   height: 100%;
@@ -318,9 +329,6 @@
 .display[data-tone='dark'] canvas { filter: invert(1); }
 
 /* ------------------------------------------------------------------ 1 · about */
-.cAbout .pin {
-  align-items: center;
-}
 .aboutHead {
   display: flex;
   align-items: flex-end;
@@ -375,10 +383,6 @@
 }
 
 /* ------------------------------------------------------------------ 2 · travel */
-.cTravel .pin {
-  align-items: center;
-  justify-content: flex-end;
-}
 .travel {
   width: min(860px, 100%);
 }
@@ -473,9 +477,6 @@ button.mpinOn {
 }
 
 /* ------------------------------------------------------------------ 4-6 · work */
-.cWork .pin {
-  align-items: center;
-}
 .list {
   width: min(520px, 100%);
 }
@@ -560,10 +561,6 @@ button.mpinOn {
 }
 
 /* ------------------------------------------------------------------ 9 · summit */
-.cSummit .pin {
-  flex-direction: column;
-  justify-content: space-between;
-}
 .summitHead + .summitCards { margin-top: 22px; }
 .summitHead .display {
   font-size: clamp(60px, 11vw, 200px);
@@ -632,16 +629,11 @@ button.mpinOn {
   margin-top: 0;
 }
 
-/* ------------------------------------------------------------------ small screens: cards sit low, like sheets */
+/* ------------------------------------------------------------------ small screens */
 @media (max-width: 720px) {
   .pin {
     /* bottom room for the terrain credit */
     padding: calc(var(--gutter) + 44px) var(--gutter) max(34px, calc(env(safe-area-inset-bottom) + 24px));
-  }
-  .cAbout .pin,
-  .cTravel .pin,
-  .cWork .pin {
-    align-items: flex-end;
   }
   .card {
     padding: 18px;
@@ -761,4 +753,33 @@ button.mpinOn {
   .title .meta { margin-bottom: 10px; }
   .title .role { margin-top: 10px; }
   .scroll { bottom: 32px; }
+}
+
+/* One centered reading area for every Tour chapter, including the summit.
+   On short screens only the overflowing contents need to scroll. */
+.cAbout .pin, .cTravel .pin, .cWork .pin, .cSummit .pin {
+  align-items: center;
+  justify-content: center;
+  padding: 0 max(10px, calc(var(--gutter) - 6px));
+}
+.reader {
+  display: grid;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-height: calc(var(--jvh, 1svh) * 100 - 112px);
+  padding: 6px;
+  box-sizing: border-box;
+  overflow: auto;
+}
+.summit {
+  width: min(816px, 100%);
+  text-align: center;
+}
+.summitHead .meta, .summitCards { justify-content: center; }
+.summitCards { text-align: left; }
+@media (max-width: 430px) {
+  .aboutHead { gap: 12px; }
+  .portrait { width: 19vw; }
+  .aboutName { font-size: clamp(20px, 5.6vw, 24px); }
 }

@@ -4,6 +4,7 @@
 // the lines arrive: the tour builds them in when the chapter is shown (overlay.module.css .build), the game passes
 // its own class through CardBuild (they build in when the card opens).
 import dynamic from 'next/dynamic';
+import PixelMorph from '@/app/components/landing/PixelMorph';
 import { createContext, useContext, useEffect, useState, type CSSProperties } from 'react';
 import { CONSULTING, PERSON, PROJECTS } from './chapters';
 import { DESTINATIONS } from '@/data/destinations';
@@ -55,7 +56,10 @@ export function AboutCard() {
           <img src={PERSON.portrait} alt="Aidan Lynde" />
         </B>
         <div>
-          <B i={2} as="h2" className={styles.cardTitle}>{PERSON.name.join(' ')}</B>
+          <B i={2} as="h2" className={`${styles.cardTitle} ${styles.aboutName}`}>
+            <span>{PERSON.name.join(' ')}</span>
+            <PixelMorph tone="alpine" start="mountain" />
+          </B>
           <B i={2.5} as="p" className={styles.small}>{PERSON.role}</B>
         </div>
       </div>

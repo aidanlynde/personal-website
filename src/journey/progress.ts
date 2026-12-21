@@ -89,7 +89,7 @@ export function layout(chapters: ChapterSpec[]) {
     // while keeping the speed variation within each stretch of the route.
     const travel = travelVh(prevEnd, c.at);
     // The 6 km descent used to hit the same ceiling as a short transfer.
-    const gap = i === 0 ? 0 : Math.min(345, Math.round(0.15 * travel));
+    const gap = i === 0 ? 0 : Math.min(345, Math.round((c.id === 'about' ? .21 : .15) * travel));
     gaps.push(gap);
     acc += gap; starts.push(acc); acc += c.read + 100;
     prevEnd = c.at + c.walk;

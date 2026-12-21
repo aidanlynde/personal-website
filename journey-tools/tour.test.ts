@@ -77,6 +77,10 @@ test('real Tour stays continuous at the outlet, over Zermatt and through the sum
     const view = cam.at(tl.p(x),0,1.6);
     const speed = 4*V.len(V.sub(view.pos,prev.pos));
     const turn = 4*V.len(V.sub(view.dir,prev.dir))*180/Math.PI;
+    if (view.s < MARKS.shore) {
+      assert.ok(turn < .2, 'opening pan at '+view.s);
+      assert.ok(view.dir[0] <= prev.dir[0]+.00001, 'shoreline reversal at '+view.s);
+    }
     const approach = view.s > 7100 && view.s < MARKS.town0;
     assert.ok(speed < (view.s < 550 ? 2 : approach ? 13 : 15), 'displacement at '+view.s);
     assert.ok(turn < (approach ? .55 : view.s > 21500 ? 1.8 : .85), 'pan at '+view.s);

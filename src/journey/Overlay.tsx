@@ -17,7 +17,7 @@ import { CHAPTERS, PERSON } from './chapters';
 import { layout } from './progress';
 import { AboutCard, Clock, ProjectsCard, SummitCards, ToolsCard, TravelCard, VideosCard } from './cards';
 import { commands } from '@/game/store';
-import PixelMorph from '@/app/components/landing/PixelMorph';
+import PixelKnot from './PixelKnot';
 import { useExploreShortcut } from '@/game/ui/ExploreEntry';
 import styles from './overlay.module.css';
 
@@ -120,13 +120,13 @@ export default function Overlay() {
     scrollTo(0, 0);
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Lenis smooths wheel and trackpad input; touch keeps native momentum
-    const lenis = reduce ? null : new Lenis({ autoRaf: true, lerp: 0.16, wheelMultiplier: 0.85 });
+    const lenis = reduce ? null : new Lenis({ autoRaf: true, allowNestedScroll: true, lerp: 0.16, wheelMultiplier: 0.85 });
     lenis?.on('scroll', update);
     const cue = continueButton.current;
     const advance = () => {
       const y = (starts[1] + 4) * scrollUnit() / 100;
       const focus = () => secs[1].focus({ preventScroll: true });
-      if (lenis) lenis.scrollTo(y, { duration: 1.45, onComplete: focus });
+      if (lenis) lenis.scrollTo(y, { duration: 2.65, easing: t => t*t*(3-2*t), onComplete: focus });
       else {
         scrollTo(0, y);
         update();
@@ -241,7 +241,9 @@ export default function Overlay() {
         className={`${styles.chapter} ${styles[cls] ?? ''}`}
         style={{ height: `calc(var(--jvh, 1svh) * ${c.read + 100})` }}
       >
-        <div className={styles.pin}>{children}</div>
+        <div className={styles.pin}>
+          {c.card ? <div className={styles.reader}>{children}</div> : children}
+        </div>
       </section>,
     ];
   };
@@ -266,7 +268,7 @@ export default function Overlay() {
             <p className={styles.meta}><span className={styles.chip}>46.015° N · 7.801° E</span><span className={styles.chip}>Stellisee, Zermatt · 2 538 m</span></p>
             <h1 className={styles.display} data-tone="light">
               <span><span>{PERSON.name[0]}</span><span>{PERSON.name[1]}</span></span>
-              <PixelMorph tone="alpine" start="mountain" />
+              <PixelKnot />
             </h1>
             <p className={styles.role}><span className={styles.chip}>{PERSON.role}</span></p>
           </header>

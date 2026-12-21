@@ -254,6 +254,7 @@ export class JourneyCamera {
     let h = lerp(1.8, 95, sm(150, cross0 + 900, s));
     // Lift clear of the lake before the floor sampler switches from water
     // to the outlet. Otherwise ground clearance drops by 3 m in one frame.
+    h += 2.6 * sm(0, 115, s) * (1 - sm(135, 320, s));
     h += 7 * sm(170, 390, s) * (1 - sm(480, 1050, s));
     h = lerp(h, 8, sm(cross1, sBase, s));
     h = lerp(h, 8, sm(sRidge, LEN, s));
@@ -304,12 +305,14 @@ export class JourneyCamera {
         pos[1] += 70 * out;
       }
     }
-    const blend0 = 1 - sm(0, 30, s);
+    const blend0 = 1 - sm(0, 95, s);
     const p0 = this.flightAt(0);
     pos = V.add(pos, V.mul(V.sub(C0, [p0[0], p0[1] + this.eyeH(0), p0[2]]), blend0));
 
     const tk = this.townK(s);
     const la = Math.max(lerp(60, 320, sm(30, sShore + 260, s)), lerp(lerp(25, 450, sm(sShore, sShore + 600, s)) * lerp(1, 0.25, sm(sBase - 300, sBase, s)), 170, tk));
+    // Look across the lake to the outlet instead of swinging around the
+    // short bend in the shoreline directly under the opening camera.
     const ahead = V.sub(this.flightAt(s + la), this.flightAt(Math.max(0, s - la * 0.6)));
     let tan = V.norm(ahead);
     tan[1] *= lerp(0.3, 0.6, sm(sBase, sRidge, s));
@@ -318,8 +321,11 @@ export class JourneyCamera {
     const onRidge = sm(sBase - 300, sBase + 200, s);
     const wS = lerp(lerp(0.15, 0.7, sm(sShore, sShore + 1500, s)), 0.75, onRidge) * sm(60, 300, dS);
     let dir = V.norm(V.lerp(tan, V.norm(toS), wS));
-    dir = V.norm(V.lerp(dir, F0, blend0 * blend0 * (3 - 2 * blend0)));
-    dir = V.norm(V.lerp(F0, dir, sm(0, 45, s)));
+    if (s < sShore) {
+      const outlet = V.norm(V.sub(this.flightAt(sShore + 180), this.flightAt(120)));
+      const across = V.norm([outlet[0], F0[1], outlet[2]]);
+      dir = V.norm(V.lerp(F0, V.lerp(across, dir, sm(95, sShore, s)), sm(0, sShore, s)));
+    }
     const capPitch = (d: Vec3, cap: number): Vec3 => {
       const hz = Math.hypot(d[0], d[2]) || 1e-6, pit = Math.min(Math.atan2(d[1], hz), cap);
       return [(d[0] / hz) * Math.cos(pit), Math.sin(pit), (d[2] / hz) * Math.cos(pit)];
