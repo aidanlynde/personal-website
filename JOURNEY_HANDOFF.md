@@ -293,3 +293,8 @@ Winter launch now aims along Hörnli. Tested four headings on real terrain. At -
 
 - Replaced the rotating solo peak with three ridges, drifting clouds and a rippling lake reflection. Checked desktop and 390 px wide.
 - The public token is now configured locally and in the isolated preview. Verified custom Mapbox tiles and Oahu on desktop. Fixed cropping on resize and verified Hawaii through Japan fit at 390 px, then opened Tokyo and closed its details. TypeScript, targeted lint and 48 tests passed. Remaining usage was 49% five-hour and 48% weekly.
+
+### Seasonal faces and globe albums
+
+- Winter shivers and chatters, summer pants and sweats. Both respect reduced motion. Mapbox now opens in globe projection. Drag to spin, zoom to separate overlapping icons, or open a numbered icon and use the destination picker to see nearby trips. The tokenless fallback stays flat.
+- Verified 57 local image paths and metadata for 19 trips. In the browser switched seasons, spun to Tokyo, advanced photos, returned to the same orientation, and checked Zermatt thumbnails, switching to Naples and keyboard arrows at desktop and compact widths. Touch swiping still needs a physical phone check. All 48 tests, TypeScript and targeted lint passed. Remaining usage was 34% five-hour and 45% weekly.

@@ -17,7 +17,7 @@ import { CHAPTERS, PERSON } from './chapters';
 import { layout } from './progress';
 import { AboutCard, Clock, ProjectsCard, SummitCards, ToolsCard, TravelCard, VideosCard } from './cards';
 import { commands } from '@/game/store';
-import PixelPeak from './PixelPeak';
+import SeasonFace from './SeasonFace';
 import { useExploreShortcut } from '@/game/ui/ExploreEntry';
 import styles from './overlay.module.css';
 
@@ -268,7 +268,7 @@ export default function Overlay() {
             <p className={styles.meta}><span className={styles.chip}>46.015° N · 7.801° E</span><span className={styles.chip}>Stellisee, Zermatt · 2 538 m</span></p>
             <h1 className={styles.display} data-tone="light">
               <span><span>{PERSON.name[0]}</span><span>{PERSON.name[1]}</span></span>
-              <PixelPeak />
+              <SeasonFace season={season} />
             </h1>
             <p className={styles.role}><span className={styles.chip}>{PERSON.role}</span></p>
           </header>
