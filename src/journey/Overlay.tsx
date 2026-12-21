@@ -299,7 +299,6 @@ export default function Overlay() {
         <div className={styles.place}>
           <p className={styles.meta}><span className={styles.chip}>07</span><span className={styles.chip}>Hörnlihütte · 3 260 m</span></p>
           <h2 className={styles.display} data-tone="light">Hörnli Hut</h2>
-          <p className={styles.role}><span className={styles.chip}>From the hut, the route follows the ridge to the summit.</span></p>
         </div>
       ))}
 
@@ -316,11 +315,10 @@ export default function Overlay() {
             <p className={styles.meta}><span className={styles.chip}>09</span><span className={styles.chip}>Matterhorn · 4 478 m</span></p>
             <h2 className={styles.display} data-tone="light">Summit</h2>
           </div>
-          {desktop && <button className={`${styles.sign} ${styles.play}`} data-nodrag type="button" onClick={() => commands.send({ type: 'enter', fly: true })}>
-            <span>Play the game<small>{season === 'winter' ? 'Fly the Hörnli ridge · Ski to Zermatt' : 'Paraglide from the summit'}</small></span>
-            <span className={styles.arrow} aria-hidden>↗</span>
-          </button>}
           <SummitCards />
+          {desktop && <button className={styles.play} data-nodrag type="button" onClick={() => commands.send({ type: 'enter', fly: true })}>
+            Play the game ↗
+          </button>}
         </div>
       ))}
     </div>

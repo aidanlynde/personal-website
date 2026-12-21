@@ -308,3 +308,11 @@ Winter launch now aims along Hörnli. Tested four headings on real terrain. At -
 
 - The cold face stays still while blinking and chattering. The About intro now connects building and exploring to Zermatt. Used Palleto from the original About page in the facts row to avoid repeating Vestian. Confirm this is still the current project before publishing.
 - Checked About at 320×568, 375×667 and 1280×800. TypeScript, targeted lint and 48 tests passed. Remaining usage was 11% five-hour and 42% weekly.
+
+### Journey content and summit handoff
+
+- About now says Building / Since 2013. Shortened the bio and removed the hut caption. Added pixel headings, a visual Projects gallery with in-place details and original outbound links, YouTube copy, and a toolbox with local HEIC conversion. Interpreted Toledo and Squash as Palleto and Slush from the annotated card. Confirm those names and project statuses before publishing.
+- Summit leads with Lynde Engineering. How I work opens the four packages, process, FAQs and the live calculator in the reader. Pricing and converter code are shared with the standalone routes. Play sits below the offers. The physical shop and future paid tools are teasers only. The newsletter collects email addresses, with no automatic sends.
+- Verified TypeScript, targeted lint and all 48 Journey tests. Playwright Chromium at 1024×844 and 390×844 covered four project details and back, tools and converter navigation, signup UI with a stub, service navigation and estimate changes. Verified both sample PDFs contain only the proposal and preserve the summit position. Still check a real HEIC batch, touch hardware and Explore dialogs. No production writes.
+- Local preview on 127.0.0.1:3127 uses an isolated Next copy. Its temporary CRM_API_URL points to the existing newsletter router on 127.0.0.1:4017 with local PostgreSQL. Initialized newsletter storage only, leaving unrelated training migrations alone. Tested blank validation and duplicate handling through the local Next proxy and removed the one generated test row. Normal development uses the existing backend on 4000. Check the production CRM_API_URL and newsletter endpoint before release.
+- Usage snapshot at handoff was 78% of the five-hour window and 36% of the weekly allowance remaining. Recheck live limits before a longer pass.

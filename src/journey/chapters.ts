@@ -36,12 +36,12 @@ export const CHAPTERS: Chapter[] = [
 export const PERSON = {
   name: ['Aidan', 'Lynde'],
   role: 'Senior product engineer · Founder, Lynde Engineering',
-  bio: 'I’m a serial builder who wants to make technology feel more human. I’ve tried a lot of hobbies and explored a lot of places. When something sticks, I tend to build around it. That’s how Zermatt ended up in your browser.',
+  bio: 'I’m a serial builder who wants to make technology feel more human. I’ve tried a lot of hobbies and explored a lot of places. When something sticks, I tend to build around it.',
   portrait: '/aidan-lynde.webp',
   positions: ['Senior Product Engineer @ Vestian', 'Founder of Lynde Engineering'],
   facts: [
     ['Based', 'Chicago, IL'],
-    ['Building', 'Palleto'],
+    ['Building', 'Since 2013'],
     ['Next stop', 'Puerto Escondido, MX'],
   ] as [string, string][],
   links: [
@@ -54,14 +54,28 @@ export const PERSON = {
 };
 
 export const PROJECTS = [
-  { title: 'Palleto', summary: 'Save color palettes from everyday inspiration.', meta: 'iOS · Founder · 2025', href: '/routes/projects/project-eleven' },
-  { title: 'Peanuts', summary: 'Screen federal filings for potential class actions.', meta: 'Legal LLM · 2025', href: '/routes/projects/project-twelve' },
-  { title: 'Slush', summary: 'Split bills and settle shared expenses with friends.', meta: 'P2P payments · Co-founder · 2023–25', href: '/routes/projects/project-three' },
-  { title: 'Federated Learning Demo', summary: 'Train a shared model while keeping data local.', meta: 'ML · 2025', href: '/routes/projects/project-ten' },
-];
-
-export const CONSULTING = {
-  pitch: 'Audit, build and launch: one engineer, end to end.',
-  book: 'https://calendly.com/aidanlynde/lynde-engineering-free-consultation',
-  more: '/routes/consulting',
-};
+  {
+    id: 'peanuts', title: 'Peanuts', status: 'Active', summary: 'Find potential class actions in federal court filings.',
+    story: 'I built a pipeline that reads complaints, flags uncertain cases for human review and extracts claims, companies and legal facts. Researchers can trace each finding back to the original filing.',
+    stack: 'Python · Claude · Prefect · PostgreSQL · Next.js',
+    links: [],
+  },
+  {
+    id: 'palleto', title: 'Palleto', status: 'On hold', summary: 'Turn photos into palettes and mood boards.',
+    story: 'A color on a building, a pattern in fabric, a scene on the street. I built Palleto to turn those moments into searchable inspiration cards. As solo founder I designed the app and built the capture, sign-in and storage flows.',
+    stack: 'React Native · Expo · FastAPI · Firebase · PostgreSQL',
+    links: [['Palleto Labs', 'https://www.palleto-labs.com/']],
+  },
+  {
+    id: 'slush', title: 'Slush', status: 'Archived', summary: 'Split a restaurant bill and settle up with friends.',
+    story: 'I co-founded Slush and built the app, payments system and brand. While my partners worked with restaurants, I took the product from a whiteboard sketch to a mobile checkout with Stripe Connect.',
+    stack: 'React Native · Next.js · FastAPI · Stripe Connect',
+    links: [['Website', 'https://www.slush-app.com/'], ['Backend', 'https://github.com/Slush-Community/slushbrain'], ['Frontend', 'https://github.com/Slush-Community/slushface'], ['Whitepaper', '/pdfs/slush-whitepaper.pdf'], ['Concept', '/pdfs/open-slush-concept-design.pdf']],
+  },
+  {
+    id: 'learning', title: 'Federated Learning', status: 'Archived', summary: 'Train a shared model while keeping data local.',
+    story: 'I built an interactive demo for investors curious about privacy in machine learning. Each participant trains locally, then shares model updates. You can follow the training rounds in the browser or run inference through the API.',
+    stack: 'React · Python · FastAPI · Docker',
+    links: [['Live demo', 'https://ppfl-demo.vercel.app/'], ['API docs', 'https://ppfl-demo-production.up.railway.app/docs'], ['Frontend', 'https://github.com/aidanlynde/ppfl-demo-frontend'], ['Backend', 'https://github.com/aidanlynde/ppfl-demo']],
+  },
+] as const;

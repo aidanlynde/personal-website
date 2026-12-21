@@ -44,3 +44,20 @@ html[data-jmode] main[data-journey]:has(dialog[open], [role="dialog"], [data-dow
 html[data-jmode] main[data-journey]:has(dialog[open], [role="dialog"], [data-downhill]) [role="radiogroup"] {
   visibility: hidden;
 }
+
+/* The proposal is printed outside the long, sticky tour and its game HUD. */
+@media print {
+  body:has(> [data-print-estimate]) {
+    display: block !important;
+    background: white;
+    height: auto;
+    overflow: visible;
+  }
+  body:has(> [data-print-estimate]) > :not([data-print-estimate]) {
+    display: none !important;
+  }
+  [data-print-estimate] {
+    color: #15171b;
+    font: 14px/1.45 var(--font-geist-sans), sans-serif;
+  }
+}

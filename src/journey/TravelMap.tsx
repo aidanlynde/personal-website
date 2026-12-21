@@ -3,6 +3,7 @@
 // it, an ink-on-paper world map so the chapter still works (local dev, previews). The tour owns wheel input until the globe is activated.
 import 'mapbox-gl/dist/mapbox-gl.css';
 import Image from 'next/image';
+import { PixelGlyph } from '@/app/components/landing/PixelMorph';
 import { memo, useEffect, useRef, useState } from 'react';
 import Map, { Marker, NavigationControl, type MapRef } from 'react-map-gl';
 import { ComposableMap, Geographies, Marker as SvgMarker } from 'react-simple-maps';
@@ -230,7 +231,7 @@ export default function TravelMap() {
           requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
         }} />
       ) : (
-        <h2 className={styles.mapLabel}>02 / Travel
+        <h2 className={styles.mapLabel}>02 / Travel <PixelGlyph icon="plane" tone="alpine" />
           {TOKEN && !failed && <>
             <span className={styles.wheelHint}>{zoomActive ? 'Scroll to zoom · Esc to exit' : 'Click to zoom'}</span>
             <span className={styles.touchHint}>Pinch to zoom</span>
