@@ -182,15 +182,27 @@ function Cover({ id }: { id: Project['id'] }) {
       ) : (
         <svg viewBox="0 0 180 96" fill="#eeeade">
           {id === 'peanuts' ? (
-            <>
-              <path fill="#9db09a" d="M50 16h68v72H50z" />
-              <path d="M60 8h68v72H60z" />
-              <path stroke="#2a4c6e" strokeWidth="4" d="M70 21h24M70 32h47M70 41h39M70 50h45" />
-              <path fill="#3e6352" d="M75 57h75v16H75z" />
-              <text x="80" y="68" fontSize="9" fontFamily="monospace">
-                CLASS ACTION
-              </text>
-            </>
+            <g shapeRendering="crispEdges">
+              {/* Federal courthouse behind the filing and inspection lens. */}
+              <path fill="#83b6eb" d="M16 39h6v-4h7v-4h7v-4h7v-4h7v-4h8v4h7v4h7v4h7v4h7v4h6v5H16z" />
+              <path fill="#204f98" d="M32 38h7v-4h7v-4h5v-3h6v3h5v4h7v4h7v2H32z" />
+              <path fill="#d6eaff" d="M19 46h68v4H19zm0 30h68v4H19zm-5 6h78v3H14z" />
+              {[24, 38, 52, 66].map(x => (
+                <path key={x} fill="#a1c8f4" d={`M${x} 52h10v3h-2v16h2v3h-10v-3h2v-16h-2z`} />
+              ))}
+              <path fill="#102d60" d="M71 21h58v68H71z" />
+              <path fill="#74abed" d="M75 16h52v67H75z" />
+              <path fill="#f1f6ff" d="M81 10h39l13 13v55H81z" />
+              <path fill="#98c4f8" d="M120 10v13h13z" />
+              <path stroke="#1a417d" strokeWidth="4" d="M88 21h21M88 32h37M88 40h27M88 63h33M88 70h21" />
+              <path fill="#73cef9" d="M88 46h38v10H88z" />
+              <path stroke="#102d60" strokeWidth="11" d="M138 63l20 20" />
+              <path stroke="#66bcff" strokeWidth="6" d="M140 65l17 17" />
+              <circle cx="127" cy="51" r="19" fill="#c1eaff" stroke="#102d60" strokeWidth="6" />
+              <circle cx="127" cy="51" r="16" fill="none" stroke="#53adff" strokeWidth="2" />
+              <path fill="none" stroke="#164e9c" strokeWidth="5" d="M117 50l7 7 13-14" />
+              <path fill="#b3e6ff" d="M150 17h3v5h5v3h-5v5h-3v-5h-5v-3h5zM25 12h2v3h3v2h-3v3h-2v-3h-3v-2h3z" />
+            </g>
           ) : (
             [30, 70, 110, 150].map((x) => (
               <g key={x}>
@@ -235,6 +247,7 @@ export function ProjectsCard() {
           <p>
             <strong>{item.summary}</strong> {item.story}
           </p>
+          {'disclosure' in item && <p className={styles.disclosure}>{item.disclosure}</p>}
           {item.links.map(([label, url]) => (
             <a key={url} href={url} {...ext(url)}>
               {label} ↗

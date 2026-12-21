@@ -907,7 +907,7 @@ button.mpin {
   text-transform: uppercase;
 }
 .tiles small { margin-top: auto; border-left: 6px solid #777876; padding-left: 6px; }
-.tiles [data-art='peanuts'] ~ small { border-color: #427457; }
+.tiles [data-art='peanuts'] ~ small { border-color: #2766ba; }
 .tiles [data-art='palleto'] ~ small { border-color: #ab7337; }
 .cover {
   display: grid;
@@ -918,7 +918,11 @@ button.mpin {
   height: 102px;
   background: #294b67;
 }
-.cover[data-art='peanuts'] { background: #375949; }
+.cover[data-art='peanuts'] {
+  background:
+    radial-gradient(#c0dcff33 .8px, transparent 1px) 0 0 / 8px 8px,
+    linear-gradient(115deg, #102d60, #235fb3 60%, #133b7d);
+}
 .cover[data-art='slush'] { background: #252832; }
 .cover svg { height: 100%; max-width: 100%; }
 .cover img { object-fit: cover; }
@@ -934,6 +938,13 @@ button.mpin {
   letter-spacing: .04em;
   text-transform: uppercase;
   color: inherit;
+}
+.detail .disclosure {
+  border-top: 1px solid var(--hair);
+  margin: 12px 0 0;
+  padding-top: 10px;
+  font-size: 13px;
+  line-height: 1.45;
 }
 .detail a { margin-right: 16px; }
 .action:hover, .detail a:hover, .tools > a:hover, .tools > button:hover { text-decoration: underline; }

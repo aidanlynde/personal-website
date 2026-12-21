@@ -322,3 +322,7 @@ Winter launch now aims along Hörnli. Tested four headings on real terrain. At -
 Chapter 04 now switches between Featured and Research projects in the shared Tour and Explore reader. All eight tiles show short summaries. Research uses the three original charts, the energy paper link, and repository links from the original project pages, including both auth templates. Project details return to their originating gallery.
 
 Verified the gallery at 390 and 768 CSS pixels in Chromium, with TypeScript, lint and 48 Journey tests passing. External destinations were copied from the original routes and were not live-tested. Usage at this checkpoint was 67% remaining for five hours and 35% remaining weekly.
+
+### Featured roles and Peanuts
+
+The four featured summaries now state Aidan’s role in both views. Peanuts has blue courthouse artwork and a private client note with a CEO mail link. Verified the gallery, Peanuts reader, mailto destination and Back at 390 and 768 CSS pixels under reduced motion. TypeScript, lint and all 48 Journey tests passed.
