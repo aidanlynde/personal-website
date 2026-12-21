@@ -6,26 +6,49 @@ import styles from './overlay.module.css';
 const grid = 44;
 const ink = [[21,23,27], [46,64,84], [82,109,135], [150,171,186], [227,224,214]];
 
-// Horizontal rings form a miniature relief. The summit hooks over the east
-// face, then flares out into four ridges and a thin cutaway base.
-const rings = Array.from({ length: 73 }, (_, row) => {
-  const h = row / 72;
-  const radius = 1.5 + 11*h + 8*h**5;
+// Profile from Stellisee. Each ledge gives the drop from the summit,
+// left skyline, near ridge, right skyline and depth in sprite pixels.
+// The summit leans left over the steep wall above the lower shoulder.
+const ledges = [
+  [0,  -3, -3, -2,  0],
+  [3,  -5, -1,  0,  2],
+  [6,  -7,  0,  2,  3],
+  [7,  -6,  1,  3,  4],
+  [10, -6,  1,  4,  5],
+  [14, -7,  2,  7,  7],
+  [18, -8,  1,  8,  9],
+  [21,-11,  0, 10, 11],
+  [23,-11, -2, 13, 12],
+  [26,-15, -3, 15, 14],
+  [29,-19, -6, 19, 16],
+];
+
+const rings = Array.from({ length: 88 }, (_, row) => {
+  const y = row / 3;
+  const end = ledges.findIndex(([drop], i) => i > 0 && drop >= y);
+  const a = ledges[end-1], b = ledges[end];
+  const t = (y-a[0]) / (b[0]-a[0]);
+  const [, left, ridge, right, depth] = a.map((v, i) => v + t*(b[i]-v));
+  const corners = [[right,0], [ridge,depth], [left,0], [(left+right)/2,-depth]];
   return Array.from({ length: 96 }, (_, i) => {
-    const a = i * Math.PI / 48;
-    const ridge = Math.cos(4*a) + .28*Math.sin(9*a + h*3) + .18*Math.sin(17*a);
-    const r = radius * (.86 + .14*ridge) + .35*Math.sin(45*h + a*4);
+    const face = Math.floor(i/24), u = (i%24)/24;
+    const [x0,z0] = corners[face], [x1,z1] = corners[(face+1)%4];
+    // Broken snow ledges cut diagonally across the two exposed faces.
+    const strata = y + (face === 1 ? -6 : 5)*u + .6*Math.sin(i*2.3);
+    const gully = Math.sin(i*1.56 + y*.32) + .55*Math.sin(i*3.17 - y*.8);
+    const rock = .38*gully*Math.sin(Math.PI*u);
     return {
-      x: r*Math.cos(a) + 5*(1-h)**6 - 1.5*Math.sin(h*Math.PI),
-      z: r*Math.sin(a),
-      y: 5 + 29*h,
-      snow: h < .22 + .14*ridge + .04*Math.sin(23*a) || (h > .62 && ridge > .84),
+      x: x0 + u*(x1-x0),
+      z: z0 + u*(z1-z0) + rock,
+      y: 4 + y,
+      snow: y < 1 || (face === 1 && y > 6 && (strata%5 < 1 || gully > 1.2)) ||
+        (face === 0 && (u > .9 || (y > 12 && strata%7 < .85))),
     };
   });
 });
 
 function draw(image: ImageData, depth: Float32Array, time: number) {
-  const angle = .45 + .65*Math.sin(time*.36);
+  const angle = .38*Math.sin(time*.43);
   const ca = Math.cos(angle), sa = Math.sin(angle);
   const pixels = image.data;
   pixels.fill(0);
@@ -45,8 +68,8 @@ function draw(image: ImageData, depth: Float32Array, time: number) {
       const dx = (q.x-p.x)*ca - (q.z-p.z)*sa;
       const dz = (q.x-p.x)*sa + (q.z-p.z)*ca;
       if (dx >= 0) continue;
-      const light = dz / Math.hypot(dx,dz);
-      const shade = light > .6 ? 3 : light > 0 ? 2 : light > -.75 ? 1 : 0;
+      const light = -dz / Math.hypot(dx,dz);
+      const shade = light > .94 ? 3 : light > .12 ? 2 : light > -.85 ? 1 : 0;
       const col = Math.round(22+x), y = Math.round(p.y+z*.28);
       for (let j = 0; j < 2; j++) {
         for (let k = -1; k <= 0; k++) {
