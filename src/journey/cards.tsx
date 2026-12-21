@@ -5,11 +5,12 @@
 // its own class through CardBuild (they build in when the card opens).
 import dynamic from 'next/dynamic';
 import PixelMorph, { PixelGlyph, type LifeIcon } from '@/app/components/landing/PixelMorph';
-import { createContext, useContext, useEffect, useState, type CSSProperties } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { PERSON, PROJECTS, RESEARCH_PROJECTS } from './chapters';
 import NewsletterForm from '@/app/components/landing/NewsletterForm';
 import { CALENDLY_URL, PACKAGES, PROCESS, FAQS } from '@/app/routes/consulting/offers';
 import Image from 'next/image';
+import PalletoCover from '@/app/components/PalletoCover';
 import styles from './overlay.module.css';
 
 const TravelMap = dynamic(() => import('./TravelMap'), {
@@ -164,7 +165,6 @@ function Title({ icon, children }: { icon: LifeIcon; children: string }) {
 
 type Project = (typeof PROJECTS | typeof RESEARCH_PROJECTS)[number];
 const covers = {
-  palleto: 'palleto-koi.png',
   slush: 'slush-logo.png',
   energy: 'heatmap.png',
   econometrics: 'output1.png',
@@ -173,7 +173,9 @@ const covers = {
 function Cover({ id }: { id: Project['id'] }) {
   return (
     <span aria-hidden className={styles.cover} data-art={id}>
-      {id === 'auth' ? (
+      {id === 'palleto' ? (
+        <PalletoCover />
+      ) : id === 'auth' ? (
         <code>
           <span>POST</span> /auth/login
         </code>
@@ -311,19 +313,91 @@ export function ProjectsCard() {
   );
 }
 
+function PreviewClip({ file, label }: { file: string; label: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const paused = useRef(false);
+
+  useEffect(() => {
+    const video = ref.current!;
+    const chapter = video.closest('[data-chapter]');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let visible = false;
+    const sync = () => {
+      if (!visible || chapter?.hasAttribute('inert') || document.hidden) video.pause();
+      else if (!paused.current && !reduced.matches) video.play().catch(() => {});
+    };
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.intersectionRatio >= 0.5;
+        sync();
+      },
+      { threshold: 0.5 },
+    );
+    observer.observe(video);
+    const mode = new MutationObserver(sync);
+    if (chapter) mode.observe(chapter, { attributeFilter: ['inert'] });
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      observer.disconnect();
+      mode.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+      video.pause();
+    };
+  }, []);
+
+  return (
+    <button
+      className={styles.preview}
+      type="button"
+      aria-label={`${playing ? 'Pause' : 'Play'} ${label}`}
+      onClick={() => {
+        const video = ref.current!;
+        paused.current = !video.paused;
+        if (video.paused) video.play().catch(() => {});
+        else video.pause();
+      }}
+    >
+      <video
+        ref={ref}
+        muted
+        loop
+        playsInline
+        preload="none"
+        aria-hidden="true"
+        poster={`/videos/${file}-poster.jpg`}
+        src={`/videos/${file}.mp4`}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+      />
+      <span>
+        {label}
+        <span aria-hidden>{playing ? 'Ⅱ' : '▶'}</span>
+      </span>
+    </button>
+  );
+}
+
 export function VideosCard() {
   return (
-    <article className={`${styles.card} ${styles.list}`}>
+    <article className={`${styles.card} ${styles.videos}`}>
       <B i={0}>
         <Num n="05" label="Videos" />
       </B>
       <Title icon="camera">My YouTube channel</Title>
       <B i={2} as="p" className={styles.lede}>
-        YouTube is my favorite place to share what I’m up to and meet people who are into it too. I’m filming my
-        life as it happens so I can look back at the ideas I’ve chased, what I’ve learned and the places I’ve been.
+        I’d rather make a video than write a post. I’m using YouTube to keep an honest record of what I’m
+        building, what I’m learning and where I’ve been.
       </B>
-      <B i={3}>
-        <span className={styles.tag}>Coming soon</span>
+      <B i={3} className={styles.clips}>
+        <PreviewClip file="work" label="The office" />
+        <PreviewClip file="wander" label="After hours" />
+      </B>
+      <B i={4} className={styles.release}>
+        <svg aria-hidden="true" viewBox="0 0 24 16" width="24" fill="currentColor">
+          <path fillRule="evenodd" d="M2 0h20v2h2v12h-2v2H2v-2H0V2h2zM9 4v8l7-4z" />
+        </svg>
+        First video coming soon
       </B>
     </article>
   );
@@ -340,9 +414,25 @@ export function ToolsCard() {
           </B>
           <Title icon="palette">Borrow my tools</Title>
           <B i={2} as="p" className={styles.lede}>
-            Sometimes I’d rather spend a weekend building a tool than pay for another subscription. Here’s what I
-            use day to day. Start with the free photo converter. More apps, prompts, guides and paid tools are on
-            the way.
+            Sometimes I’d rather spend a weekend building a tool than pay for another subscription.
+            Here are a few I use every day.
+          </B>
+          <B i={3}>
+            <button className={styles.converterPromo} onClick={() => set('converter')}>
+              <span className={styles.filePair} aria-hidden="true">
+                {['HEIC', 'PNG'].map((format) => (
+                  <span key={format}>
+                    <PixelGlyph icon="mountain" tone="alpine" />
+                    {format}
+                  </span>
+                ))}
+              </span>
+              <span>
+                <small>Free tool</small>
+                <strong>HEIC to PNG →</strong>
+                Convert photos right in your browser.
+              </span>
+            </button>
           </B>
           <button className={styles.action} onClick={() => set('shelf')}>
             Open the toolbox →
@@ -361,15 +451,13 @@ export function ToolsCard() {
               <button onClick={() => set('converter')}>
                 HEIC to PNG <small>Free · Convert locally →</small>
               </button>
-              <a href="https://ppfl-demo.vercel.app/" target="_blank" rel="noreferrer">
-                Federated learning <small>Interactive demo ↗</small>
-              </a>
               <a href="/training" target="_blank" rel="noreferrer">
-                Training <small>Sign in ↗</small>
+                My Gym Tracker <small>Sign in ↗</small>
               </a>
               <a href="/routes/crm" target="_blank" rel="noreferrer">
                 Lynde CRM <small>Sign in ↗</small>
               </a>
+              <p className={styles.toolsSoon}>More free developer tools coming very soon</p>
             </>
           )}
         </>

@@ -317,7 +317,11 @@ export default function Overlay() {
           </div>
           <SummitCards />
           {desktop && <button className={styles.play} data-nodrag type="button" onClick={() => commands.send({ type: 'enter', fly: true })}>
-            Play the game ↗
+            <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="currentColor" shapeRendering="crispEdges">
+              <path d="M13 1h4v4h-4zM9 5h4v3h2v1h4v2h-5v-1h-2V9h-2v2h3v4h-2v-2H6V9h1V7h2z"/>
+              <path fill="#466580" d="M1 5h3v1h3v2H4V7H1zM3 9h3v1H3zM9 15h4v2H9zM1 13h3v1h3v1h2v2h3v1h4v1h3v-2h2v3h-2v1h-4v-1h-3v-1H9v-1H6v-1H4v-1H1z"/>
+            </svg>
+            Play my open-world sports game ↗
           </button>}
         </div>
       ))}

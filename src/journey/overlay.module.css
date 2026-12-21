@@ -624,14 +624,47 @@ button.mpin {
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.tag {
-  display: inline-block;
-  margin-top: 18px;
-  padding: 6px 10px;
-  border: 1px solid currentColor;
-  font: 500 10px/1 var(--mono);
-  letter-spacing: 0.14em;
+/* Vertical excerpts from the homepage. */
+.videos { width: min(460px, 100%); }
+.videos .lede { font-size: 15px; line-height: 1.4; }
+.clips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px auto 0;
+  max-width: min(40svh, 350px);
+}
+.preview {
+  display: block;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.preview video { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; }
+.preview > span, .release {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: 500 11px/1.4 var(--mono);
   text-transform: uppercase;
+  letter-spacing: .06em;
+  padding: 8px;
+}
+.preview:hover > span { background: #294b67; }
+.release {
+  margin-top: 16px;
+  border-top: 1px solid var(--hair);
+  justify-content: center;
+  padding: 14px 0 0;
+  font-weight: 650;
+  letter-spacing: .1em;
+}
+.release svg { color: #aa392d; flex: none; }
+@media (max-width: 380px) {
+  .preview > span { font-size: 10px; letter-spacing: 0; }
 }
 
 /* ------------------------------------------------------------------ 8 · ridge */
@@ -782,6 +815,9 @@ button.mpin {
   80% { transform: translateY(3px); }
 }
 .play {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   margin-top: 14px;
   padding: 8px 12px;
   background: var(--paper);
@@ -939,6 +975,7 @@ button.mpin {
   height: 102px;
   background: #294b67;
 }
+.detail .cover[data-art='palleto'] { height: 164px; }
 .cover[data-art='slush'] { background: #252832; }
 .cover svg { height: 100%; max-width: 100%; }
 .cover img { object-fit: cover; }
@@ -1069,4 +1106,50 @@ button.mpin {
 @container (max-width: 550px) {
   .offers :global(.calculator-page) :is(:global(.module-grid),:global(.field-grid),:global(.complexity-grid),:global(.proposal-grid)) { grid-template-columns: minmax(0,1fr); }
   .offers :global(.calculator-page) :global(.proposal-section) li { flex-wrap: wrap; }
+}
+
+.converterPromo {
+  width: 100%;
+  margin-top: 16px;
+  padding: 18px;
+  display: flex;
+  gap: clamp(12px, 3vw, 28px);
+  align-items: center;
+  border: none;
+  color: var(--paper);
+  background: #294b67;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.converterPromo:hover { background: #203e56; }
+.converterPromo strong { display: block; font-size: clamp(16px, 2vw, 22px); }
+.filePair { display: flex; flex: none; align-items: center; }
+.filePair > span {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 10px 8px 6px;
+  clip-path: polygon(0 0, 80% 0, 100% 17%, 100% 100%, 0 100%);
+  font: 600 11px var(--mono);
+}
+.filePair > span:first-child { background: #a2b7c5; margin: 0 -10px 16px 0; }
+.filePair > span:last-child { margin-top: 16px; }
+.filePair canvas { display: block; width: 40px; height: 40px; }
+.toolsSoon {
+  margin: 0;
+  padding: 14px;
+  text-align: center;
+  background: #294b67;
+  font: 500 12px/1.5 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.tools .toolsSoon { color: var(--paper); }
+@media (max-width: 420px) {
+  .converterPromo { padding: 12px; font-size: 13px; }
+  .filePair canvas { width: 30px; height: 30px; }
 }

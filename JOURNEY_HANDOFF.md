@@ -330,3 +330,10 @@ The four featured summaries now state Aidan’s role in both views. Peanuts has 
 ### Project roles and services
 
 Featured roles appear separately from descriptions. Consultant opens the existing Calendly booking URL. Peanuts lists the security audit, MVP build and ongoing support and opens the same services and calculator used at the summit. Active markers are green and Peanuts shares the muted Federated Learning palette. Verified the booking target and services → calculator → services → Peanuts → Projects at 390 and 768 px. TypeScript, lint and 48 tests passed.
+
+### Journey previews, toolbox and game entry
+
+- The Projects route and Journey now share PalletoCover, based on the live site's koi photo, five swatches and Wet Pavement, Bright Fish caption. No App Store screenshot assets needed.
+- Videos uses the original work and wander clips. Tested manual play and pause at 390 and 768 px, automatic pause when leaving the chapter or entering Explore, and playback on return. Reduced motion starts with posters.
+- Tools features a clickable HEIC converter preview, My Gym Tracker and the free developer tools teaser. Federated Learning stays in Projects. Verified the converter shortcut, shelf navigation and summit game entry with the skier button.
+- TypeScript, targeted lint and 48 tests passed. Usage snapshot was 28% remaining for five hours and 29% weekly.

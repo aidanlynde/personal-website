@@ -1,0 +1,52 @@
+.stage {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(70% 60% at 18% 8%, #ffffff99, transparent 55%),
+    radial-gradient(80% 70% at 95% 100%, #d6cab459, transparent 60%), #f2eee4;
+}
+.label {
+  position: absolute;
+  top: 8%;
+  left: 2.5%;
+  color: #8b847a;
+  font: 500 min(6cqh, 1.65cqw, 10px) var(--font-mono, monospace);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.card {
+  font-size: min(9.52cqh, 5.7cqw, 16px);
+  width: 13.125em;
+  box-sizing: border-box;
+  background: white;
+  border-radius: .875em;
+  box-shadow: 0 .125em .375em #1c160a0f, 0 1em 2.125em #1c160a2e;
+  padding: .5625em;
+  rotate: -3deg;
+}
+.photo {
+  display: block;
+  position: relative;
+  aspect-ratio: 2;
+  overflow: hidden;
+  border-radius: .5em;
+}
+.photo img { object-fit: cover; }
+.palette { display: flex; gap: .25em; padding: .4375em .0625em 0; }
+.palette span {
+  flex: 1;
+  height: .8125em;
+  border-radius: .25em;
+  box-shadow: inset 0 0 0 1px #0000000d;
+}
+.caption {
+  display: block;
+  padding: .375em .125em .0625em;
+  font: 400 .88em/1 'Instrument Serif', Georgia, serif;
+  color: #1c1a17;
+  text-align: left;
+}
