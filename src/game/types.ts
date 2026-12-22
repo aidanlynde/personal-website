@@ -100,7 +100,7 @@ export interface Trails {
 /** Solid things on the ground: building footprints, tree trunks, deep water. */
 export interface Obstacles {
   /** push a circle of radius r at (x, z) out of any obstacle; returns the corrected position and the push normal */
-  resolve(x: number, z: number, r: number): { x: number; z: number; nx: number; nz: number; hit: boolean };
+  resolve(x: number, z: number, r: number, clearance?: number): { x: number; z: number; nx: number; nz: number; hit: boolean };
   /** roof height if (x, z) is on a building, else null (to stand on roofs / land a glider on one) */
   roofAt(x: number, z: number): number | null;
 }
@@ -108,6 +108,8 @@ export interface Obstacles {
 // ---------------------------------------------------------------- input
 
 export type InputState = {
+  rotation?: [number, number];
+  style?: 'left' | 'right' | 'tuck' | 'spread';
   trick?: 'spin' | 'flip';
   heldTrick?: 'spin' | 'flip';
   /** stick or WASD: x right, y forward, each -1..1 */
@@ -131,7 +133,10 @@ export type InputState = {
 
 /** Everything the avatar needs to draw and animate the player this frame. */
 export type AvatarPose = {
-  flip?: number; spin?: number;
+  grab?: 'Mute' | 'Safety' | 'Tail grab' | 'Seat grab' | 'Tire grab';
+  grabWeight?: number;
+  flip?: number; spin?: number; cork?: number;
+  style?: InputState['style']; grind?: boolean;
   activity: Activity;
   /** contact point: feet, wheels or ski base (glide: the pilot's harness) */
   pos: Vec3;
@@ -161,7 +166,7 @@ export type AvatarPose = {
 };
 
 /** An interaction the HUD offers ("F  Ride Matterhorn Express to Schwarzsee"). */
-export type Prompt = { key: '' | 'W' | 'J / K' | 'F' | 'Q' | 'M' | 'Space'; label: string };
+export type Prompt = { key: '' | 'W' | 'Arrows' | 'F' | 'Q' | 'M' | 'Space'; label: string };
 
 export type PlayerState = {
   activity: Activity;

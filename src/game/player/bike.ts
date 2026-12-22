@@ -56,7 +56,7 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
     // in the air: no traction; turn the bars a little for style (land straight or crash)
     const sp = Math.hypot(k.vel[0], k.vel[2]), dv = DRAG * sp * sp * h;
     if (sp > 1e-3) { k.vel[0] -= (k.vel[0] / sp) * dv; k.vel[2] -= (k.vel[2] / sp) * dv; }
-    k.yawRate = k.steer * 2;
+    k.yawRate = k.steer * 1.1;
     k.yaw = wrap(k.yaw + k.yawRate * h);
   }
   const lip = k.grounded && hitsLip(k.pos, k.vel, h);
@@ -76,8 +76,8 @@ export function stepBike(k: Kin, h: number, c: Ctx): Outcome {
   const imp = vertical(k, h, gy, gx, gz, 0.06 + 0.0005 * sp * sp);
   if (imp > 0) {
     const off = Math.abs(wrap(yawOf(k.vel) - k.yaw));
-    if (imp > Math.max(7, cushion + 4.5) || (sp > 3 && off > 45 * DEG)) return 'crash';
-    const keep = 1 - (cushion ? 0.008 : 0.03) * imp;
+    if (imp > Math.max(off < 25*DEG ? 16 : 9, cushion + 4.5) || (sp > 3 && off > 45 * DEG)) return 'crash';
+    const keep = 1 - (cushion ? 0.008 : 0.016) * imp;
     k.vel[0] *= keep; k.vel[2] *= keep;
     // land a little crooked and the bike straightens up under you
     k.yaw = wrap(k.yaw + wrap(yawOf(k.vel) - k.yaw) * 0.5);

@@ -1,14 +1,14 @@
 // Input for Explore mode: keyboard, mouse drag to orbit, and a gamepad (standard mapping). Attached only while
 // exploring, so the tour's keys (space, arrows, page up/down) still scroll the page the rest of the time.
-//   keyboard: WASD / arrows move, Shift run / tuck / speed bar, S brake, Space jump, F / E / Enter interact,
-//             Q / Tab switch activity, M map, R respawn, Esc back
+//   keyboard: WASD / arrows move, Shift run / tuck / speed bar, S brake, Space jump, F / Enter interact,
+//             Q / Tab switch activity, M map, X respawn, Esc back
 //   gamepad:  left stick move, right stick orbit, RT pedal / speed bar (W and boost), LT brake, A jump, X interact,
 //             Y switch, View map, Menu back, right stick click respawn; radial deadzone 0.15
 import type { InputState } from './types';
 
 const GAME_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight',
-  'KeyJ', 'KeyK', 'KeyF', 'KeyE', 'KeyQ', 'KeyM', 'KeyR', 'Escape', 'Enter', 'Tab',
+  'KeyT', 'KeyY', 'KeyX', 'KeyF', 'KeyE', 'KeyQ', 'KeyM', 'KeyR', 'Escape', 'Enter', 'Tab',
 ]);
 const DEAD = 0.15;
 /** standard-mapping button indices */
@@ -38,11 +38,12 @@ export class Input {
 
   private onKeyDown = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]')) return;
-    if (e.repeat || !GAME_KEYS.has(e.code) || e.metaKey || e.ctrlKey) return;
+    if (!GAME_KEYS.has(e.code) || e.metaKey || e.ctrlKey) return;
     // a focused HUD control (or the open map, which holds the focus) keeps Tab, Enter, Space and the arrows; only Esc
     // and M (both close the map) still reach the game. The HUD blurs buttons after a mouse click, so this is keyboard only
     if (e.target instanceof Element && e.target.closest('[data-hud]') && e.code !== 'Escape' && e.code !== 'KeyM') return;
     e.preventDefault();
+    if (e.repeat) return;
     this.edges.add(e.code);
     this.down.add(e.code);
     this.state.source = 'keyboard';
@@ -115,10 +116,11 @@ export class Input {
     let my = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
     let boost = k('ShiftLeft', 'ShiftRight'), brake = k('KeyS', 'ArrowDown'), jump = k('Space') || e.has('Space');
     let throttle = k('KeyW', 'ArrowUp') ? 1 : 0, brakeAmt = brake ? 1 : 0;
-    s.heldTrick = k('KeyJ') ? 'spin' : k('KeyK') ? 'flip' : undefined;
-    s.trick = e.has('KeyJ') ? 'spin' : e.has('KeyK') ? 'flip' : undefined;
-    let interact = e.has('KeyF') || e.has('KeyE') || e.has('Enter'), sw = e.has('KeyQ') || e.has('Tab');
-    let map = e.has('KeyM'), back = e.has('Escape'), reset = e.has('KeyR');
+    s.rotation = [Number(k('ArrowRight')) - Number(k('ArrowLeft')), Number(k('ArrowUp')) - Number(k('ArrowDown'))];
+    s.style = k('KeyE') ? 'left' : k('KeyR') ? 'right' : k('KeyT') ? 'tuck' : k('KeyY') ? 'spread' : undefined;
+    s.heldTrick = s.trick = undefined;
+    let interact = e.has('KeyF') || e.has('Enter'), sw = e.has('KeyQ') || e.has('Tab');
+    let map = e.has('KeyM'), back = e.has('Escape'), reset = e.has('KeyX');
     let lx = this.lookAcc[0], ly = this.lookAcc[1];
 
     const p = this.attached ? this.pad() : null;

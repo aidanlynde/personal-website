@@ -8,6 +8,7 @@ import { TrailIndex } from '../src/game/trails/TrailIndex';
 import { Buildings, pushOut } from '../src/game/trails/geom';
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
+import { WorldObstacles } from '../src/game/trails/Obstacles';
 import { Player } from '../src/game/player/Player';
 import { ChaseCamera } from '../src/game/camera';
 import type { InputState, World3 } from '../src/game/types';
@@ -410,4 +411,86 @@ test('recovery holds a steep slope until push-off, including after reset', () =>
   for (let i = 0; i < 100; i++) p.update(1/30, idle, w);
   assert.deepEqual(p.state.pos, start);
   assert.equal(p.state.speed, 0);
+});
+
+test('manual rotations leave travel alone and level out on release in both sports', () => {
+  for (const activity of ['ski','bike'] as const) {
+    const world: World3 = { ...flat, season: activity === 'ski' ? 'winter' : 'summer' };
+    for (const [x,y] of [[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]]) {
+      const p = new Player();
+      p.spawn([0,0,0],0,world,activity);
+      for (let i=0; i<75; i++) {
+        const rotate = i > 3 && i < 25;
+        p.update(1/60, { ...idle, jump: i === 0, move: [rotate ? x : 0,1],
+          rotation: rotate ? [x,y] : [0,0], style: rotate ? 'tuck' : undefined }, world);
+        if (i === 12) {
+          const pose = p.state.pose;
+          assert.equal(Math.sign((x ? pose.spin : pose.flip) ?? 0), -(x || y));
+          assert.equal(!!pose.cork, !!(x && y));
+          assert.equal(pose.style,'tuck');
+        }
+        assert.equal(p.state.yaw,0);
+        assert.equal(p.state.pose.crash,0);
+      }
+      assert.match(p.state.prompt?.label ?? '', /Landed/);
+    }
+  }
+});
+
+test('holding forward on the ground does not start a flip over a bump', () => {
+  const p = new Player();
+  p.spawn([0,0,0],0,flat,'bike');
+  for (let i=0; i<100; i++) {
+    p.update(1/60, { ...idle, jump: i === 15, move: [0,1], rotation: [0,1] }, flat);
+    assert.equal(p.state.pose.flip,0);
+  }
+});
+
+test('a tree blocks the run-in but a jump can clear its crown', () => {
+  const forest = new WorldObstacles(null, new Buildings([], () => 0), [[0,0,0,6]]);
+  assert.ok(forest.resolve(.5,0,.45,3).hit);
+  assert.ok(!forest.resolve(.5,0,.45,7).hit);
+});
+
+test('straight drops of ten metres ride out while extreme flat impacts still bail', () => {
+  for (const sport of ['bike','ski'] as const) for (const drop of [10,30]) {
+    const p = new Player();
+    const w: World3 = { ...flat, season: sport === 'ski' ? 'winter' : 'summer',
+      ground: { ...flat.ground, groundAt: (_,z) => z < -15 ? -drop : 0 } };
+    p.spawn([0,0,0],0,w,sport);
+    let crashed = false;
+    for (let i=0; i<360; i++) {
+      p.update(1/60,{ ...idle, move: [0,1] },w);
+      if (p.state.pose.crash) { crashed = true; break; }
+    }
+    assert.equal(crashed,drop === 30);
+    if (!crashed) assert.equal(p.state.pos[1], -drop);
+  }
+});
+
+test('Space needs a fresh press for grabs and a grabbed rodeo lands upright', () => {
+  for (const sport of ['ski','bike'] as const) {
+    const w: World3 = { ...flat, season: sport === 'ski' ? 'winter' : 'summer' };
+    const p = new Player();
+    p.spawn([0,0,0],0,w,sport);
+    let last: string | undefined;
+    for (let jump=0; jump<5; jump++) {
+      for (let i=0; i<75; i++) {
+        p.update(1/60, { ...idle, jump: i < 5 || i === 9 || (jump%2 === 1 && i>9 && i<59),
+          rotation: i>2 && i<24 ? [-1,-1] : [0,0] },w);
+        const pose = p.state.pose;
+        if (i<9) assert.equal(pose.grab,undefined);
+        if (i===20) {
+          assert.ok(pose.grab && pose.cork);
+          assert.notEqual(pose.grab,last);
+          assert.equal(pose.grabWeight,1);
+          last = pose.grab;
+        }
+        if (i===42) assert.equal(!!pose.grab,jump%2===1);
+        if (p.state.grounded) assert.equal(pose.grabWeight,0);
+        assert.equal(pose.crash,0);
+      }
+      assert.equal(p.state.prompt?.label,'Landed · Rodeo 360 + '+last);
+    }
+  }
 });

@@ -3,13 +3,14 @@
 //
 // Rig conventions: x right, y up, -z forward (the player's heading). Limbs hang along -y, so +x rotation swings a
 // limb forward; the spine and head point up, so +x tilts them back (lean forward is -x).
+import type { AvatarPose } from '../types';
 import * as THREE from 'three';
 import { aim, ANKLE, ARM_F, ARM_U, B, GEAR, HIP_Y, ik2, LEG, rot, setWorldQuat, worldOf, type Figure } from './figure';
 import { BK, GRIP, type Bike, type CarKind, SEAT } from './gear';
 
 export type Params = {
-  time: number;
-  speed: number; phase: number; crouch: number; steer: number; brake: number; air: number;
+  time: number; grab?: AvatarPose['grab']; grabWeight: number;
+  speed: number; phase: number; spread: number; tweak: number; crouch: number; steer: number; brake: number; air: number;
   pitch: number; roll: number;
   /** the ground's normal in the player's frame, and the rotation that lays a foot (or ski) flat on it */
   n: THREE.Vector3; qG: THREE.Quaternion;
@@ -155,6 +156,14 @@ export function poseBike(f: Figure, bike: Bike, p: Params) {
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1;
     worldOf(k[BK.fork], s * GRIP.x, GRIP.y + 0.01, GRIP.z, T);
+    if (p.grab === 'Seat grab' && i) {
+      worldOf(k[BK.root], .08, 1.04, .17, U);
+      T.lerp(U, p.grabWeight);
+    } else if (p.grab === 'Tire grab' && !i) {
+      worldOf(k[BK.fork], -.07, GRIP.y - .34, GRIP.z - .17, U);
+      T.lerp(U, p.grabWeight);
+    }
+    if (p.spread) { fromRoot(f, s*.85, 1.25, -.1, U); T.lerp(U, p.spread); }
     armIK(f, s, T, PL.set(s * 0.9, -0.15, 0.5).applyQuaternion(Q));
   }
   dress(f, helmet(p) | PACK);
@@ -164,27 +173,37 @@ export function poseBike(f: Figure, bike: Bike, p: Params) {
 
 /** Athletic stance; angulation into the turn, edges with roll; tuck with crouch; skid stance; pole plants. */
 export function poseSki(f: Figure, p: Params) {
-  const b = f.bones, tuck = sm(0.6, 1, p.crouch), br = p.brake, a = p.air, roll = p.roll, steer = p.steer;
+  const b = f.bones, br = p.brake, a = p.air, roll = p.roll, steer = p.steer;
+  // Keep the hips above the boots, even with Shift or T held through takeoff.
+  const crouch = lerp(p.crouch, .28, p.grabWeight);
+  const tuck = sm(.6, 1, crouch);
+  const grab = p.grabWeight, cross = p.grab === 'Mute' ? grab : 0;
+  const tail = p.grab === 'Tail grab' ? grab : 0;
+  const reach = tail ? -tail : grab;
   // the skis lie on the snow; in the air they follow the player's pitch
-  Q.setFromEuler(E.set(p.pitch, 0, 0));
+  Q.setFromEuler(E.set(p.pitch*(1-grab), 0, 0));
   SB.copy(p.qG).slerp(Q, a);
   const edge = clamp(roll * 1.05, -1.05, 1.05) - br * 0.35 * Math.sign(steer || 1);
   // the body inclines into the turn over the skis; the legs angulate under it
   rot(b[B.root], 0, 0, -roll * 0.6);
-  const flex = 0.06 + 0.46 * p.crouch + 0.1 * a + 0.05 * br;
+  const flex = 0.06 + 0.46 * crouch + .1*a*(1-grab) + .05*br;
   const hipY = HIP_Y - flex;
   b[B.hips].position.set(0, hipY, 0.04 + 0.1 * tuck);
-  rot(b[B.hips], -(0.22 + 0.6 * tuck), -steer * 0.12, roll * 0.15);
-  rot(b[B.spine], -(0.1 + 0.32 * tuck), 0, roll * 0.22);
+  rot(b[B.hips], -(0.22 + 0.6 * tuck + .19*grab), -steer * 0.12, roll * 0.15 + .24*reach);
+  rot(b[B.spine], -(0.1 + 0.32 * tuck + .16*grab), .19*reach, roll * 0.22 + .32*reach);
   rot(b[B.chest], -(0.08 + 0.3 * tuck), steer * 0.14 - br * 0.45 * Math.sign(steer || 1), roll * 0.22);
-  rot(b[B.neck], 0.15 + 0.5 * tuck);
+  rot(b[B.neck], 0.15 + 0.5 * tuck + .22*grab, 0, -.25*reach);
   rot(b[B.head], 0.12 + 0.35 * tuck);
   f.rig.update();
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1;
-    const px = s * (0.12 - 0.025 * tuck + 0.04 * br), pz = -0.1 * Math.max(0, steer * s) * (1 - tuck);
-    Q.copy(SB).multiply(Q2.setFromEuler(E.set(0, 0, -edge)));
-    T.set(px, a * 0.24, pz).applyQuaternion(SB);
+    const px = s * (0.12 + .46*p.spread - 0.025 * tuck + 0.04 * br), pz = -0.1 * Math.max(0, steer * s) * (1 - tuck);
+    Q.copy(SB).multiply(Q2.setFromEuler(E.set(.54*cross - .4*tail, s*(.67*cross - .48*p.spread), -edge, 'YXZ')));
+    // Stagger the bases vertically so the tips clear each other in a mute.
+    const grabbingSki = i === (cross || tail ? 1 : 0);
+    const lift = grabbingSki ? .25*grab - .13*cross : -.13*grab;
+    const forward = grabbingSki ? .18*grab + .23*tail : -.13*grab;
+    T.set(px + s*.12*grab, a*.24 + lift, pz - forward).applyQuaternion(SB);
     // SB already rotates the foot offset onto the slope. Applying the
     // ground height twice buries the downhill ski when traversing.
     U.set(0, 1, 0).applyQuaternion(Q);
@@ -192,12 +211,20 @@ export function poseSki(f: Figure, p: Params) {
     legIK(f, s, T, PL.set(s * 0.25, 0.1, -1));
     setWorldQuat(b[i ? B.ftR : B.ftL], Q);
   }
+  // Reach for an actual point on the ski after solving the legs.
+  if (grab) f.rig.update();
   // arms forward and out, poles trailing; the pole on the inside of a new turn plants by the ski tip
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1, pl = i ? p.plantR : p.plantL;
     const hx = lerp(s * 0.34, s * 0.15, tuck), hy = lerp(hipY + 0.1, hipY + 0.16, tuck) - 0.1 * pl;
     const hz = lerp(-0.36, -0.5, tuck) - 0.12 * pl;
-    fromRoot(f, hx, hy, hz, T);
+    fromRoot(f, hx + s*.5*p.spread, hy + .45*p.spread, hz, T);
+    if (grab) {
+      if (i === (tail ? 1 : 0)) {
+        worldOf(b[cross || tail ? B.ftR : B.ftL], 0, -ANKLE, tail ? .46 : cross ? -.63 : -.22, U);
+      } else fromRoot(f, s*.83, hipY+.45, .12, U);
+      T.lerp(U, grab);
+    }
     armIK(f, s, T, PL.set(s * 0.8, -0.5, 0.4));
     const tip = G.set(lerp(lerp(s * 0.44, s * 0.4, pl), s * 0.18, tuck), 0, lerp(lerp(0.4, -0.62, pl), 1.05, tuck));
     tip.y = lerp(groundY(p, tip.x, tip.z) + 0.05, hipY + 0.12, tuck);

@@ -64,7 +64,7 @@ export default function RunHud({ run }: { run: Run }) {
       <div className={styles.foot}>
         {button('toggleRun','Esc · Pause')}
         <strong>{run.until > run.elapsed ? run.message : run.air > .1 ? 'Airborne' : run.boost > 0 ? '↯ Boost' : ''}</strong>
-        {button('restart','R · Retry')}
+        {button('restart','X · Retry')}
       </div>
     </> : <section className={styles.panel}>
       <div>Schwarzsee · {(LENGTH / 1000).toFixed(2)} km · ↓ {DROP} m</div>

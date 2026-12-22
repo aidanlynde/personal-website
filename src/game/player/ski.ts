@@ -112,7 +112,7 @@ export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
   } else {
     const dv = DRAG * sp * sp * h;
     if (sp > 1e-3) { k.vel[0] -= (k.vel[0] / sp) * dv; k.vel[2] -= (k.vel[2] / sp) * dv; }
-    k.yawRate = k.steer * (k.hopping || k.air > .35 ? 2.5 : .45);
+    k.yawRate = k.steer * (k.hopping || k.air > .35 ? 1.15 : .45);
     k.yaw = wrap(k.yaw + k.yawRate * h);
   }
   const lip = k.grounded && hitsLip(k.pos, k.vel, h);
@@ -144,9 +144,9 @@ export function stepSki(k: Kin, h: number, c: Ctx, fromWing = false): Outcome {
     // skis are symmetric: landing switch is fine, landing sideways is not
     const off = Math.abs(wrap(2 * (yawOf(k.vel) - k.yaw))) / 2;
     // Allow a straight runout over steep rolls in the surveyed pistes.
-    const absorption = here.surf === 'piste' && off < 25*DEG ? 14 : 9;
+    const absorption = lerp(18 + 2*Math.max(0, k.snow), 9, smooth(20*DEG, 55*DEG, off));
     if (imp > Math.max(absorption, cushion + 4.5) || (sp > 4 && off > 60 * DEG)) return 'crash';
-    const keep = 1 - (cushion ? 0.008 : 0.025) * imp;
+    const keep = 1 - (cushion ? 0.008 : 0.013) * imp;
     k.vel[0] *= keep; k.vel[2] *= keep;
     k.squash = Math.max(k.squash, clamp(imp / 7, 0, 1));
   }

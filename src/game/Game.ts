@@ -140,10 +140,14 @@ export class Game {
     this.stationArrival = null;
     this.destination = destination;
     this.playSettled = false;
-    const from = this.last;
+    this.player.spawn(sp.pos, sp.yaw, this.w3(time), activity);
+    this.startArrival();
+  }
+
+  private startArrival() {
+    const from = this.last, sp = this.player.state;
     this.avatar.resetCrash();
     live.summitRun = false;
-    this.player.spawn(sp.pos, sp.yaw, this.w3(time), activity);
     this.camera.snap(this.player.state, this.ground);
     if (from) {
       const d = Math.hypot(from.pos[0] - sp.pos[0], from.pos[2] - sp.pos[2]);
@@ -307,7 +311,15 @@ export class Game {
         playing = false;
       }
       if (!playing) this.input.reset();
-      else this.player.update(dt, inp, w3);
+      else {
+        this.player.update(dt, inp, w3);
+        if (live.summitRun && this.player.atParkStart) {
+          this.playSettled = false;
+          this.input.reset();
+          this.startArrival();
+          playing = false;
+        }
+      }
     }
     const ps = this.player.state;
     if (wasRiding && ps.activity !== 'lift') this.stationArrival = [...ps.pos];
@@ -395,12 +407,12 @@ export class Game {
       if (this.trailsLayer !== layer) return; // disposed meanwhile
       // roofs stand on the ground the building mesh was built on (world.terrain), as world.ts draws them
       const buildings = new Buildings(this.assets.osm?.buildings ?? [], (x, z) => this.world.terrain.groundAt(x, z));
-      this.worldObstacles = new WorldObstacles(data, buildings, this.assets.route.trees);
+      this.trails = data ? new TrailIndex(data, { groundAt, buildings }) : null;
+      this.worldObstacles = new WorldObstacles(data, buildings, this.assets.route.trees, this.trails);
       this.obstacles = this.worldObstacles;
       if (!data) return;
-      this.trails = new TrailIndex(data, { groundAt, buildings });
       mapContext.trailsReady();
-      idle(() => { if (this.trailsLayer === layer) layer.build(data, this.checkpoints, (x, z) => this.world.terrain.groundAt(x, z), this.obstacles); });
+      idle(() => { if (this.trailsLayer === layer) layer.build(data, this.checkpoints, (x, z) => this.world.terrain.groundAt(x, z), this.worldObstacles); });
     }));
   }
 
@@ -436,7 +448,7 @@ export class Game {
     const ps = this.player.state, p = ps.pos;
     this.play.update(p[0], p[2]);
     const settled = this.play.settledAt(p[0], p[2]);
-    if (settled && !this.playSettled && ps.activity !== 'glide' && (this.mode === 'entering' || this.hop || (gameStore.get().card && ps.activity === 'foot' && ps.speed === 0))) {
+    if (settled && !this.playSettled && ps.activity !== 'glide' && (this.mode === 'entering' || this.hop || this.player.atParkStart || (gameStore.get().card && ps.activity === 'foot' && ps.speed === 0))) {
       const preferred = this.player.preferredLift;
       this.player.spawn(p, ps.yaw, this.w3(time), ps.activity);
       this.player.preferredLift = preferred;

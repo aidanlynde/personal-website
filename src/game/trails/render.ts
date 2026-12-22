@@ -1,9 +1,11 @@
 // Explore landmarks and lift cables. Route ink belongs on the map.
 import { stationYaw } from '../stations';
 import { LiftTraffic } from './LiftTraffic';
-import { PADS, PARK, rise } from '../jumps';
+import type { WorldObstacles } from './Obstacles';
+import { HALF_RAIL, offset, RAILS } from '../features';
+import { BANKS, ROCKS, PADS, PARK, rise } from '../jumps';
 import * as THREE from 'three';
-import type { Checkpoint, GameData, Obstacles, Season, Vec3 } from '../types';
+import type { Checkpoint, GameData, Season, Vec3 } from '../types';
 import { forward, rightOf } from '../types';
 import { SHORE } from '../lakeshore';
 import * as S from './shaders';
@@ -189,13 +191,13 @@ function flagShape() {
   return merge([[post(9.9, 0.09), 0], [new THREE.SphereGeometry(0.22, 8, 6).translate(0, 9.7, 0), 0], [f, 4]]);
 }
 
-type Placed = { x: number; z: number; rot: number; state: [number, number] };
+type Placed = { scale?: number; rail?: boolean; x: number; z: number; rot: number; state: [number, number] };
 
 class Markers {
   readonly mesh: THREE.InstancedMesh;
   private state: THREE.InstancedBufferAttribute;
   private o = new THREE.Object3D();
-  constructor(geo: THREE.BufferGeometry, mat: THREE.ShaderMaterial, readonly items: Placed[], private deckScale = 0) {
+  constructor(geo: THREE.BufferGeometry, mat: THREE.ShaderMaterial, readonly items: Placed[], private deckScale = 0, private local = false) {
     this.state = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, items.length) * 2), 2);
     geo.setAttribute('aState', this.state);
     this.mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, items.length));
@@ -204,9 +206,18 @@ class Markers {
     this.mesh.renderOrder = 4;
     items.forEach((it, i) => this.state.setXY(i, it.state[0], it.state[1]));
   }
-  drape(ground: HeightFn) {
-    this.items.forEach((it, i) => {
-      this.o.position.set(it.x, ground(it.x, it.z), it.z); this.o.rotation.set(0, it.rot, 0); this.o.updateMatrix();
+  drape(ground: HeightFn, x = 0, z = 0) {
+    let count = 0;
+    this.items.forEach(it => {
+      // These batches share a single paint state. Upload only nearby instances.
+      if (this.local && (Math.abs(it.x-x) > 500 || Math.abs(it.z-z) > 500)) return;
+      this.o.position.set(it.x, ground(it.x, it.z), it.z); this.o.rotation.set(0, it.rot, 0); this.o.scale.setScalar(it.scale ?? 1); this.o.updateMatrix();
+      if (it.rail) {
+        const m = this.o.matrix.elements;
+        const front = ground(it.x-m[8], it.z-m[10]), back = ground(it.x+m[8], it.z+m[10]);
+        m[9] = (back-front)/2;
+        m[13] = (back+front)/2;
+      }
       if (this.deckScale) {
         // Fit the deck to the hillside without tilting the two vertical poles.
         const m = this.o.matrix.elements;
@@ -219,8 +230,9 @@ class Markers {
           m[13] = Math.max(m[13], sample(x, z) - m[1]*x - m[9]*z);
         }
       }
-      this.mesh.setMatrixAt(i, this.o.matrix);
+      this.mesh.setMatrixAt(count++, this.o.matrix);
     });
+    this.mesh.count = count;
     this.mesh.instanceMatrix.needsUpdate = true;
   }
   setState(i: number, a: number, b: number) { this.state.setXY(i, a, b); this.state.needsUpdate = true; }
@@ -252,6 +264,8 @@ export class TrailsLayer {
   private cps: Checkpoint[] = [];
   private found = '';
   private built = false;
+  private lastX = 0;
+  private lastZ = 0;
   private redrapeT = 0;
 
   constructor(sun: THREE.Vector3) {
@@ -273,7 +287,7 @@ export class TrailsLayer {
    * Everything from game.json and the checkpoints. ground: the height the player walks on; obstacles (optional)
    * nudges signs and flags out of buildings.
    */
-  build(data: GameData, checkpoints: Checkpoint[], ground: HeightFn, obstacles: Obstacles | null) {
+  build(data: GameData, checkpoints: Checkpoint[], ground: HeightFn, obstacles: WorldObstacles | null) {
     if (this.built) return;
     this.built = true;
     for (const l of data.lifts) {
@@ -336,7 +350,7 @@ export class TrailsLayer {
     // One indexed mesh for all snow banks. Sample the real relief at each vertex.
     const bank = new THREE.BufferGeometry(), coords: number[] = [], indices: number[] = [];
     const across = [-5.5, -4.5, -3, 0, 3, 4.5, 5.5];
-    for (const lip of PARK) {
+    for (const lip of BANKS) {
       const s = Math.sin(lip.yaw), c = Math.cos(lip.yaw);
       for (let back = -3; back <= 8; back++) across.forEach((r, col) => {
         const i = coords.length / 3, j = i - across.length;
@@ -367,6 +381,46 @@ export class TrailsLayer {
       this.markers.push(new Markers(merge(parts), this.markMat, PARK.filter(j => (j.pop >= 7.5) === big)
         .map(({ x, z, yaw }) => ({ x, z, rot: -yaw, state: [1, 1] })), 1.5));
     }
+    const stone = merge([
+      [new THREE.IcosahedronGeometry(1).scale(1.65,1.3,2.3).translate(0,.12,0), 0],
+      [new THREE.IcosahedronGeometry(1).scale(1.55,.8,2.2).translate(0,.78,0), 6],
+    ]);
+    const stones: Placed[] = [];
+    for (const lip of ROCKS) for (const side of [-1,1]) for (let i=0; i<3; i++) {
+      stones.push({ ...offset(lip,-i*2,side*(5.5+i*.4)), rot: -lip.yaw+i*.4, scale: 1.25-i*.3, state: [1,1] });
+    }
+    this.markers.push(new Markers(stone, this.markMat, stones, 0, true));
+    const pine: [THREE.BufferGeometry, number][] = [[post(5,.21).translate(0,-.8,0),0]];
+    for (let i=0; i<3; i++) {
+      const radius = 1.9-i*.4, y = 3+i*1.5;
+      pine.push([new THREE.ConeGeometry(radius,4,7).translate(0,y,0),1],
+        [new THREE.ConeGeometry(radius*.93,3.9,7).translate(0,y+.35,0),6]);
+    }
+    this.markers.push(new Markers(merge(pine), this.markMat,
+      (obstacles?.glade ?? []).map(t => ({ ...t, scale: t.height/8, rot: t.x, state: [1,1] })), 0, true));
+    for (const kind of ['log','rail','pipe','box'] as const) {
+      const segments: Placed[] = [];
+      for (const r of RAILS) if (r.kind === kind) {
+        for (let d=1-HALF_RAIL; d<HALF_RAIL; d+=2) {
+          segments.push({ ...offset(r,d), rot: -r.yaw, rail: true, state: [1,1] });
+        }
+      }
+      const shape = kind === 'pipe' ? merge([
+        [new THREE.CylinderGeometry(.35,.35,2.02,12,1,true).rotateX(Math.PI/2).translate(0,.35,0),1],
+        [new THREE.TorusGeometry(.35,.025,4,12).translate(0,.35,.94),5],
+      ]) : kind === 'box' ? merge([
+        [new THREE.BoxGeometry(1.45,.78,2.02).translate(0,.26,0),0],
+        [new THREE.BoxGeometry(1.52,.08,2.02).translate(0,.66,0),5],
+        [new THREE.BoxGeometry(1.47,.16,1.72).translate(0,.36,0),6],
+      ]) : kind === 'log' ? merge([
+        [new THREE.CylinderGeometry(.32,.32,2.02,8).rotateX(Math.PI/2).translate(0,.35,0),0],
+        [new THREE.BoxGeometry(.32,.1,2.02).translate(0,.65,0),6],
+      ]) : merge([
+        [post(.95,.07),0], [new THREE.BoxGeometry(.32,.2,2.02).translate(0,.6,0),1],
+        [new THREE.BoxGeometry(.33,.045,2.02).translate(0,.66,0),5],
+      ]);
+      this.markers.push(new Markers(shape, this.markMat, segments, 0, true));
+    }
     flags.push({ x: SHORE.x, z: SHORE.z, rot: -1.2, state: [0, 0] });
     this.flags = new Markers(flagShape(), this.markMat, flags);
     this.markers.push(this.flags);
@@ -381,8 +435,12 @@ export class TrailsLayer {
     this.ribbonMat.uniforms.uFade.value = fade;
     this.markMat.uniforms.uWinter.value = winter ? 1 : 0;
     this.markMat.uniforms.uTime.value = time;
+    if (Math.abs(x-this.lastX) > 200 || Math.abs(z-this.lastZ) > 200) {
+      this.redrapeT = 1;
+      this.lastX = x; this.lastZ = z;
+    }
     this.redrapeT += dt;
-    if (this.redrapeT > 1) { this.redrapeT = 0; for (const m of this.markers) m.drape(ground); this.drapeKickers(ground); }
+    if (this.redrapeT > 1) { this.redrapeT = 0; for (const m of this.markers) m.drape(ground,x,z); this.drapeKickers(ground); }
     const key = discovered.join(',');
     if (key !== this.found && this.flags) {
       this.found = key;

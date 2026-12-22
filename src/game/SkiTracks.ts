@@ -46,7 +46,7 @@ export class SkiTracks {
   }
 
   update(s: PlayerState | null, soft: number) {
-    if (!s || s.activity !== 'ski' || !s.grounded || s.pose.crash || s.speed < .25) {
+    if (!s || s.activity !== 'ski' || !s.grounded || s.pose.grind || s.pose.crash || s.speed < .25) {
       this.last = undefined;
       return;
     }

@@ -13,10 +13,12 @@ function line(name: string, hint: string, x: number, z: number, yaw: number, fea
 }
 
 // Local metres down the fall line and across it. Paired lips are alternative lines.
+export const MEADOW_FLOW = line('Meadow Flow', 'Warm up on rollers · split left for air', 800, -560, .7919, [
+  [42, 0, 6], [112, -5, 8], [118, 6, 5.6], [189, 1, 6.8], [258, 0, 6], [336, -2, 8],
+]);
+
 export const LINES = [
-  line('Meadow Flow', 'Warm up on rollers · split left for air', 800, -560, .7919, [
-    [42, 0, 6], [112, -5, 8], [118, 6, 5.6], [189, 1, 6.8], [258, 0, 6], [336, -2, 8],
-  ]),
+  MEADOW_FLOW,
   line('Double Take', 'Choose a side · cross back for the double', -440, -4040, 1.0644, [
     [48, 0, 7], [128, -9, 8.4, -.11], [128, 9, 6, .11], [210, -14, 6], [201, 14, 7.8], [266, -4, 6], [284, 7, 7], [358, 0, 8.5],
   ]),
@@ -28,6 +30,30 @@ export const LINES = [
   ]),
 ];
 
+export function offset(p: { x: number; z: number; yaw: number }, d: number, r = 0) {
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+  return { x: p.x + d*s + r*c, z: p.z - d*c + r*s };
+}
+
+export type Rail = { x: number; z: number; yaw: number; kind: 'log' | 'rail' | 'pipe' | 'box' };
+
+// Surveyed alongside pistes. Each grind has a run-in, a pop-off zone and a
+// rock takeoff 66 m down the same fall line. Keep trees below the high bowls.
+const link = (x: number, z: number, yaw: number, kind: Rail['kind']): Rail => ({ x, z, yaw, kind });
+export const LINKS = [
+  // Sunnegga, Rothorn and the east face
+  link(1675,-1900,2.483,'box'), link(611,-378,.668,'box'), link(577,886,-1.625,'pipe'),
+  link(2817,-671,1.517,'log'), link(2503,-1416,1.146,'log'), link(2995,-1717,-.011,'box'),
+  link(1239,-2191,-1.482,'log'), link(589,-2095,1.048,'log'), link(228,-1381,-2.594,'log'),
+  // Riffelberg, Gornergrat and Furi
+  link(-68,-4229,1.505,'pipe'), link(-1529,-3351,2.47,'rail'), link(-422,-2402,.934,'box'),
+  link(877,-3185,1.511,'log'), link(951,-4428,1.545,'log'), link(1568,-4928,1.773,'log'),
+  link(1535,-5998,2.596,'log'), link(1727,-4197,2.318,'pipe'),
+  // Upper glacier and the far side of the ridge
+  link(-874,-7892,2.373,'pipe'), link(477,-7314,1.438,'box'), link(3689,-7315,2.9,'log'),
+  link(-1852,-11052,.124,'pipe'), link(198,-12062,-.702,'rail'), link(-385,-12191,-1.708,'box'),
+];
+
 export const PARK = LINES.flatMap(l => l.jumps);
 export const PADS: Lip[] = [
   { x: 16, z: -28, yaw: 0.408 },
@@ -35,7 +61,17 @@ export const PADS: Lip[] = [
   { x: 7, z: -43, yaw: -2.55 },
   { x: 2795, z: -3199, yaw: -1.92 },
 ].map(l => ({ ...l, width: 3, pop: 6.4 }));
-export const JUMPS = [...PADS, ...PARK];
+// Side hits just outside the main descent. Leave the piste clear.
+export const ROCKS: Lip[] = [
+  [2033.95,-8395.81,-3.012,9], [2029,-8130,2.369,10], [2180,-7981,2.301,8.5],
+  [2313,-7462,3.118,9], [2331,-7079,-2.617,9.5], [1963,-6552,-2.542,9],
+  [1955.19,-6104.15,2.704,8.5],
+].map(([x,z,yaw,pop]) => ({ x, z, yaw, pop, width: 4.5 }));
+// Lower takeoffs among the trees, more airtime on open slopes.
+const popByKind = { log: 7.6, box: 8.3, rail: 9.1, pipe: 9.6 };
+for (const r of LINKS) ROCKS.push({ ...offset(r,66), yaw: r.yaw, pop: popByKind[r.kind], width: 4.5 });
+export const BANKS = [...PARK, ...ROCKS];
+export const JUMPS = [...PADS, ...BANKS];
 
 // The painted lip is the launch plane. Crossing it sideways or backwards is safe.
 export function hitsLip(pos: Vec3, vel: Vec3, dt: number) {
@@ -58,7 +94,7 @@ export function rise(lip: Lip, back: number, across: number) {
 }
 
 export function rampHeight(x: number, z: number) {
-  for (const lip of PARK) {
+  for (const lip of BANKS) {
     const dx = x - lip.x, dz = z - lip.z;
     if (Math.abs(dx) > 10 || Math.abs(dz) > 10) continue;
     const s = Math.sin(lip.yaw), c = Math.cos(lip.yaw);
