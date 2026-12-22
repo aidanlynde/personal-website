@@ -38,3 +38,33 @@
 .altimeter[data-tone='dark'] {
   color: #e3e0d6;
 }
+
+:global(html:not([data-jmode]) main:has([data-paper='alpine'])) .altimeter {
+  top: max(12px, env(safe-area-inset-top));
+  left: max(clamp(16px, 3.2vw, 48px), env(safe-area-inset-left));
+  background: url('/journey/contours.svg') top right / 72px auto no-repeat, var(--alpine-sheet);
+  border: var(--alpine-edge);
+  box-shadow: var(--alpine-shadow);
+  color: var(--alpine-ink);
+  border-radius: 15px;
+  padding: 4px 12px;
+  gap: 0;
+  min-width: 78px;
+  box-sizing: border-box;
+}
+:global(html:not([data-jmode]) main:has([data-paper='alpine'])) .stopName {
+  font: 500 10px/13px var(--font-geist-sans), sans-serif;
+  letter-spacing: .02em;
+  text-transform: none;
+  opacity: .85;
+}
+:global(html:not([data-jmode]) main:has([data-paper='alpine'])) .alt {
+  font: 500 18px/19px var(--alpine-serif);
+}
+
+@media (pointer: coarse) {
+  :global(html:not([data-jmode]) main:has([data-paper='alpine'])) .altimeter { padding-block: 7px; }
+}
+@media (max-width: 380px) {
+  :global(html:not([data-jmode]) main:has([data-paper='alpine'])) .altimeter { left: 8px; }
+}

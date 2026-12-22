@@ -191,10 +191,17 @@ function Cover({ id }: { id: Project['id'] }) {
     <span aria-hidden className={styles.cover} data-art={id}>
       {id === 'palleto' ? (
         <PalletoCover />
-      ) : id === 'auth' ? (
-        <code>
-          <span>POST</span> /auth/login
-        </code>
+      ) : id === 'unrealist' ? (
+        <svg viewBox="0 0 180 96" shapeRendering="crispEdges">
+          <path fill="#193b3c" d="M17 36l47-13 49 12 49-13v55l-49 13-49-12-47 13z" />
+          <path fill="#adc5a7" d="M17 31l47-13 49 12 49-13v55l-49 13-49-12-47 13z" />
+          <path fill="#789d89" d="M64 18l49 12v55L64 73z" />
+          <path fill="none" stroke="#f6eed7" strokeWidth="5" d="M17 61l47-13 49 12 49-13M38 25v55M138 24v54" />
+          <path fill="none" stroke="#729cb2" strokeWidth="8" d="M17 76l24-7 12 3 11-4 49 12 15-4 13-14 21-6" />
+          <path fill="#426b5b" d="M21 37h10v10H21zM47 30h12v8H47zM146 29h10v8h-10zM120 63h8v6h-8z" />
+          <path fill="#274452" d="M73 6h30v5h7v7h5v23h-5v6h-5v6h-5v6h-5v6h-5v5h-4v-5h-5v-6h-5v-6h-5v-6h-5v-6h-5V18h5v-7h7z" />
+          <path fill="#f5eedc" d="M72 29h4v-4h4v-4h4v-4h8v4h4v4h4v4h4v4h-5v12h-8V35h-6v10h-8V33h-5z" />
+        </svg>
       ) : id !== 'peanuts' && id !== 'learning' ? (
         <Image fill sizes="400px" alt="" src={`/images/${covers[id]}`} />
       ) : (
@@ -239,7 +246,7 @@ function Cover({ id }: { id: Project['id'] }) {
 
 function ProjectRole({ project }: { project: Project }) {
   if (!('role' in project)) return null;
-  return project.id === 'peanuts' ? (
+  return project.role === 'Consultant' ? (
     <a className={styles.projectRole} href={CALENDLY_URL} {...ext(CALENDLY_URL)} title="Book a free consultation">
       {project.role} ↗
     </a>
@@ -253,10 +260,10 @@ export function ProjectsCard() {
   const [research, setResearch] = useState(false);
   const projects = research ? RESEARCH_PROJECTS : PROJECTS;
   const [item, select] = useState<Project | null>(null);
-  if (services) {
+  if (services && item) {
     return (
       <div className={`${styles.summitCards} ${styles.projectServices}`}>
-        <Services backLabel="Peanuts" onBack={() => showServices(false)} />
+        <Services backLabel={item.title} onBack={() => showServices(false)} />
       </div>
     );
   }
@@ -280,7 +287,9 @@ export function ProjectsCard() {
           <Title icon={research ? 'book' : 'laptop'}>{item.title}</Title>
           <ProjectRole project={item} />
           <small>
-            {item.status} · {item.stack}
+            {item.status}
+            {'year' in item && ` · ${item.year}`}
+            {'stack' in item && ` · ${item.stack}`}
           </small>
           <p>
             <strong>{item.summary}</strong> {item.story}
@@ -306,10 +315,10 @@ export function ProjectsCard() {
           <B i={0} className={styles.projectNav}>
             <Num n="04" label="Projects" />
             <button type="button" onClick={() => setResearch(!research)}>
-              {research ? '← Featured projects' : 'Research projects →'}
+              {research ? '← Notable projects' : 'Research projects →'}
             </button>
           </B>
-          <Title icon={research ? 'book' : 'laptop'}>{research ? 'Research projects' : 'Things I’ve built'}</Title>
+          <Title icon={research ? 'book' : 'laptop'}>{research ? 'Research projects' : 'Notable projects'}</Title>
           <B i={2} className={styles.tiles}>
             {projects.map((p) => (
               <div key={p.id} className={styles.tile}>
@@ -319,7 +328,7 @@ export function ProjectsCard() {
                 </button>
                 <ProjectRole project={p} />
                 <span className={styles.projectSummary}>{p.summary}</span>
-                <small data-status={p.status}>{p.status}</small>
+                <small data-status={p.status}>{p.status}{'year' in p && ` · ${p.year}`}</small>
               </div>
             ))}
           </B>
@@ -549,12 +558,16 @@ function Services({ backLabel, onBack }: { backLabel: string; onBack: () => void
   );
 }
 
-export function SummitCards() {
-  const [view, set] = useState('summit');
+export function SummitCards({ consulting, onConsultingChange }: {
+  consulting?: boolean;
+  onConsultingChange?: (open: boolean) => void;
+} = {}) {
+  const [local, setLocal] = useState(false);
+  const set = onConsultingChange ?? setLocal;
   return (
     <div className={styles.summitCards}>
-      {view !== 'summit' ? (
-        <Services backLabel="Summit" onBack={() => set('summit')} />
+      {(consulting ?? local) ? (
+        <Services backLabel="Summit" onBack={() => set(false)} />
       ) : (
         <>
           <article className={`${styles.card} ${styles.dark}`}>
@@ -568,7 +581,7 @@ export function SummitCards() {
               <a className={styles.cta} href={CALENDLY_URL} {...ext(CALENDLY_URL)}>
                 Book a free call ↗
               </a>
-              <button className={styles.more} onClick={() => set('pricing')}>
+              <button className={styles.more} onClick={() => set(true)}>
                 How I work &amp; pricing →
               </button>
               <a className={styles.more} href={PERSON.links[1].href}>

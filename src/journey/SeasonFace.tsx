@@ -6,7 +6,7 @@ import { INKS } from './palette';
 import styles from './overlay.module.css';
 
 const grid = 40;
-const cold = [INKS.black, INKS.blue, '#526d87', '#859bad', '#b6c2c8', INKS.paper];
+const cold = ['#243f45', '#466580', '#718fa3', '#9eb7c2', '#d0dedc', '#f3f3e9'];
 const hot = [INKS.black, INKS.mid, '#768a74', INKS.light, '#c7c7ac', INKS.paper];
 
 function draw(ctx: CanvasRenderingContext2D, season: Season, t: number) {
@@ -30,7 +30,7 @@ function draw(ctx: CanvasRenderingContext2D, season: Season, t: number) {
       if (r > 17) continue;
       // Keep the halftone fixed on the face while it moves.
       const stipple = ((x*13 + y*7 + x*y*3) % 17) / 17 - .5;
-      const light = Math.hypot(x-16, y-12) + 4*stipple;
+      const light = Math.hypot(x-16, y-12) + (winter ? 2.5 : 4)*stipple;
       const shade = r > 16 ? 0 : r > 15 ? 1 : light < 9 ? 4 : light < 15 ? 3 : light < 21 ? 2 : 1;
       rect(palette[shade], x, y, 1);
     }
@@ -56,13 +56,14 @@ function draw(ctx: CanvasRenderingContext2D, season: Season, t: number) {
   }
   if (winter) {
     const jaw = chatter ? Math.round(Math.sin(27*t)) : 0;
-    rect(ink, 9, 24, 22, 7+jaw);
-    rect(ink, 11, 23, 18, 9+jaw);
-    rect(white, 11, 24, 18, 7+jaw);
-    rect(white, 10, 25, 20, 5+jaw);
-    rect(shadow, 10, 27, 20);
-    for (let x = 13; x < 29; x += 4) rect(shadow, x, 24, 1, 7+jaw);
-    for (const [x,y,h] of [[7,11,6],[18,4,8],[30,9,5],[5,27,8],[31,28,6],[26,34,5]]) {
+    // A smaller grin with pale tooth lines keeps the chatter legible at icon size.
+    rect(ink, 11, 25, 18, 5+jaw);
+    rect(ink, 13, 24, 14, 7+jaw);
+    rect(white, 12, 26, 16, 3+jaw);
+    rect(white, 13, 25, 14, 5+jaw);
+    rect(cold[3], 12, 27, 16);
+    for (const x of [16, 20, 24]) rect(cold[3], x, 25, 1, 5+jaw);
+    for (const [x,y,h] of [[7,11,5],[18,4,6],[31,10,4],[6,27,6],[31,28,5]]) {
       rect(highlight, x-1, y, 3, 2);
       rect(white, x, y, 1, h);
       rect(highlight, x+1, y+1, 1, h-2);
@@ -80,7 +81,7 @@ function draw(ctx: CanvasRenderingContext2D, season: Season, t: number) {
     for (const [x,phase] of [[6,0],[32,.5]]) {
       const y = 10 + Math.floor(14*((t*.63+phase)%1));
       rect(INKS.blue, x-2, y+2, 5, 5);
-      rect(cold[3], x-1, y, 3, 6);
+      rect('#859bad', x-1, y, 3, 6);
       rect(white, x-1, y+3, 1, 2);
     }
   }

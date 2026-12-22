@@ -27,6 +27,10 @@ export function initialSeason(): Season {
 
 const { starts, gaps, max } = layout(CHAPTERS);
 
+const stops = CHAPTERS.flatMap(({ id, label, card }, index) =>
+  card ? [{ index, slug: id === 'summit' ? 'consulting' : id, label: id === 'summit' ? 'Consulting' : label }] : []
+);
+
 function SeasonToggle({ season, setSeason }: { season: Season; setSeason: (s: Season) => void }) {
   const pick = (s: Season) => {
     setSeason(s);
@@ -53,6 +57,19 @@ function SeasonToggle({ season, setSeason }: { season: Season; setSeason: (s: Se
 
 export default function Overlay() {
   const desktop = useExploreShortcut();
+  const [paper, setPaper] = useState('alpine');
+  const [review, setReview] = useState(false);
+  const [consulting, setConsulting] = useState(false);
+  const [current, setCurrent] = useState(-1);
+  const [destination, setDestination] = useState(-1);
+  const navigate = useRef<(index: number, instant?: boolean) => void>(() => {});
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    setReview(params.has('review'));
+    const style = params.get('cards');
+    if (style === 'folio' || style === 'mist' || style === 'original') setPaper(style);
+  }, []);
   const continueButton = useRef<HTMLButtonElement>(null);
   const [season, setSeason] = useState<Season>('winter');
   useEffect(() => { setSeason(initialSeason()); }, []);
@@ -72,6 +89,7 @@ export default function Overlay() {
       document.documentElement.style.setProperty('--jvh', `${unitPx / 100}px`);
     };
     setUnit();
+    let flying = -1;
     let lastActive = -1, reading = false;
     const shown = secs.map((_, i) => i === 0);
     const update = () => {
@@ -87,7 +105,7 @@ export default function Overlay() {
         if (c.card) s.toggleAttribute('data-pinned', y >= s0 - .1 && y <= s0 + c.read + .1);
         const h = 7; // hysteresis, in viewport-height percent
         const on = shown[i] ? y > a - h && y < b + h : y >= a && y <= b;
-        const inactive = !on || !!document.documentElement.dataset.jmode || (!c.card && document.documentElement.hasAttribute('data-jcatchup'));
+        const inactive = flying >= 0 || !on || !!document.documentElement.dataset.jmode || (!c.card && document.documentElement.hasAttribute('data-jcatchup'));
         if (s.inert !== inactive) s.inert = inactive;
         if (on !== shown[i]) {
           shown[i] = on;
@@ -96,37 +114,91 @@ export default function Overlay() {
         if (y >= s0 - (c.card ? 76 : 60)) active = i;
       });
       // the scene softens behind a card while you read it (not behind place names: there the view is the point)
-      const r = CHAPTERS.some((c, i) => c.card && y >= starts[i] - 48 && y <= starts[i] + c.read + 30);
+      const r = flying < 0 && CHAPTERS.some((c, i) => c.card && y >= starts[i] - 48 && y <= starts[i] + c.read + 30);
       if (r !== reading) { reading = r; if (r) document.documentElement.dataset.jread = '1'; else delete document.documentElement.dataset.jread; }
       if (active !== lastActive) {
         lastActive = active;
+        setCurrent(active);
         const c = CHAPTERS[active];
         if (hudNo.current) hudNo.current.textContent = c.n ?? '';
         if (hudLabel.current) hudLabel.current.textContent = active ? c.label : '';
       }
       if (rail.current) rail.current.style.transform = `scaleY(${clamp01(y / max).toFixed(4)})`;
     };
-    // Leave all manual gestures native. Only the explicit down arrow
-    // needs a timed flight. Any user input takes over immediately.
+    // Native scrolling still drives the camera. Only deliberate navigation
+    // hides intervening readers, and any manual gesture gives control back.
     let flight = 0;
-    const cancel = () => cancelAnimationFrame(flight);
-    const advance = () => {
+    const cancel = () => {
+      if (flying < 0) return;
+      cancelAnimationFrame(flight);
+      flying = -1;
+      setDestination(-1);
+      delete el.dataset.flying;
+      update();
+    };
+    const go = (index: number, instant = false, source: 'nav' | 'cue' | 'history' = 'nav') => {
       cancel();
+      if (document.documentElement.dataset.jmode) return;
       const start = performance.now(), from = scrollY;
-      const target = (starts[1] + 4) * scrollUnit() / 100;
-      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const target = (starts[index] + (index ? 4 : 0)) * scrollUnit() / 100;
+      const screens = Math.abs(target - from) / scrollUnit();
+      const arrive = () => {
+        scrollTo(0, target);
+        cancel();
+        if (index === CHAPTERS.length - 1) setConsulting(true);
+        const reader = secs[index].querySelector<HTMLElement>('.' + styles.reader);
+        if (reader) reader.scrollTop = 0;
+        update();
+        secs[index].focus({ preventScroll: true });
+        const stop = stops.find(s => s.index === index);
+        if (source !== 'history' && stop && location.hash !== '#' + stop.slug) {
+          history.pushState(null, '', '#' + stop.slug);
+        }
+      };
+      if (instant || screens < .15 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        arrive();
+        window.dispatchEvent(new CustomEvent('journey:chapter', { detail: CHAPTERS[index].id }));
+        return;
+      }
+      flying = index;
+      setDestination(index);
+      el.dataset.flying = '';
+      update();
+      // Keep the opening cue leisurely. Navbar trips scale sublinearly with
+      // distance so even a full traverse takes just over three seconds.
+      const duration = source === 'cue'
+        ? Math.max(.6, screens / 2 + .5)
+        : Math.min(3.25, .55 + .47 * Math.sqrt(screens));
+      const ramp = source === 'cue' ? Math.min(.5, duration / 2) : duration * .35;
       const tick = (now: number) => {
-        const t = reduce ? 1 : clamp01((now - start) / 2650);
-        scrollTo(0, from + (target - from) * t*t*(3-2*t));
-        if (t < 1) flight = requestAnimationFrame(tick);
-        else { update(); secs[1].focus({ preventScroll: true }); }
+        const t = Math.max(0, (now - start) / 1000);
+        if (t >= duration) return arrive();
+        const d = t < ramp ? t*t/(2*ramp) : t > duration - ramp
+          ? duration - ramp - (duration-t)**2/(2*ramp) : t - ramp/2;
+        scrollTo(0, from + (target - from) * d / (duration - ramp));
+        flight = requestAnimationFrame(tick);
       };
       flight = requestAnimationFrame(tick);
     };
+    navigate.current = go;
+    const advance = () => go(1, false, 'cue');
+    const followLink = () => {
+      const stop = stops.find(s => '#' + s.slug === location.hash);
+      if (stop) go(stop.index, true, 'history');
+      else if (!location.hash) go(0, true, 'history');
+    };
+    addEventListener('hashchange', followLink);
+    if (location.hash) followLink();
     const cue = continueButton.current;
     cue?.addEventListener('click', advance);
     const interrupts = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
-    interrupts.forEach(type => addEventListener(type, cancel, { passive: true }));
+    const interrupt = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest('nav') && e.type !== 'wheel') {
+        if (!(e instanceof KeyboardEvent) || ['Enter', ' ', 'Tab'].includes(e.key)) return;
+      }
+      cancel();
+    };
+    interrupts.forEach(type => addEventListener(type, interrupt, { passive: true }));
     const onResize = () => {
       const progress = scrollY / scrollUnit();
       const old = scrollUnit();
@@ -159,10 +231,11 @@ export default function Overlay() {
     addEventListener('journey:scrollTo', onScrollTo);
     update();
     return () => {
-      delete document.documentElement.dataset.jread;
       cue?.removeEventListener('click', advance);
       cancel();
-      interrupts.forEach(type => removeEventListener(type, cancel));
+      delete document.documentElement.dataset.jread;
+      removeEventListener('hashchange', followLink);
+      interrupts.forEach(type => removeEventListener(type, interrupt));
       removeEventListener('scroll', update);
       removeEventListener('resize', onResize);
       removeEventListener('journey:mode', onMode);
@@ -245,8 +318,36 @@ export default function Overlay() {
     ];
   };
 
+  const links = stops.map(({ index, label, slug }) => (
+    <a key={slug} href={'#' + slug} aria-current={(destination >= 0 ? destination : current) === index ? 'location' : undefined}
+      onClick={e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (menu.current) menu.current.open = false;
+        navigate.current(index, destination === index);
+      }}>{label}</a>
+  ));
   return (
-    <div ref={root} className={styles.overlay}>
+    <div ref={root} className={styles.overlay} data-paper={paper}>
+      <nav className={styles.trail} aria-label="Journey sections" data-tour-only="collapse" data-nodrag>
+        <div className={styles.stops}>{links}</div>
+        <details ref={menu} onBlur={e => {
+          if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+        }} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.open = false; }}>
+          <summary>Sections</summary>
+          <div>{links}</div>
+        </details>
+        {destination >= 0 && <button type="button" onClick={() => navigate.current(destination, true)}>Skip ahead →</button>}
+      </nav>
+      {review && <label className={styles.review} data-nodrag data-tour-only="collapse">
+        Cards
+        <select value={paper} onChange={e => setPaper(e.target.value)}>
+          <option value="alpine">Alpine notes</option>
+          <option value="original">Original</option>
+          <option value="folio">Field notes</option>
+          <option value="mist">Alpine mist</option>
+        </select>
+      </label>}
       <picture className={styles.openingScene}>
         <source media="(orientation: portrait)" srcSet={`/journey/${season}-portrait.webp`} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -315,9 +416,12 @@ export default function Overlay() {
         <div className={styles.summit}>
           <div className={styles.summitHead}>
             <p className={styles.meta}><span className={styles.chip}>09</span><span className={styles.chip}>Matterhorn · 4 478 m</span></p>
-            <h2 className={styles.display} data-tone="light">Summit</h2>
+            <h2 className={styles.display} data-tone="light">{consulting ? 'Consulting' : 'Summit'}</h2>
           </div>
-          <SummitCards />
+          <SummitCards consulting={consulting} onConsultingChange={open => {
+            setConsulting(open);
+            history.replaceState(null, '', open ? '#consulting' : location.pathname + location.search);
+          }} />
           {desktop && <button className={styles.play} data-nodrag type="button" onClick={() => commands.send({ type: 'enter', fly: true })}>
             <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="currentColor" shapeRendering="crispEdges">
               <path d="M13 1h4v4h-4zM9 5h4v3h2v1h4v2h-5v-1h-2V9h-2v2h3v4h-2v-2H6V9h1V7h2z"/>

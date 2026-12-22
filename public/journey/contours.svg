@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="184" height="96" viewBox="0 0 184 96" fill="none" stroke="#3e6352" stroke-opacity=".14" stroke-width=".9">
+  <path id="line" d="M-5 -4C38 -3 49 23 85 19S127 8 138 40 169 60 192 88"/>
+  <use href="#line" x="11" y="-5"/>
+  <use href="#line" x="19" y="-12"/>
+  <use href="#line" x="28" y="-17"/>
+  <use href="#line" x="38" y="-20"/>
+  <use href="#line" x="45" y="-26"/>
+</svg>

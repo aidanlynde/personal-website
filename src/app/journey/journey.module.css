@@ -49,3 +49,25 @@
     text-align: right;
   }
 }
+
+/* Shared by the terrain's elevation readout and the tour overlay. */
+.root:has([data-paper='alpine']) {
+  --alpine-ink: #243f45;
+  --alpine-paper: #f3f3e9;
+  --alpine-sheet: linear-gradient(145deg, #fbf7eefa, #eef2ebf2 54%, #dce9ebed);
+  --alpine-pine: linear-gradient(130deg, #2e514df7, #29485df5);
+  --alpine-edge: 1px solid #ffffff85;
+  --alpine-shadow: 0 2px 4px #183d4612, 0 5px 16px #183d4610;
+  --alpine-serif: Georgia, 'Times New Roman', serif;
+}
+.root:has([data-paper='alpine']) .credit {
+  font-size: clamp(9px, .8vw, 11px);
+  text-transform: none;
+  letter-spacing: .01em;
+  color: var(--alpine-ink);
+  background: var(--alpine-sheet);
+  border-radius: 8px;
+  padding: 3px 7px;
+  width: fit-content;
+  margin-left: auto;
+}
