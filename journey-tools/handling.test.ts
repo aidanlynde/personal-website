@@ -467,3 +467,30 @@ test('straight drops of ten metres ride out while extreme flat impacts still bai
     if (!crashed) assert.equal(p.state.pos[1], -drop);
   }
 });
+
+test('Space needs a fresh press for grabs and a grabbed rodeo lands upright', () => {
+  for (const sport of ['ski','bike'] as const) {
+    const w: World3 = { ...flat, season: sport === 'ski' ? 'winter' : 'summer' };
+    const p = new Player();
+    p.spawn([0,0,0],0,w,sport);
+    let last: string | undefined;
+    for (let jump=0; jump<5; jump++) {
+      for (let i=0; i<75; i++) {
+        p.update(1/60, { ...idle, jump: i < 5 || i === 9 || (jump%2 === 1 && i>9 && i<59),
+          rotation: i>2 && i<24 ? [-1,-1] : [0,0] },w);
+        const pose = p.state.pose;
+        if (i<9) assert.equal(pose.grab,undefined);
+        if (i===20) {
+          assert.ok(pose.grab && pose.cork);
+          assert.notEqual(pose.grab,last);
+          assert.equal(pose.grabWeight,1);
+          last = pose.grab;
+        }
+        if (i===42) assert.equal(!!pose.grab,jump%2===1);
+        if (p.state.grounded) assert.equal(pose.grabWeight,0);
+        assert.equal(pose.crash,0);
+      }
+      assert.equal(p.state.prompt?.label,'Landed · Rodeo 360 + '+last);
+    }
+  }
+});

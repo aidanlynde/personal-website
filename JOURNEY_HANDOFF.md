@@ -359,3 +359,11 @@ In Explore, use WASD for the approach and press arrows in the air for spins, fli
 Seven rock kickers flank the descent. Three fallen logs have pine glades, with five metal rails including one to the right about 85 m down each jump park. Approach straight above 3 m/s and tap Space to pop off. The feature placements live in src/game/features.ts and jumps.ts.
 
 All 55 checks passed with targeted lint. Replays cover both sports on each new feature and the summit route into Zermatt. Chromium smoke test covered a keyboard spin and right tweak in the glade. Full terrain coverage was tested offline with loaded chunks. Check the feel on a hardware GPU when tuning further.
+
+### Air grabs and linked terrain
+
+Press Space again in flight for a random grab. Tap for a short hold or keep pressing through the trick. The rider releases before touchdown. Skis get mute, tail and safety grabs. Bikes get seat and tire grabs. Hold down plus left or right for a rodeo and tap Space to add a grab. The launch press alone never triggers a grab.
+
+Explore now has 23 more lines alongside pistes. Each starts with a fallen log, rail, box or pipe and leads to a rock takeoff 66 m downhill. Short bars mark grinds on the minimap. Tree islands are filtered against mapped routes and buildings before rendering and collision. Only nearby feature instances draw.
+
+All 56 checks and targeted lint passed. The terrain replay links each new grind to its jump in both seasons with loaded terrain. In Chromium, the Furi line at (1568, -4928), yaw 1.773, gave a clean log slide, Space pop, rodeo and tail grab via keyboard events. The crossed mute was also visually checked in the chase camera. Real-device frame rates remain unmeasured.

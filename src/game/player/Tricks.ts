@@ -1,4 +1,7 @@
-import type { InputState } from '../types';
+import type { AvatarPose, InputState } from '../types';
+
+const SKI_GRABS = ['Mute', 'Safety', 'Tail grab'] as const;
+const BIKE_GRABS = ['Seat grab', 'Tire grab'] as const;
 
 // Rotation is visual only. Preserve the heading and momentum used by the chase camera.
 export class Tricks {
@@ -14,9 +17,32 @@ export class Tricks {
   cork = 0;
   style?: InputState['style'];
   private manual = false;
+  grab?: AvatarPose['grab'];
+  grabWeight = 0;
+  private lastGrab?: AvatarPose['grab'];
+  private grabTime = 0;
+  private grabbed?: AvatarPose['grab'];
   private completed = '';
   private heldX = 0;
   private heldY = 0;
+
+  startGrab(bike: boolean) {
+    const choices: readonly NonNullable<AvatarPose['grab']>[] = bike ? BIKE_GRABS : SKI_GRABS;
+    const available = choices.filter(g => g !== this.lastGrab);
+    this.grab = this.lastGrab = available[Math.floor(Math.random() * available.length)];
+    this.grabTime = this.feedback = 0;
+  }
+
+  private updateGrab(dt: number, grounded: boolean, held: boolean, remaining: number) {
+    if (!this.grab) return;
+    this.grabTime += dt;
+    // A tap holds long enough to read. A held grab opens up just before touchdown.
+    const release = held ? 1 : (.53 - this.grabTime) / .16;
+    const t = grounded ? 0 : Math.max(0, Math.min(1, this.grabTime/.13, release, (remaining-.035)/.17));
+    this.grabWeight = t*t*(3-2*t);
+    if (this.grabWeight > .65) this.grabbed = this.grab;
+    if (!t) this.grab = undefined;
+  }
 
   start(move: NonNullable<InputState['trick']>, reverse = false) {
     if (this.manual) return;
@@ -36,6 +62,7 @@ export class Tricks {
   get rotating() { return !!this.move; }
 
   step(dt: number, grounded: boolean, input: InputState, remaining = Infinity) {
+    this.updateGrab(dt, grounded, input.jump, remaining);
     // Ignore arrows carried over from ground steering until released.
     let [x, y] = input.rotation ?? [0, 0];
     if (grounded) { this.heldX = x; this.heldY = y; }
@@ -49,7 +76,7 @@ export class Tricks {
       this.move = x ? 'spin' : 'flip';
       this.direction = -(x || y);
       this.cork = x && y ? x * y * 1.3 : 0;
-      this.label = this.cork ? 'Cork 360' : x ? (x > 0 ? 'Right 360' : 'Left 360') : y > 0 ? 'Frontflip' : 'Backflip';
+      this.label = this.cork ? (y < 0 ? 'Rodeo 360' : 'Cork 360') : x ? (x > 0 ? 'Right 360' : 'Left 360') : y > 0 ? 'Frontflip' : 'Backflip';
     }
     if (!grounded && !this.move && input.heldTrick) {
       this.start(input.heldTrick, input.heldTrick === 'spin' ? input.move[0] > .2 : input.brake);
@@ -90,6 +117,11 @@ export class Tricks {
         if (next && !grounded) this.start(next.move, next.reverse);
       }
     }
+    if (grounded && this.grabbed) {
+      this.label = this.count ? this.label + ' + ' + this.grabbed : this.grabbed;
+      this.count++;
+      this.grabbed = undefined;
+    }
     if (grounded && this.count) {
       this.landedMoves = this.count;
       this.feedback = 1.4;
@@ -105,7 +137,7 @@ export class Tricks {
     const title = this.move || this.count ? this.label : '';
     const style = this.style === 'left' ? 'Left tweak' : this.style === 'right' ? 'Right tweak' :
       this.style === 'tuck' ? 'Tuck' : this.style === 'spread' ? 'Spread' : '';
-    return [title, style].filter(Boolean).join(' · ') || 'Spin · flip · cork';
+    return [title, this.grab, style].filter(Boolean).join(' · ') || 'Rotate · Space to grab';
   }
   get landed() { return this.feedback > 0; }
 }

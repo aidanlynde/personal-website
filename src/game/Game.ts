@@ -395,12 +395,12 @@ export class Game {
       if (this.trailsLayer !== layer) return; // disposed meanwhile
       // roofs stand on the ground the building mesh was built on (world.terrain), as world.ts draws them
       const buildings = new Buildings(this.assets.osm?.buildings ?? [], (x, z) => this.world.terrain.groundAt(x, z));
-      this.worldObstacles = new WorldObstacles(data, buildings, this.assets.route.trees);
+      this.trails = data ? new TrailIndex(data, { groundAt, buildings }) : null;
+      this.worldObstacles = new WorldObstacles(data, buildings, this.assets.route.trees, this.trails);
       this.obstacles = this.worldObstacles;
       if (!data) return;
-      this.trails = new TrailIndex(data, { groundAt, buildings });
       mapContext.trailsReady();
-      idle(() => { if (this.trailsLayer === layer) layer.build(data, this.checkpoints, (x, z) => this.world.terrain.groundAt(x, z), this.obstacles); });
+      idle(() => { if (this.trailsLayer === layer) layer.build(data, this.checkpoints, (x, z) => this.world.terrain.groundAt(x, z), this.worldObstacles); });
     }));
   }
 

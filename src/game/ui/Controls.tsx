@@ -8,7 +8,7 @@ const K = ({ k }: { k: string }) => <kbd className={styles.key}>{k}</kbd>;
 
 const air: [string, string][] = [
   ['← →', 'spin'], ['↑ ↓', 'front / backflip'], ['Diagonal', 'cork'], ['Release', 'level out'],
-  ['E R', 'tweak left / right'], ['T Y', 'tuck / spread'],
+  ['Space', 'random grab in air'], ['E R', 'tweak left / right'], ['T Y', 'tuck / spread'],
 ];
 const ACTS: { a: Activity; name: string; keys: [string, string][]; season?: Season }[] = [
   { a: 'foot', name: 'On foot', keys: [['W A S D', 'walk'], ['Shift', 'run'], ['Space', 'hop']] },

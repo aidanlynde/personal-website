@@ -28,6 +28,30 @@ export const LINES = [
   ]),
 ];
 
+export function offset(p: { x: number; z: number; yaw: number }, d: number, r = 0) {
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+  return { x: p.x + d*s + r*c, z: p.z - d*c + r*s };
+}
+
+export type Rail = { x: number; z: number; yaw: number; kind: 'log' | 'rail' | 'pipe' | 'box' };
+
+// Surveyed alongside pistes. Each grind has a run-in, a pop-off zone and a
+// rock takeoff 66 m down the same fall line. Keep trees below the high bowls.
+const link = (x: number, z: number, yaw: number, kind: Rail['kind']): Rail => ({ x, z, yaw, kind });
+export const LINKS = [
+  // Sunnegga, Rothorn and the east face
+  link(1675,-1900,2.483,'box'), link(611,-378,.668,'box'), link(577,886,-1.625,'pipe'),
+  link(2817,-671,1.517,'log'), link(2503,-1416,1.146,'log'), link(2995,-1717,-.011,'box'),
+  link(1239,-2191,-1.482,'log'), link(589,-2095,1.048,'log'), link(228,-1381,-2.594,'log'),
+  // Riffelberg, Gornergrat and Furi
+  link(-68,-4229,1.505,'pipe'), link(-1529,-3351,2.47,'rail'), link(-422,-2402,.934,'box'),
+  link(877,-3185,1.511,'log'), link(951,-4428,1.545,'log'), link(1568,-4928,1.773,'log'),
+  link(1535,-5998,2.596,'log'), link(1727,-4197,2.318,'pipe'),
+  // Upper glacier and the far side of the ridge
+  link(-874,-7892,2.373,'pipe'), link(477,-7314,1.438,'box'), link(3689,-7315,2.9,'log'),
+  link(-1852,-11052,.124,'pipe'), link(198,-12062,-.702,'rail'), link(-385,-12191,-1.708,'box'),
+];
+
 export const PARK = LINES.flatMap(l => l.jumps);
 export const PADS: Lip[] = [
   { x: 16, z: -28, yaw: 0.408 },
@@ -41,6 +65,9 @@ export const ROCKS: Lip[] = [
   [2313,-7462,3.118,9], [2331,-7079,-2.617,9.5], [1963,-6552,-2.542,9],
   [1955.19,-6104.15,2.704,8.5],
 ].map(([x,z,yaw,pop]) => ({ x, z, yaw, pop, width: 4.5 }));
+// Lower takeoffs among the trees, more airtime on open slopes.
+const popByKind = { log: 7.6, box: 8.3, rail: 9.1, pipe: 9.6 };
+for (const r of LINKS) ROCKS.push({ ...offset(r,66), yaw: r.yaw, pop: popByKind[r.kind], width: 4.5 });
 export const BANKS = [...PARK, ...ROCKS];
 export const JUMPS = [...PADS, ...BANKS];
 

@@ -4,6 +4,7 @@
 // It reads `live` in its own requestAnimationFrame and only redraws when something moved: no React render per frame.
 import { useEffect, useRef } from 'react';
 import { HORNLI } from '../hornli';
+import { RAILS, HALF_RAIL } from '../features';
 import { JUMPS } from '../jumps';
 import { SHORE } from '../lakeshore';
 import { live } from '../store';
@@ -49,7 +50,7 @@ export default function Minimap({ art, season, shore, onOpen }: {
         g.fillText('DRAWING THE MAP', SIZE / 2, SIZE / 2); g.globalAlpha = 1;
         return;
       }
-      const nearby = JUMPS.some(j => Math.hypot(j.x-live.pos[0], j.z-live.pos[2]) < 130);
+      const nearby = RAILS.some(r => Math.hypot(r.x-live.pos[0], r.z-live.pos[2]) < 110) || JUMPS.some(j => Math.hypot(j.x-live.pos[0], j.z-live.pos[2]) < 130);
       const descent = live.summitRun && s === 'winter' && live.activity === 'ski';
       const want = SIZE / (descent ? (live.pos[2] < -5500 ? 520 : 310) : nearby ? 185 : props.current.shore ? 210 : SPAN[live.activity] ?? 1200);
       k = k ? k + (want - k) * (1 - Math.exp(-elapsed * 5)) : want;
@@ -97,6 +98,17 @@ export default function Minimap({ art, season, shore, onOpen }: {
         }
         g.strokeStyle = INK.paper; g.lineWidth = 4; g.stroke();
         g.strokeStyle = INK.ink; g.lineWidth = 2; g.stroke();
+        g.restore();
+      }
+      if (nearby) for (const rail of RAILS) {
+        const [x, y] = toScreen(vw, ...toMap(a.frame, rail.x, rail.z));
+        if (x < -12 || y < -12 || x > SIZE+12 || y > SIZE+12) continue;
+        g.save();
+        g.translate(x,y);
+        g.rotate(bearingOf(a.frame, rail.yaw) - camB);
+        const length = HALF_RAIL*k;
+        g.fillStyle = INK.paper; g.fillRect(-2.5,-length-1,5,2*length+2);
+        g.fillStyle = INK.ink; g.fillRect(-1.5,-length,3,2*length);
         g.restore();
       }
       drawPlayer(g, vw.ox, vw.oy, bearingOf(a.frame, live.yaw) - camB, 8);

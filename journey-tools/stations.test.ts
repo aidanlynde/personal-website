@@ -23,8 +23,8 @@ test('open lift stations have clear approaches and offer the chosen lift at shar
   assert.equal(data.lifts.length,8);
   const ground = await terrain('lifts');
   const buildings = new Buildings(read('osm').buildings, ground.groundAt);
-  const obstacles = new WorldObstacles(data,buildings,read('route').trees);
   const trails = new TrailIndex(data, { buildings, groundAt: ground.groundAt });
+  const obstacles = new WorldObstacles(data,buildings,read('route').trees,trails);
   for (const lift of data.lifts) for (const season of lift.seasons) {
     obstacles.season = season;
     const world: World3 = { season, obstacles, ground, trails, time: 0 };

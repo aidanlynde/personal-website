@@ -11,7 +11,7 @@ export function stepGrind(k: Kin, h: number, { w, hop, inp }: Ctx) {
     const d = dx*s - dz*c, across = dx*c + dz*s;
     const speed = k.vel[0]*s - k.vel[2]*c;
     if (!k.grind) {
-      if (Math.abs(d) > HALF_RAIL || Math.abs(across) > .85 || speed < 3 ||
+      if (Math.abs(d) > HALF_RAIL || Math.abs(across) > (rail.kind === 'box' ? 1.12 : .85) || speed < 3 ||
           speed < .9*Math.hypot(k.vel[0], k.vel[2]) || hop || Math.abs(inp.move[0]) > .5) continue;
       const gap = k.pos[1] - ground(k.pos[0], k.pos[2]);
       if (k.grounded ? d > -HALF_RAIL + 1 : gap < .4 || gap > .8 || k.vel[1] > 0) continue;

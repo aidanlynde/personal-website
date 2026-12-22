@@ -133,6 +133,8 @@ export type InputState = {
 
 /** Everything the avatar needs to draw and animate the player this frame. */
 export type AvatarPose = {
+  grab?: 'Mute' | 'Safety' | 'Tail grab' | 'Seat grab' | 'Tire grab';
+  grabWeight?: number;
   flip?: number; spin?: number; cork?: number;
   style?: InputState['style']; grind?: boolean;
   activity: Activity;

@@ -2,7 +2,7 @@
 // water; frozen and walkable in winter). resolve() pushes a circle out of whatever it overlaps, a few passes so a
 // corner between two houses settles; all lookups go through small grids.
 import { GLADE } from '../features';
-import type { GameData, Obstacles, Season } from '../types';
+import type { GameData, Obstacles, Season, Trails } from '../types';
 import { Buildings, CellGrid, pushOut, type Ring } from './geom';
 
 type Lake = { ring: Ring; holes?: Ring[]; minX: number; minZ: number; maxX: number; maxZ: number };
@@ -10,14 +10,22 @@ type Lake = { ring: Ring; holes?: Ring[]; minX: number; minZ: number; maxX: numb
 export class WorldObstacles implements Obstacles {
   /** set every frame by the game: lakes are frozen (and walkable) in winter */
   season: Season = 'summer';
+  readonly glade: typeof GLADE;
   private trees: Float32Array;
   private treeGrid: CellGrid;
   private lakes: Lake[] = [];
 
   /** trees: route.json [x, y, z, height]; the trunk collides as a circle a little wider than the trunk itself,
    *  since the drawn tree is a cone with its skirt at the ground */
-  constructor(data: GameData | null, readonly buildings: Buildings, trees: number[][]) {
-    if (data) trees = trees.concat(GLADE.map(t => [t.x, 0, t.z, t.height]));
+  constructor(data: GameData | null, readonly buildings: Buildings, trees: number[][], trails?: Trails | null) {
+    // The renderer consumes this same list so every visible trunk is solid.
+    this.glade = !data ? [] : GLADE.filter(({ x,z }) => {
+      if (!trails) return !buildings.at(x,z);
+      const winter = trails.surfaceAt(x,z,'winter'), summer = trails.surfaceAt(x,z,'summer');
+      return winter !== 'piste' && winter !== 'building' && winter !== 'road' &&
+        summer !== 'path' && summer !== 'bikeTrail' && summer !== 'water';
+    });
+    trees = trees.concat(this.glade.map(t => [t.x, 0, t.z, t.height]));
     this.trees = new Float32Array(trees.length * 4);
     trees.forEach(([x, , z, h], i) => this.trees.set([x, z, Math.min(3, 0.3 + 0.1 * h), h], i * 4));
     let x0 = 0, z0 = 0, x1 = 1, z1 = 1;

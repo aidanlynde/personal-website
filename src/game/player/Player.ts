@@ -139,6 +139,7 @@ export class Player {
       return;
     }
     const riding = s.activity === 'ski' || s.activity === 'bike';
+    if (riding && !k.grounded && hop) this.tricks.startGrab(s.activity === 'bike');
     const controls = riding && !k.grounded && (this.tricks.rotating || inp.heldTrick || inp.rotation?.some(Boolean)) && inp.move[0]
       ? { ...inp, move: [0, inp.move[1]] as [number, number] } : inp;
     const c: Ctx = { w, inp: controls, here: this.here, hop };
@@ -154,7 +155,7 @@ export class Player {
     }
     if (riding) {
       let remaining = Infinity;
-      if (!k.grounded && (this.tricks.rotating || inp.style || inp.rotation?.some(Boolean))) {
+      if (!k.grounded && (this.tricks.grab || this.tricks.rotating || inp.style || inp.rotation?.some(Boolean))) {
         // Predict contact with the local slope, including travel downhill.
         const [x, y, z] = k.pos, [gx, gz] = grad(w.ground, x, z);
         const v = k.vel[1] - gx*k.vel[0] - gz*k.vel[2];
@@ -531,12 +532,17 @@ export class Player {
     s.rough = act === 'bike' ? bikeSurface(this.here.surf)[2] * onTrail : act === 'ski' ? skiSurface(this.here.surf)[2] * onTrail : 0;
 
     p.grind = !!k.grind && !this.crash;
+    p.grab = this.tricks.grab;
+    p.grabWeight = this.tricks.grabWeight;
     p.style = this.tricks.style;
     p.cork = this.tricks.cork;
     p.flip = this.tricks.flip;
-    if (p.grind) s.prompt = { key: 'Space', label: (k.grind?.log ? 'Log slide' : 'Rail grind') + ' · pop off' };
+    if (p.grind && k.grind) {
+      const name = { log: 'Log slide', rail: 'Rail grind', pipe: 'Pipe slide', box: 'Box slide' }[k.grind.kind];
+      s.prompt = { key: 'Space', label: name + ' · pop off' };
+    }
     p.spin = this.tricks.spin;
-    if ((act === 'bike' || act === 'ski') && !this.crash && (!k.grounded || this.tricks.landed)) {
+    if ((act === 'bike' || act === 'ski') && !p.grind && !this.crash && (!k.grounded || this.tricks.landed)) {
       s.prompt = { key: 'Arrows', label: this.tricks.message + (s.prompt?.key === 'F' ? ' · F ' + s.prompt.label : '') };
     }
     if (this.planted === 'ski' && act === 'ski' && !s.prompt) s.prompt = { key: 'W', label: 'Push off' };

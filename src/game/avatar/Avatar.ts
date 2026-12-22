@@ -45,7 +45,7 @@ export class Avatar {
   private merged = {} as AvatarPose;
 
   private p: Params = {
-    time: 0, speed: 0, phase: 0, tweak: 0, spread: 0, crouch: 0, steer: 0, brake: 0, air: 0, pitch: 0, roll: 0,
+    time: 0, speed: 0, phase: 0, grabWeight: 0, tweak: 0, spread: 0, crouch: 0, steer: 0, brake: 0, air: 0, pitch: 0, roll: 0,
     n: new THREE.Vector3(0, 1, 0), qG: new THREE.Quaternion(),
     bank: 0, brakeL: 0, brakeR: 0, agl: 0, reach: 0, car: 'gondola', carYaw: 0, plantL: 0, plantR: 0, winter: false,
   };
@@ -103,9 +103,11 @@ export class Avatar {
     const p = this.p, act = P.activity, gr = this.opts.ground;
     p.time = time; p.winter = winter; p.phase = P.phase;
     p.speed += (P.speed - p.speed) * e(0.12);
+    p.grab = P.grab;
+    p.grabWeight = P.grabWeight ?? 0;
     p.tweak += ((P.style === 'left' ? 1 : P.style === 'right' ? -1 : 0) - p.tweak) * e(.07);
-    p.spread += ((P.style === 'spread' ? 1 : 0) - p.spread) * e(.07);
-    p.crouch += ((P.style === 'tuck' ? 1 : P.style === 'spread' ? .15 : P.crouch) - p.crouch) * e(0.1);
+    p.spread += ((P.style === 'spread' ? 1 - p.grabWeight : 0) - p.spread) * e(.07);
+    p.crouch += (Math.max(.88*p.grabWeight, P.style === 'tuck' ? 1 : P.style === 'spread' ? .15 : P.crouch) - p.crouch) * e(0.1);
     p.steer += (P.steer - p.steer) * e(0.1);
     p.brake += (P.brake - p.brake) * e(0.1);
     p.air += ((P.airborne ? 1 : 0) - p.air) * e(0.12);

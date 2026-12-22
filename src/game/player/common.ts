@@ -43,7 +43,7 @@ export type Kin = {
   squash: number;
   /** a hop is under way (foot: no ground glue until it lands) */
   hopping: boolean;
-  grind?: (typeof import('../features').RAILS)[number];
+  grind?: import('../jumps').Rail;
   takeoff?: import('../jumps').Lip;
 };
 
