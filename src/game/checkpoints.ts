@@ -23,10 +23,11 @@ export const CHECKPOINTS: CheckpointInfo[] = [
 ];
 
 // Spawn and look target in baked world coordinates. Keep the original POI for discovery.
+export const SUMMIT_APPROACH: [number, number, number, number] = [2498, -11568, 2487, -11554];
 const approaches: Partial<Record<string, [number, number, number, number]>> = {
   stellisee: [3.2, 1.3, 31.1, -63.3], // Look along the shore toward the trail pennant
   zermatt: [2819.4, -3208, 2792.5, -3198.2], // Street south of St. Mauritius
-  summit: [2498, -11568, 2487, -11554], // Along the crest, clear of the steep east face
+  summit: SUMMIT_APPROACH, // Along the crest, clear of the steep east face
   hut: [2242, -9996, 2243, -10020], // West side of the hut, looking up the climbing approach
   furi: [1431.8, -5814.8, 1425, -5776], // Path 654 on the rim, clear of the ravine floor
 };

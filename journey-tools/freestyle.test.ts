@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { terrain } from './playGround';
 import { RAILS, offset } from '../src/game/features';
-import { LINKS, ROCKS, LINES, PARK, type Lip } from '../src/game/jumps';
+import { LINKS, ROCKS, LINES, MEADOW_FLOW, PARK, type Lip } from '../src/game/jumps';
 import { HORNLI, SUMMIT_YAW } from '../src/game/hornli';
 import { ChaseCamera } from '../src/game/camera';
 import { Player } from '../src/game/player/Player';
@@ -107,6 +107,28 @@ test('summit wing dives reach playable snow on the real Matterhorn', async () =>
       switchActivity: false, back: false, reset: true, map: false, source: 'keyboard' }, world);
     assert.ok(Math.hypot(landing[0] - p.state.pos[0], landing[1] - p.state.pos[2]) < 60, label + ' reset should stay local');
   }
+
+  // Cut the wing immediately above the summit and let the rider fall.
+  const rider = new Player();
+  rider.spawn([2498, 0, -11568], 0, world);
+  rider.launchSummit(world, SUMMIT_YAW);
+  const input: InputState = { move: [0,0], look: [0,0], boost: false, brake: false, jump: false,
+    interact: false, switchActivity: false, back: false, reset: false, map: false, source: 'keyboard' };
+  let crashed = false;
+  for (let i = 0; i < 2400 && !rider.atParkStart; i++) {
+    rider.update(1/60, { ...input, interact: i === 0 }, world);
+    crashed ||= !!rider.state.pose.crash;
+  }
+  assert.ok(crashed && rider.atParkStart);
+  assert.equal(rider.state.yaw, MEADOW_FLOW.yaw);
+  assert.match(rider.state.prompt?.label ?? '', /Meadow Flow/);
+  let landed: Lip | undefined;
+  rider.onLanding = lip => { landed = lip; };
+  for (let i = 0; i < 600 && !landed; i++) {
+    rider.update(1/60, { ...input, move: [0,1] }, world);
+    assert.equal(rider.state.pose.crash, 0);
+  }
+  assert.equal(landed, MEADOW_FLOW.jumps[0]);
 });
 
 // Test-only steering. The game itself only displays bearings on the HUD.

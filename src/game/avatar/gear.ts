@@ -1,6 +1,6 @@
 // The player's gear that is not worn: the mountain bike (its own small rig), the paraglider wing (rebuilt each frame
 // as it inflates, banks and brakes), lift cabins and chairs, ink lines (wing lines, brake lines, the rope) and the
-// contact shadow. All of it lives in the player's group, so its numbers stay small and precise.
+// contact shadow. The shadow stays on the ground while the rider and equipment rotate together.
 import * as THREE from 'three';
 import type { Lift } from '../types';
 import { figureMaterial } from './figure';

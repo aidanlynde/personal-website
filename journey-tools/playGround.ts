@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { LINES, rampHeight } from '../src/game/jumps';
+import { LINES, MEADOW_FLOW, rampHeight } from '../src/game/jumps';
 import type { Ground } from '../src/game/types';
 
 const root = 'public/journey/';
@@ -19,6 +19,11 @@ export async function terrain(summit: boolean | 'zermatt' | 'lifts' = false): Pr
     for (let j=0; j<exists.length; j++) for (let i=0;i<exists[j].length;i++)
       if (exists[j][i] === '1') keys.add(i+'_'+j);
   } else if (summit) {
+    // A failed summit flight now starts the skier on the first park line.
+    for (let d=-32; d<=480; d+=32) {
+      const p = MEADOW_FLOW.point(d,0);
+      keys.add(key(p.x,p.z));
+    }
     for (let i = 8; i < 17; i++) for (let j = 0; j < (summit === 'zermatt' ? 23 : 10); j++) {
       if (exists[j][i] === '1') keys.add(i + '_' + j);
     }

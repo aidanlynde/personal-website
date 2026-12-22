@@ -367,3 +367,9 @@ Press Space again in flight for a random grab. Tap for a short hold or keep pres
 Explore now has 23 more lines alongside pistes. Each starts with a fallen log, rail, box or pipe and leads to a rock takeoff 66 m downhill. Short bars mark grinds on the minimap. Tree islands are filtered against mapped routes and buildings before rendering and collision. Only nearby feature instances draw.
 
 All 56 checks and targeted lint passed. The terrain replay links each new grind to its jump in both seasons with loaded terrain. In Chromium, the Furi line at (1568, -4928), yaw 1.773, gave a clean log slide, Space pop, rodeo and tail grab via keyboard events. The crossed mute was also visually checked in the chase camera. Real-device frame rates remain unmeasured.
+
+### Matterhorn recovery and ski grabs
+
+Failed winter summit flights restart on skis at Meadow Flow. Press W to ride straight to the first jump 42 m ahead. Clean landings still feed the Hörnli route. The contact shadow follows the ground independently of rider rotation. Mute, safety and tail grabs use a sideways reach and staggered legs.
+
+All 57 checks and targeted lint passed. Terrain replay covers cutting the wing, recovering and landing the first jump. Chromium chase camera checks covered the restart and all three grabs. The rig test sweeps full rotations on a slope. Physical devices remain untested.

@@ -80,9 +80,9 @@ export class Avatar {
     this.wing = new Wing(sun, this.me.pal);
     this.cars = new LiftCars(sun, this.me.pal);
     const g = this.me.group;
-    g.add(this.bike.group, this.wing.pivot, this.lines.mesh, this.cars.group, this.shadow.mesh);
+    g.add(this.bike.group, this.wing.pivot, this.lines.mesh, this.cars.group);
     this.second.group.visible = false;
-    this.object.add(g, this.second.group);
+    this.object.add(g, this.second.group, this.shadow.mesh);
     const n = this.me.rig.size;
     this.buf = new Float32Array(n); this.out = new Float32Array(n); this.tmp = new Float32Array(n); this.mix = new Float32Array(n);
     this.object.visible = false;
@@ -107,7 +107,7 @@ export class Avatar {
     p.grabWeight = P.grabWeight ?? 0;
     p.tweak += ((P.style === 'left' ? 1 : P.style === 'right' ? -1 : 0) - p.tweak) * e(.07);
     p.spread += ((P.style === 'spread' ? 1 - p.grabWeight : 0) - p.spread) * e(.07);
-    p.crouch += (Math.max(.88*p.grabWeight, P.style === 'tuck' ? 1 : P.style === 'spread' ? .15 : P.crouch) - p.crouch) * e(0.1);
+    p.crouch += ((P.style === 'tuck' ? 1 : P.style === 'spread' ? .15 : P.crouch) - p.crouch) * e(0.1);
     p.steer += (P.steer - p.steer) * e(0.1);
     p.brake += (P.brake - p.brake) * e(0.1);
     p.air += ((P.airborne ? 1 : 0) - p.air) * e(0.12);
@@ -309,13 +309,17 @@ export class Avatar {
     for (const a of ACTS) { rx += SHADOW[a][0] * this.w[a]; rz += SHADOW[a][1] * this.w[a]; }
     const k = 0.48 * (1 - sm(0.2, this.w.glide > 0.5 ? 22 : 7, h)) * (1 - this.w.lift) * (1 - this.w.climb * 0.4);
     sh.k.value = k;
-    sh.mesh.visible = !P.flip && k > 0.02;
+    sh.mesh.visible = k > 0.02;
     if (!sh.mesh.visible) return;
     const grow = 1 + h * 0.06;
-    // a tumble throws the body off its root: follow the hips over the slope plane so it lands on its shadow
-    const n = this.p.n, c = worldOf(this.me.bones[B.hips], 0, 0, 0, this.v).multiplyScalar(this.crashW);
-    sh.mesh.position.set(c.x, gy - P.pos[1] + 0.04 - (n.x * c.x + n.z * c.z) / Math.max(0.2, n.y), c.z);
-    sh.mesh.quaternion.copy(this.p.qG);
+    // The shadow lives in the world. Only travel yaw and the slope orient
+    // it, even when a cork or flip rotates the rider around the hips.
+    const c = worldOf(this.me.bones[B.hips], 0, 0, 0, this.v).multiplyScalar(this.crashW);
+    c.applyAxisAngle(UP, -P.yaw);
+    const x = P.pos[0] + c.x, z = P.pos[2] + c.z;
+    const floor = this.crashW && this.opts.ground ? this.opts.ground.groundAt(x,z) : gy;
+    sh.mesh.position.set(x, floor + .04, z);
+    sh.mesh.quaternion.setFromAxisAngle(UP, -P.yaw).multiply(this.p.qG);
     sh.mesh.scale.set(rx * grow, 1, rz * grow);
   }
 

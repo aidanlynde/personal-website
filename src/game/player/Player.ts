@@ -1,6 +1,8 @@
 // The player: one kinematic state, one controller per activity (foot, bike, ski, glide, climb, lift), stepped at a
 // fixed 120 Hz with an accumulator and drawn interpolated between steps. Per frame it looks around once (surface,
 // trails, stations, takeoffs) to offer prompts and say which activities are allowed here, now.
+import { MEADOW_FLOW } from '../jumps';
+import { SUMMIT_APPROACH } from '../checkpoints';
 import { stepGrind } from './grind';
 import { Tricks } from './Tricks';
 import type { Activity, InputState, Lift, PlayerState, Prompt, Surface, Trail, Trails, Vec3, World3 } from '../types';
@@ -39,6 +41,10 @@ export class Player {
   /** tumble time left after a crash, and what happens after it */
   private crash = 0;
   private fromWing = false;
+  private summitFlight = false;
+  get atParkStart() {
+    return this.planted === 'ski' && this.k.pos[0] === MEADOW_FLOW.x && this.k.pos[2] === MEADOW_FLOW.z;
+  }
   private after: 'respawn' | 'ski' | 'stand' = 'stand';
   preferredLift: number | null = null;
   private ride: LiftTrip | null = null;
@@ -66,6 +72,7 @@ export class Player {
   /** Put the player on the ground at (x, z), facing yaw, on foot (or in the given sport if it is allowed there). */
   spawn(pos: Vec3, yaw: number, w: World3, activity: Activity = 'foot', continuous = false) {
     this.fromWing = false;
+    this.summitFlight = false;
     this.preferredLift = null;
     this.place(pos, yaw, w, continuous);
     this.planted = activity === 'foot' ? 'foot' : null;
@@ -315,6 +322,10 @@ export class Player {
 
   private startGlide(yaw: number | null, w: World3) {
     const k = this.k;
+    // Only the initial Matterhorn flight gets a park restart. Cutting and
+    // reopening the wing or equipping skis in midair keeps the same flight.
+    this.summitFlight = w.season === 'winter' &&
+      Math.hypot(k.pos[0]-SUMMIT_APPROACH[0], k.pos[2]-SUMMIT_APPROACH[1]) < 60;
     this.wing = newWing();
     this.climb = null; this.ride = null;
     this.fromWing = false;
@@ -356,6 +367,7 @@ export class Player {
       this.after = 'ski';
       return;
     }
+    this.summitFlight = false;
     // Absorb the vertical impact and carry speed along the snow.
     k.yaw = exit.yaw;
     const v = Math.min(speed, 28 / Math.hypot(1, exit.grade));
@@ -369,6 +381,11 @@ export class Player {
   private recover(w: World3) {
     this.crash = 0;
     if (this.after === 'ski' && w.season === 'winter') {
+      if (this.summitFlight) {
+        const { x, z, yaw } = MEADOW_FLOW;
+        this.spawn([x, 0, z], yaw, w, 'ski');
+        return;
+      }
       const exit = findRunout(w, this.k);
       if (exit) {
         this.place(exit.pos, exit.yaw, w);
@@ -392,6 +409,7 @@ export class Player {
     const a = this.state.activity;
     this.ride = null; this.climb = null; this.wing = null; this.crash = 0;
     this.fromWing = false;
+    this.summitFlight = false;
     this.place(p.pos, p.yaw, w);
     this.state.activity = 'foot';
     this.look(w);
@@ -545,8 +563,8 @@ export class Player {
     if ((act === 'bike' || act === 'ski') && !p.grind && !this.crash && (!k.grounded || this.tricks.landed)) {
       s.prompt = { key: 'Arrows', label: this.tricks.message + (s.prompt?.key === 'F' ? ' · F ' + s.prompt.label : '') };
     }
-    if (this.planted === 'ski' && act === 'ski' && !s.prompt) s.prompt = { key: 'W', label: 'Push off' };
-    if (this.crash > 0 && this.after === 'ski') s.prompt = { key: '', label: 'Hard landing · Recovering on snow' };
+    if (this.planted === 'ski' && act === 'ski' && !s.prompt) s.prompt = { key: 'W', label: this.atParkStart ? 'Meadow Flow · First jump straight ahead' : 'Push off' };
+    if (this.crash > 0 && this.after === 'ski') s.prompt = { key: '', label: this.summitFlight ? 'Hard landing · Heading to Meadow Flow' : 'Hard landing · Recovering on snow' };
     p.activity = act;
     p.pos = [...s.pos] as Vec3;
     p.yaw = s.yaw;
