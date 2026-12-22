@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { terrain } from './playGround';
-import { LINES, PARK, type Lip } from '../src/game/jumps';
+import { RAILS, offset } from '../src/game/features';
+import { ROCKS, LINES, PARK, type Lip } from '../src/game/jumps';
 import { HORNLI, SUMMIT_YAW } from '../src/game/hornli';
 import { ChaseCamera } from '../src/game/camera';
 import { Player } from '../src/game/player/Player';
@@ -159,4 +160,37 @@ test('fly Hörnli, then carve to the Zermatt checkpoint without a crash or reset
   assert.notEqual(s.spawns, start);
   assert.equal(s.activity, 'ski');
   assert.ok(Math.hypot(s.pos[0]-x,s.pos[2]-z) < 100, 'reset took skier out of town');
+});
+
+test('side hits and grinds have clean approaches, pop-offs and landings', async () => {
+  const ground = await terrain('lifts');
+  const data: GameData = read('game');
+  const buildings = new Buildings(read('osm').buildings, ground.groundAt);
+  const trails = new TrailIndex(data, { buildings, groundAt: ground.groundAt });
+  const obstacles = new WorldObstacles(data, buildings, read('route').trees);
+  const failures: string[] = [];
+  for (const season of ['winter','summer'] as const) {
+    obstacles.season = season;
+    const world: World3 = { ground, trails, obstacles, season, time: 0 };
+    for (const feature of [...ROCKS, ...RAILS]) {
+      const p = new Player(), start = offset(feature,-34);
+      p.spawn([start.x,0,start.z], feature.yaw, world, season === 'winter' ? 'ski' : 'bike');
+      let frames = 0, air = 0, landed = false, cork = false;
+      for (let i=0; i<550; i++) {
+        const s = p.state;
+        p.update(1/60, {
+          move: [0,1], look: [0,0], boost: false, brake: false, jump: frames === 18, interact: false,
+          switchActivity: false, back: false, reset: false, map: false, source: 'keyboard',
+          rotation: air > 2 && air < 26 ? [1,1] : [0,0],
+        }, world);
+        if (s.pose.grind) frames++;
+        if (s.pose.cork) cork = true;
+        if (s.pose.crash) break;
+        if (!s.grounded) air++;
+        else if (cork && air > 25) { landed = true; break; }
+      }
+      if (!landed || ('log' in feature && frames < 18)) failures.push([season,feature.x,frames,air,p.state.pos].join(' '));
+    }
+  }
+  assert.deepEqual(failures, []);
 });

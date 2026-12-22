@@ -43,6 +43,7 @@ export type Kin = {
   squash: number;
   /** a hop is under way (foot: no ground glue until it lands) */
   hopping: boolean;
+  grind?: (typeof import('../features').RAILS)[number];
   takeoff?: import('../jumps').Lip;
 };
 
@@ -93,7 +94,8 @@ export function vertical(k: Kin, h: number, gy: number, gx: number, gz: number, 
 /** Push out of obstacles (buildings, trunks, deep water). Returns the speed the body was moving into it, or 0. */
 export function collide(k: Kin, w: World3, r: number): number {
   if (!w.obstacles) return 0;
-  const o = w.obstacles.resolve(k.pos[0], k.pos[2], r);
+  const clearance = k.grounded ? 0 : k.pos[1] - w.ground.groundAt(k.pos[0], k.pos[2]);
+  const o = w.obstacles.resolve(k.pos[0], k.pos[2], r, clearance);
   if (!o.hit) return 0;
   k.pos[0] = o.x; k.pos[2] = o.z;
   const vn = -(k.vel[0] * o.nx + k.vel[2] * o.nz);

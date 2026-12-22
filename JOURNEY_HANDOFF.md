@@ -351,3 +351,11 @@ Journey readers now travel as native sticky sheets. Wheel and touch input stay w
 The HTML includes the title and responsive WebP captures of the actual lake scene at t=0 (1280×800 and 490×940, low tier, both seasons). Regenerate from the terrain canvas if the opening composition changes. The rendered world starts at the current scroll position. Shared terrain files preload, images decode as each arrives, and Travel, video posters and game HUD wait until needed. Low-tier DPR tops out at 1.15.
 
 Verified with 50 tests, targeted lint, and journey-tools/reader-scroll.mjs in Chromium. The script holds back terrain, pauses and reverses across all six readers, then releases the download at Summit. Live wheel and emulated touch checks kept About aligned and Explore returned to About. Physical iOS and Android performance remains unmeasured.
+
+### Freestyle controls and side hits
+
+In Explore, use WASD for the approach and press arrows in the air for spins, flips or diagonal corks. Release to level out. E/R tweak, T tucks, Y spreads, X resets and F interacts. The camera follows travel independently. A straight 10 m drop is survivable on skis and bikes. Extreme impacts and badly unfinished rotations still bail.
+
+Seven rock kickers flank the descent. Three fallen logs have pine glades, with five metal rails including one to the right about 85 m down each jump park. Approach straight above 3 m/s and tap Space to pop off. The feature placements live in src/game/features.ts and jumps.ts.
+
+All 55 checks passed with targeted lint. Replays cover both sports on each new feature and the summit route into Zermatt. Chromium smoke test covered a keyboard spin and right tweak in the glade. Full terrain coverage was tested offline with loaded chunks. Check the feel on a hardware GPU when tuning further.

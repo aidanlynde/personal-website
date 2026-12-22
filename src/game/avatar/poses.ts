@@ -9,7 +9,7 @@ import { BK, GRIP, type Bike, type CarKind, SEAT } from './gear';
 
 export type Params = {
   time: number;
-  speed: number; phase: number; crouch: number; steer: number; brake: number; air: number;
+  speed: number; phase: number; spread: number; tweak: number; crouch: number; steer: number; brake: number; air: number;
   pitch: number; roll: number;
   /** the ground's normal in the player's frame, and the rotation that lays a foot (or ski) flat on it */
   n: THREE.Vector3; qG: THREE.Quaternion;
@@ -155,6 +155,7 @@ export function poseBike(f: Figure, bike: Bike, p: Params) {
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1;
     worldOf(k[BK.fork], s * GRIP.x, GRIP.y + 0.01, GRIP.z, T);
+    if (p.spread) { fromRoot(f, s*.85, 1.25, -.1, U); T.lerp(U, p.spread); }
     armIK(f, s, T, PL.set(s * 0.9, -0.15, 0.5).applyQuaternion(Q));
   }
   dress(f, helmet(p) | PACK);
@@ -182,8 +183,8 @@ export function poseSki(f: Figure, p: Params) {
   f.rig.update();
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1;
-    const px = s * (0.12 - 0.025 * tuck + 0.04 * br), pz = -0.1 * Math.max(0, steer * s) * (1 - tuck);
-    Q.copy(SB).multiply(Q2.setFromEuler(E.set(0, 0, -edge)));
+    const px = s * (0.12 + .46*p.spread - 0.025 * tuck + 0.04 * br), pz = -0.1 * Math.max(0, steer * s) * (1 - tuck);
+    Q.copy(SB).multiply(Q2.setFromEuler(E.set(0, -s*.48*p.spread, -edge)));
     T.set(px, a * 0.24, pz).applyQuaternion(SB);
     // SB already rotates the foot offset onto the slope. Applying the
     // ground height twice buries the downhill ski when traversing.
@@ -197,7 +198,7 @@ export function poseSki(f: Figure, p: Params) {
     const s = i ? 1 : -1, pl = i ? p.plantR : p.plantL;
     const hx = lerp(s * 0.34, s * 0.15, tuck), hy = lerp(hipY + 0.1, hipY + 0.16, tuck) - 0.1 * pl;
     const hz = lerp(-0.36, -0.5, tuck) - 0.12 * pl;
-    fromRoot(f, hx, hy, hz, T);
+    fromRoot(f, hx + s*.5*p.spread, hy + .45*p.spread, hz, T);
     armIK(f, s, T, PL.set(s * 0.8, -0.5, 0.4));
     const tip = G.set(lerp(lerp(s * 0.44, s * 0.4, pl), s * 0.18, tuck), 0, lerp(lerp(0.4, -0.62, pl), 1.05, tuck));
     tip.y = lerp(groundY(p, tip.x, tip.z) + 0.05, hipY + 0.12, tuck);

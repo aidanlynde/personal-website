@@ -35,7 +35,14 @@ export const PADS: Lip[] = [
   { x: 7, z: -43, yaw: -2.55 },
   { x: 2795, z: -3199, yaw: -1.92 },
 ].map(l => ({ ...l, width: 3, pop: 6.4 }));
-export const JUMPS = [...PADS, ...PARK];
+// Side hits just outside the main descent. Leave the piste clear.
+export const ROCKS: Lip[] = [
+  [2033.95,-8395.81,-3.012,9], [2029,-8130,2.369,10], [2180,-7981,2.301,8.5],
+  [2313,-7462,3.118,9], [2331,-7079,-2.617,9.5], [1963,-6552,-2.542,9],
+  [1955.19,-6104.15,2.704,8.5],
+].map(([x,z,yaw,pop]) => ({ x, z, yaw, pop, width: 4.5 }));
+export const BANKS = [...PARK, ...ROCKS];
+export const JUMPS = [...PADS, ...BANKS];
 
 // The painted lip is the launch plane. Crossing it sideways or backwards is safe.
 export function hitsLip(pos: Vec3, vel: Vec3, dt: number) {
@@ -58,7 +65,7 @@ export function rise(lip: Lip, back: number, across: number) {
 }
 
 export function rampHeight(x: number, z: number) {
-  for (const lip of PARK) {
+  for (const lip of BANKS) {
     const dx = x - lip.x, dz = z - lip.z;
     if (Math.abs(dx) > 10 || Math.abs(dz) > 10) continue;
     const s = Math.sin(lip.yaw), c = Math.cos(lip.yaw);

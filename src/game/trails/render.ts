@@ -1,7 +1,8 @@
 // Explore landmarks and lift cables. Route ink belongs on the map.
 import { stationYaw } from '../stations';
 import { LiftTraffic } from './LiftTraffic';
-import { PADS, PARK, rise } from '../jumps';
+import { GLADE, HALF_RAIL, offset, RAILS } from '../features';
+import { BANKS, ROCKS, PADS, PARK, rise } from '../jumps';
 import * as THREE from 'three';
 import type { Checkpoint, GameData, Obstacles, Season, Vec3 } from '../types';
 import { forward, rightOf } from '../types';
@@ -189,7 +190,7 @@ function flagShape() {
   return merge([[post(9.9, 0.09), 0], [new THREE.SphereGeometry(0.22, 8, 6).translate(0, 9.7, 0), 0], [f, 4]]);
 }
 
-type Placed = { x: number; z: number; rot: number; state: [number, number] };
+type Placed = { scale?: number; rail?: boolean; x: number; z: number; rot: number; state: [number, number] };
 
 class Markers {
   readonly mesh: THREE.InstancedMesh;
@@ -206,7 +207,13 @@ class Markers {
   }
   drape(ground: HeightFn) {
     this.items.forEach((it, i) => {
-      this.o.position.set(it.x, ground(it.x, it.z), it.z); this.o.rotation.set(0, it.rot, 0); this.o.updateMatrix();
+      this.o.position.set(it.x, ground(it.x, it.z), it.z); this.o.rotation.set(0, it.rot, 0); this.o.scale.setScalar(it.scale ?? 1); this.o.updateMatrix();
+      if (it.rail) {
+        const m = this.o.matrix.elements;
+        const front = ground(it.x-m[8], it.z-m[10]), back = ground(it.x+m[8], it.z+m[10]);
+        m[9] = (back-front)/2;
+        m[13] = (back+front)/2;
+      }
       if (this.deckScale) {
         // Fit the deck to the hillside without tilting the two vertical poles.
         const m = this.o.matrix.elements;
@@ -336,7 +343,7 @@ export class TrailsLayer {
     // One indexed mesh for all snow banks. Sample the real relief at each vertex.
     const bank = new THREE.BufferGeometry(), coords: number[] = [], indices: number[] = [];
     const across = [-5.5, -4.5, -3, 0, 3, 4.5, 5.5];
-    for (const lip of PARK) {
+    for (const lip of BANKS) {
       const s = Math.sin(lip.yaw), c = Math.cos(lip.yaw);
       for (let back = -3; back <= 8; back++) across.forEach((r, col) => {
         const i = coords.length / 3, j = i - across.length;
@@ -366,6 +373,39 @@ export class TrailsLayer {
       }
       this.markers.push(new Markers(merge(parts), this.markMat, PARK.filter(j => (j.pop >= 7.5) === big)
         .map(({ x, z, yaw }) => ({ x, z, rot: -yaw, state: [1, 1] })), 1.5));
+    }
+    const stone = merge([
+      [new THREE.IcosahedronGeometry(1).scale(1.65,1.3,2.3).translate(0,.12,0), 0],
+      [new THREE.IcosahedronGeometry(1).scale(1.55,.8,2.2).translate(0,.78,0), 6],
+    ]);
+    const stones: Placed[] = [];
+    for (const lip of ROCKS) for (const side of [-1,1]) for (let i=0; i<3; i++) {
+      stones.push({ ...offset(lip,-i*2,side*(5.5+i*.4)), rot: -lip.yaw+i*.4, scale: 1.25-i*.3, state: [1,1] });
+    }
+    this.markers.push(new Markers(stone, this.markMat, stones));
+    const pine: [THREE.BufferGeometry, number][] = [[post(4,.21),0]];
+    for (let i=0; i<3; i++) {
+      const radius = 1.9-i*.4, y = 3+i*1.5;
+      pine.push([new THREE.ConeGeometry(radius,4,7).translate(0,y,0),1],
+        [new THREE.ConeGeometry(radius*.93,3.9,7).translate(0,y+.35,0),6]);
+    }
+    this.markers.push(new Markers(merge(pine), this.markMat,
+      GLADE.map(t => ({ ...t, scale: t.height/8, rot: t.x, state: [1,1] }))));
+    for (const log of [true,false]) {
+      const segments: Placed[] = [];
+      for (const r of RAILS) if (r.log === log) {
+        for (let d=1-HALF_RAIL; d<HALF_RAIL; d+=2) {
+          segments.push({ ...offset(r,d), rot: -r.yaw, rail: true, state: [1,1] });
+        }
+      }
+      const shape = log ? merge([
+        [new THREE.CylinderGeometry(.32,.32,2.02,8).rotateX(Math.PI/2).translate(0,.35,0),0],
+        [new THREE.BoxGeometry(.32,.1,2.02).translate(0,.65,0),6],
+      ]) : merge([
+        [post(.95,.07),0], [new THREE.BoxGeometry(.32,.2,2.02).translate(0,.6,0),1],
+        [new THREE.BoxGeometry(.33,.045,2.02).translate(0,.66,0),5],
+      ]);
+      this.markers.push(new Markers(shape, this.markMat, segments));
     }
     flags.push({ x: SHORE.x, z: SHORE.z, rot: -1.2, state: [0, 0] });
     this.flags = new Markers(flagShape(), this.markMat, flags);

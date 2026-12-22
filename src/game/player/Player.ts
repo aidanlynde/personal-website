@@ -1,12 +1,13 @@
 // The player: one kinematic state, one controller per activity (foot, bike, ski, glide, climb, lift), stepped at a
 // fixed 120 Hz with an accumulator and drawn interpolated between steps. Per frame it looks around once (surface,
 // trails, stations, takeoffs) to offer prompts and say which activities are allowed here, now.
+import { stepGrind } from './grind';
 import { Tricks } from './Tricks';
 import type { Activity, InputState, Lift, PlayerState, Prompt, Surface, Trail, Trails, Vec3, World3 } from '../types';
 import { SKI_EQUIP_HEIGHT, yawOf } from '../types';
 import { bikeSurface, stepBike } from './bike';
 import { ClimbRail } from './climb';
-import { clamp, finite, lerp, newKin, SafeRing, SNOW_Y, STEP, tumble, wrap, type Ctx, type Here, type Outcome } from './common';
+import { clamp, finite, grad, lerp, newKin, SafeRing, SNOW_Y, STEP, tumble, wrap, type Ctx, type Here, type Outcome } from './common';
 import { stepFoot } from './foot';
 import { air, newWing, stepGlide, type Wing } from './glide';
 import { canRide, LiftTrip } from './lift';
@@ -137,21 +138,30 @@ export class Player {
       if (this.crash <= 0) this.recover(w);
       return;
     }
-    // A/D selects spin direction while rotating, without turning the landing gear sideways.
-    const controls = !k.grounded && (this.tricks.rotating || inp.heldTrick) && inp.move[0]
+    const riding = s.activity === 'ski' || s.activity === 'bike';
+    const controls = riding && !k.grounded && (this.tricks.rotating || inp.heldTrick || inp.rotation?.some(Boolean)) && inp.move[0]
       ? { ...inp, move: [0, inp.move[1]] as [number, number] } : inp;
     const c: Ctx = { w, inp: controls, here: this.here, hop };
     const takeoff = k.takeoff;
     let out: Outcome;
     switch (s.activity) {
       case 'foot': out = stepFoot(k, h, c); break;
-      case 'bike': out = stepBike(k, h, c); break;
-      case 'ski': out = stepSki(k, h, c, this.fromWing && w.season === 'winter'); break;
+      case 'bike': if (!stepGrind(k, h, c)) out = stepBike(k, h, c); break;
+      case 'ski': if (!this.fromWing && stepGrind(k, h, c)) break; out = stepSki(k, h, c, this.fromWing && w.season === 'winter'); break;
       case 'glide': out = this.wing ? stepGlide(k, this.wing, h, c) : 'land'; break;
       case 'climb': out = this.stepClimb(h, inp, w); break;
       case 'lift': out = this.stepLift(h, inp, w); break;
     }
-    if ((s.activity === 'bike' || s.activity === 'ski') && !this.tricks.step(h, k.grounded, inp)) out = 'crash';
+    if (riding) {
+      let remaining = Infinity;
+      if (!k.grounded && (this.tricks.rotating || inp.style || inp.rotation?.some(Boolean))) {
+        // Predict contact with the local slope, including travel downhill.
+        const [x, y, z] = k.pos, [gx, gz] = grad(w.ground, x, z);
+        const v = k.vel[1] - gx*k.vel[0] - gz*k.vel[2];
+        remaining = (v + Math.sqrt(v*v + 19.62*Math.max(0, y - w.ground.groundAt(x, z)))) / 9.81;
+      }
+      if (!this.tricks.step(h, k.grounded, inp, remaining)) out = 'crash';
+    }
     // never let a NaN loose in the world
     if (!finite(k.pos) || !finite(k.vel) || !Number.isFinite(k.yaw)) { this.respawn(w); return; }
     if (out === 'snow' || (out === 'crash' && w.season === 'winter' && (s.activity === 'glide' || this.fromWing))) {
@@ -245,7 +255,7 @@ export class Player {
     this.tricks = new Tricks();
     this.fromWing = a === 'ski' && this.state.activity === 'glide';
     this.state.activity = a;
-    k.slide = false; k.stopSide = 0; k.hopping = false; k.takeoff = undefined;
+    k.slide = false; k.stopSide = 0; k.hopping = false; k.takeoff = undefined; k.grind = undefined;
     if (a === 'foot' || a === 'bike' || a === 'ski') { this.ride = null; this.climb = null; this.wing = null; }
   }
 
@@ -299,7 +309,7 @@ export class Player {
     this.state.activity = 'glide';
     this.wing = { ...newWing(), launch: 0, V: Math.max(12, Math.hypot(k.vel[0], k.vel[2])), open: 1 };
     k.grounded = false;
-    k.hopping = false; k.takeoff = undefined;
+    k.hopping = false; k.takeoff = undefined; k.grind = undefined;
   }
 
   private startGlide(yaw: number | null, w: World3) {
@@ -394,7 +404,7 @@ export class Player {
     const k = this.k;
     k.pos = [pos[0], w.ground.groundAt(pos[0], pos[2]), pos[2]];
     if (w.obstacles) { const o = w.obstacles.resolve(k.pos[0], k.pos[2], 0.5); if (o.hit) k.pos = [o.x, w.ground.groundAt(o.x, o.z), o.z]; }
-    k.vel = [0, 0, 0]; k.yaw = yaw; k.yawRate = 0; k.grounded = true; k.air = 0; k.slide = false; k.hopping = false; k.takeoff = undefined;
+    k.vel = [0, 0, 0]; k.yaw = yaw; k.yawRate = 0; k.grounded = true; k.air = 0; k.slide = false; k.hopping = false; k.takeoff = undefined; k.grind = undefined;
     k.snow = 0; k.squash = 0; k.roll = 0; k.pitch = 0; k.steer = 0; k.brake = 0;
     this.prev = [...k.pos] as Vec3; this.prevYaw = yaw;
     if (!continuous) this.state.spawns = (this.state.spawns ?? 0) + 1;
@@ -520,10 +530,14 @@ export class Player {
     const onTrail = this.here.trail && this.here.trail.dist < 4 ? 0.5 : 1;
     s.rough = act === 'bike' ? bikeSurface(this.here.surf)[2] * onTrail : act === 'ski' ? skiSurface(this.here.surf)[2] * onTrail : 0;
 
+    p.grind = !!k.grind && !this.crash;
+    p.style = this.tricks.style;
+    p.cork = this.tricks.cork;
     p.flip = this.tricks.flip;
+    if (p.grind) s.prompt = { key: 'Space', label: (k.grind?.log ? 'Log slide' : 'Rail grind') + ' · pop off' };
     p.spin = this.tricks.spin;
     if ((act === 'bike' || act === 'ski') && !this.crash && (!k.grounded || this.tricks.landed)) {
-      s.prompt = { key: 'J / K', label: this.tricks.message + (s.prompt?.key === 'F' ? ' · F ' + s.prompt.label : '') };
+      s.prompt = { key: 'Arrows', label: this.tricks.message + (s.prompt?.key === 'F' ? ' · F ' + s.prompt.label : '') };
     }
     if (this.planted === 'ski' && act === 'ski' && !s.prompt) s.prompt = { key: 'W', label: 'Push off' };
     if (this.crash > 0 && this.after === 'ski') s.prompt = { key: '', label: 'Hard landing · Recovering on snow' };
