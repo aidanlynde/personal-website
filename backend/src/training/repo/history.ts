@@ -2,7 +2,7 @@ import { query, type Queryable } from '../db'
 import type { Unit } from '../units'
 import {
   comparable, ENGINE_VERSION, explain, normalizePerformance, recommend,
-  type LoggedSet, type Performance, type PerformanceInput, type Recommendation, type RecoveryContext, type Target,
+  type DayMode, type LoggedSet, type Performance, type PerformanceInput, type Recommendation, type RecoveryContext, type Target,
 } from '../progression'
 import type { ExerciseRow } from './program'
 
@@ -87,6 +87,7 @@ export interface RecommendationContext {
   unit: Unit
   inputs: PerformanceInput[] // all inputs for this exercise (any equipment key)
   recovery: RecoveryContext | null
+  dayMode?: DayMode
 }
 
 export function buildRecommendation(ctx: RecommendationContext): { rec: Recommendation; history: Performance[] } {
@@ -94,7 +95,8 @@ export function buildRecommendation(ctx: RecommendationContext): { rec: Recommen
   const history = onePerSession(comparable(perfs, ctx.exercise.id, ctx.exercise.equipment_key))
   const decision = recommend({
     history,
-    target: ctx.target,
+    target: { ...ctx.target, measure: ctx.exercise.measure },
+    dayMode: ctx.dayMode,
     config: {
       policy: ctx.exercise.policy,
       increment: ctx.unit === 'kg' ? Number(ctx.exercise.increment_kg) : Number(ctx.exercise.increment_lb),

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import StartButton from '@/app/components/training/StartButton'
+import TodayCheckin from '@/app/components/training/TodayCheckin'
 import { DAY_NAMES, formatDate } from '@training/dates'
 import type { dashboardData } from '@training/repo/analytics'
 import type { TrainingUser } from '@training/user'
@@ -36,8 +37,8 @@ export default async function Dashboard() {
           <div className="tr-eyebrow">{formatDate(d.today, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
           <h1 className="tr-h1">{d.week ? `Week ${d.week}` : d.startsOn ? `Starts ${formatDate(d.startsOn, { month: 'short', day: 'numeric' })}` : d.program.name}</h1>
         </div>
-        <div className="tr-pill tr-num" title="Required sessions completed this week">
-          {d.weekCompleted}/{d.plannedPerWeek} this week
+        <div className="tr-pill tr-num" title="Required sessions completed this week (rest days with a reason don't count against you)">
+          {d.weekCompleted}/{d.plannedPerWeek} this week{d.weekRested.length ? ` · ${d.weekRested.length} rested` : ''}
         </div>
       </div>
 
@@ -47,6 +48,8 @@ export default async function Dashboard() {
           {' '}— in {d.daysUntilStart} day{d.daysUntilStart === 1 ? '' : 's'}. Sessions logged before then still count toward your history and suggestions.
         </div>
       )}
+
+      {!d.inProgress && !t?.done && <TodayCheckin initial={d.readiness} />}
 
       {/* Primary action */}
       {d.inProgress ? (
@@ -58,7 +61,7 @@ export default async function Dashboard() {
             Resume workout
           </Link>
         </section>
-      ) : t && !t.done ? (
+      ) : t && !t.done && !d.readiness.restDay ? (
         <section className="tr-card tr-card-dark tr-stack">
           <div className="tr-eyebrow">Today{t.isAlternate ? ' · moved session' : ''}{!t.template.isRequired ? ' · optional' : ''}</div>
           <div className="tr-h2" style={{ fontSize: '1.3rem' }}>{t.template.name}</div>
@@ -70,12 +73,14 @@ export default async function Dashboard() {
               </li>
             ))}
           </ul>
-          <StartWhite templateId={t.template.id} />
+          <StartWhite templateId={t.template.id} label={`Start · ${d.readiness.label} day`} />
+          {d.makeUp.length > 0 && <MakeUp items={d.makeUp} dark />}
         </section>
       ) : (
         <section className="tr-card tr-stack">
           <div className="tr-eyebrow">Today</div>
-          <div className="tr-h2">{t?.done ? `${t.template.name} — done ✓` : 'Rest day'}</div>
+          <div className="tr-h2">{t?.done ? `${t.template.name} — done ✓` : d.readiness.restDay && t ? `${t.template.name} — excused` : 'Rest day'}</div>
+          {d.makeUp.length > 0 && !t?.done && <MakeUp items={d.makeUp} />}
           <p className="tr-muted tr-small">
             {d.next ? <>Next: <strong>{d.next.template.name}</strong> on {DAY_NAMES[(new Date(`${d.next.date}T00:00:00Z`).getUTCDay() + 6) % 7]}.</> : 'Nothing else scheduled this week.'}
           </p>
@@ -202,10 +207,21 @@ export default async function Dashboard() {
   )
 }
 
-function StartWhite({ templateId }: { templateId: string }) {
+function MakeUp({ items, dark = false }: { items: { id: string; name: string }[]; dark?: boolean }) {
+  return (
+    <div className="tr-stack" style={{ gap: 6 }}>
+      <p className="tr-small" style={{ opacity: dark ? 0.75 : 1 }}>Missed earlier this week — make it up today instead:</p>
+      <div className="tr-row tr-wrap">
+        {items.map(m => <StartButton key={m.id} templateId={m.id} label={m.name} variant="default" size="sm" />)}
+      </div>
+    </div>
+  )
+}
+
+function StartWhite({ templateId, label }: { templateId: string; label?: string }) {
   return (
     <div className="tr-start-white">
-      <StartButton templateId={templateId} />
+      <StartButton templateId={templateId} label={label} />
       <style>{`.tr-start-white .tr-btn-primary { background: #fff; color: #1a1a1a; border-color: #fff; }`}</style>
     </div>
   )
