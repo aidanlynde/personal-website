@@ -2,7 +2,7 @@
    paper's height, shared with the canvas (journey.module.css sets it). No boxes: text sits on the paper, and only
    the word, the photographs and the route up the mountain are allowed on the picture. */
 .tour {
-  --red: #c93d17; /* the word's ink a little deeper, so it reads at text size on the paper */
+  --accent: #285a3c; /* the site's green */
   position: fixed;
   inset: 0;
   z-index: 1;
@@ -16,7 +16,7 @@
 :where(.tour) :is(p, h1, h2, ul, ol, li) { margin: 0; padding: 0; color: inherit; list-style: none; }
 :where(.tour) button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 :where(.tour) a { color: inherit; }
-.tour :is(a, button, input):focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+.tour :is(a, button, input):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* The first frame is in the HTML, so the lake is there before WebGL is. */
@@ -61,7 +61,7 @@
   letter-spacing: 0;
   text-transform: uppercase;
   white-space: nowrap;
-  color: #e3572e;
+  color: #1a1a1a;
   pointer-events: none;
   user-select: none;
 }
@@ -106,11 +106,11 @@
   text-decoration-thickness: 1px;
   text-underline-offset: .22em;
 }
-.tour .links > :hover, .foot[data-kind='tools'] > :is(a, button):hover :is(strong, u) { color: var(--red); }
+.tour .links > :hover, .foot[data-kind='tools'] > :is(a, button):hover :is(strong, u) { color: var(--accent); }
 .tour .links > .cta {
   padding: 0 22px;
   min-height: 50px;
-  background: var(--red);
+  background: var(--accent);
   color: #fff;
   text-decoration: none;
 }
@@ -121,7 +121,7 @@
 .pick button { min-height: 54px; }
 .pick strong { display: block; font-size: clamp(19px, 1.7vw, 26px); font-weight: 500; line-height: 1.1; letter-spacing: -.01em; }
 .pick span { font-size: 15px; }
-.pick :is([aria-pressed='true'], button:hover) strong { color: var(--red); }
+.pick :is([aria-pressed='true'], button:hover) strong { color: var(--accent); }
 
 .foot[data-kind='tools'] > :is(a, button) { align-self: start; padding-bottom: 8px; text-decoration: none; }
 .foot[data-kind='tools'] :is(strong, span, u) { display: block; }
@@ -143,7 +143,7 @@
   color: var(--ink);
   font: inherit;
 }
-.news form button { height: 50px; padding: 0 22px; background: var(--red); color: #fff; font-weight: 600; }
+.news form button { height: 50px; padding: 0 22px; background: var(--accent); color: #fff; font-weight: 600; }
 .news form p { flex-basis: 100%; padding-top: 6px; }
 
 /* ------------------------------------------------------------------ on the picture */
@@ -177,8 +177,8 @@
 /* nothing to stand on until the mountain is drawn */
 .route:has(path:not([d])) { visibility: hidden; }
 .route svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.route path { fill: none; stroke: #e3572e; stroke-width: 3; stroke-dasharray: 9 6; }
-.camp { position: absolute; left: 0; top: 0; width: calc((100svh - var(--foot)) * .35); border-top: 1.5px solid var(--red); }
+.route path { fill: none; stroke: var(--paper); stroke-width: 3; stroke-dasharray: 9 6; }
+.camp { position: absolute; left: 0; top: 0; width: calc((100svh - var(--foot)) * .35); height: 1.5px; background: var(--ink); box-shadow: 0 0 0 1px #e3e0d680; }
 /* the lowest camp has the widest part of the mountain to clear */
 .route svg + .camp { width: calc((100svh - var(--foot)) * .43); }
 .camp::before {
@@ -190,7 +190,7 @@
   height: 10px;
   border: 2px solid var(--paper);
   border-radius: 50%;
-  background: var(--red);
+  background: var(--accent);
 }
 .camp p { position: absolute; left: calc(100% + 10px); top: -15px; width: max-content; }
 .camp strong { display: block; font-size: clamp(19px, 1.7vw, 26px); font-weight: 500; line-height: 1.1; letter-spacing: -.01em; }
@@ -206,7 +206,7 @@
 .profile svg { position: absolute; inset: 0; overflow: visible; }
 .land { fill: var(--paper); }
 .ridge { fill: none; stroke: var(--ink); stroke-width: 1.5; }
-.walked { fill: none; stroke: var(--red); stroke-width: 4; stroke-linejoin: round; }
+.walked { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linejoin: round; }
 .profile circle { fill: var(--ink); }
 .profile li { position: absolute; bottom: 0; transform: translateX(-50%); }
 .profile li a {
@@ -221,7 +221,7 @@
   pointer-events: auto;
 }
 .profile a:hover span { text-decoration: underline; text-underline-offset: .25em; }
-.profile [aria-current] { color: var(--red); font-weight: 600; }
+.profile [aria-current] { color: var(--accent); font-weight: 600; }
 .profile .next { display: none; }
 .here { position: absolute; left: 0; top: 0; }
 .here::before {
@@ -233,7 +233,7 @@
   height: 11px;
   border: 2.5px solid var(--paper);
   border-radius: 50%;
-  background: var(--red);
+  background: var(--accent);
 }
 .here span {
   position: absolute;

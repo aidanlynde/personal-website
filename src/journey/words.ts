@@ -14,6 +14,8 @@ export type Word = {
   align?: 'left' | 'center';
 };
 
+/** room at the side for the season's face, px */
+const FACE = 70;
 const LEADING = 0.84;
 /** the face's cap height, so the lettering sits by its visible top rather than its line box */
 const CAP = 0.8;
@@ -38,7 +40,7 @@ function widest(lines: string[], font: string) {
 export function setWord(word: Word, w: number, h: number, font: string): Setting {
   const lines = (w < h * 1.1 && word.tall ? word.tall : word.lines).map((l) => l.toUpperCase());
   const em = widest(lines, font), tall = w < h * 1.1;
-  const size = Math.min(((tall ? 0.94 : word.fill) * w) / em, ((tall ? 0.5 : word.height) * h) / (CAP + LEADING * (lines.length - 1)));
+  const size = Math.min((tall ? 0.94 * w : Math.min(word.fill * w, w - 2 * FACE)) / em, ((tall ? 0.5 : word.height) * h) / (CAP + LEADING * (lines.length - 1)));
   const left = word.align === 'left' ? w * 0.024 : (w - em * size) / 2;
   return { lines, size, left, top: h * (tall ? 0.03 : word.top), leading: LEADING };
 }
