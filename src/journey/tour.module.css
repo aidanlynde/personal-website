@@ -2,7 +2,7 @@
    paper's height, shared with the canvas (journey.module.css sets it). No boxes: text sits on the paper, and only
    the word, the photographs and the route up the mountain are allowed on the picture. */
 .tour {
-  --accent: #285a3c; /* the site's green */
+  --accent: #34495e; /* the slate plate of the print, dulled */
   position: fixed;
   inset: 0;
   z-index: 1;
@@ -61,7 +61,7 @@
   letter-spacing: 0;
   text-transform: uppercase;
   white-space: nowrap;
-  color: #1a1a1a;
+  color: #4c5d70; /* WORD_INK as it prints on the paper */
   pointer-events: none;
   user-select: none;
 }

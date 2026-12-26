@@ -22,7 +22,7 @@
 .page { display: flex; flex-direction: column; height: 100%; }
 .page > header { display: flex; align-items: baseline; gap: 24px; padding: 14px 4vw 6px; }
 .sheet :is(p, h2, h3, h4, li, dt, dd) { color: inherit; }
-.page > header h2 { flex: 1; margin: 0; font: 900 clamp(34px, 5vw, 72px)/1 var(--font-word); letter-spacing: 0; text-transform: uppercase; color: #1a1a1a; }
+.page > header h2 { flex: 1; margin: 0; font: 900 clamp(34px, 5vw, 72px)/1 var(--font-word); letter-spacing: 0; text-transform: uppercase; color: #4c5d70; }
 .page > header button, .intro button {
   min-height: 44px;
   padding: 0;
@@ -35,14 +35,14 @@
   text-underline-offset: .22em;
   cursor: pointer;
 }
-.sheet :is(a, button, input, select, textarea):focus-visible { outline: 3px solid #285a3c; outline-offset: 3px; }
+.sheet :is(a, button, input, select, textarea):focus-visible { outline: 3px solid #34495e; outline-offset: 3px; }
 .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 4vw 48px; }
 
 .intro { display: grid; grid-template-columns: 7fr 5fr; gap: 10px 5vw; align-items: center; }
 .intro p { margin: 0; }
 .intro p:first-child { font-size: clamp(19px, 1.7vw, 25px); font-weight: 500; line-height: 1.28; }
 .intro p:last-child { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
-.cta { display: inline-flex; align-items: center; min-height: 50px; padding: 0 22px; background: #285a3c; color: #fff; font-weight: 600; text-decoration: none; }
+.cta { display: inline-flex; align-items: center; min-height: 50px; padding: 0 22px; background: #34495e; color: #fff; font-weight: 600; text-decoration: none; }
 .cta:hover { background: var(--ink); }
 .packages, .process { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 3vw; margin: 34px 0 0; padding: 0; list-style: none; }
 .packages section { border-top: 1.5px solid var(--ink); padding-top: 10px; }
@@ -85,6 +85,14 @@
 /* the sheet has the title already */
 .sheet .body :global(.intro) { display: none; }
 .sheet .body :global(.live-estimate) { display: block; position: sticky; top: -10px; z-index: 1; padding: 10px 0; background: var(--paper); font-size: 22px; font-weight: 600; }
+/* and the slate accent, in place of its green */
+.sheet .body :global(.calculator-page) :is(:global(.eyebrow), :global(.option) span, :global(.module) strong, :global(.complexity) span, :global(.price)) { color: #34495e; }
+.sheet .body :global(.calculator-page) :global(.proposal-section) li strong { color: #34495e !important; }
+.sheet .body :global(.calculator-page) :is(textarea:focus, :global(.proposal-header)) { border-color: #34495e; }
+.sheet .body :global(.calculator-page) :is(:global(.summary-actions) button, :global(.summary-cta)):hover { background: #34495e; color: #fff; }
+.sheet .body :global(.calculator-page) :is(:global(.active), :global(.checked)) { border-color: #34495e; box-shadow: 0 0 0 1px #34495e; background: #dfe3e6; }
+.sheet .body :global(.calculator-page) input { accent-color: #34495e !important; }
+.sheet .body a[style] { color: #34495e !important; }
 @media screen {
   .sheet .body :global(.calculator-page) :is(:global(.panel), :global(.summary-card)) { background: none; }
 }
