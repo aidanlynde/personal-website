@@ -8,6 +8,8 @@ export const INKS = {
   blue: '#2A4C6E',  // slate blue
   black: '#15171B', // ink
 } as const;
+/** the fifth ink: the one big word at each stop. On the paper it reads as #E3572E, the page's --red. */
+export const WORD_INK = '#FF6337';
 
 export type VariantKey = 'A' | 'B' | 'C';
 

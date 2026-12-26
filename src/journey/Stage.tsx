@@ -1,16 +1,17 @@
 'use client';
 // The /journey canvas. R3F owns the WebGL context, resizing and the frame loop; World renders the passes itself
-// (useFrame with priority 1 takes over R3F's default render). The overlay owns smooth scrolling; the scroll
-// position is the one value that drives the camera, the inks and the overlay.
+// (useFrame with priority 1 takes over R3F's default render). The shared tour (chapters.ts) says where the camera is;
+// the overlay turns scrolling, keys and taps into flights between its stops.
 import { frameMeter } from './frameMeter';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { loadRoute, loadStage1, loadStage2, type Assets, type Stage2 } from './data';
 import { World, type Tier } from './world';
 import type { VariantKey } from './palette';
-import { buildTimeline, followFlight, type Timeline } from './progress';
-import { CHAPTERS } from './chapters';
-import { initialSeason, scrollUnit, SEASON_EVENT, type Season } from './Overlay';
+import { trailAt } from './progress';
+import { CHAPTERS, tour } from './chapters';
+import { initialSeason, SEASON_EVENT, type Season } from './Overlay';
+import { ROUTE, routeMarks, word } from './words';
 import styles from './stage.module.css';
 import { Game } from '../game/Game';
 import { live as gameLive } from '../game/store';
@@ -26,22 +27,17 @@ type Hook = {
 };
 declare global { interface Window { __journey?: Hook } }
 
-/** Shared between the loader, the scroll listener and the frame loop without re-rendering React. */
+/** Shared between the loader, the pointer listeners and the frame loop without re-rendering React. */
 type Live = {
-  target: number; horn: Stage2 | null; pinned: boolean;
-  /** scroll offset in viewport-height percent; the timeline maps it to camera progress */
-  x: number; tl: Timeline | null;
-  /** the camera's distance along the trail (m) and its velocity (m/s): a critically damped spring in metres, so
-   *  its speed is continuous everywhere (progress p is stop-space, whose metres-per-unit jumps at each stop) */
-  sCam: number; vel: number;
+  horn: Stage2 | null;
+  /** a recording or a test holds the camera at a set place (?p, ?s, setProgress) */
+  pinned: boolean;
   /** pointer position, -1..1 each way, for a slight look-around */
   mx: number; my: number;
   winter: number;
-  /** 1 when the camera is where the scroll says, falling toward 0 while it is still flying to catch up */
-  sync: number;
   /** look-around by dragging: where the drag put the view (radians), its momentum after release, and whether a
-   *  drag is under way. Scrolling eases it back to the trail. */
-  look: { yaw: number; pitch: number; vYaw: number; vPitch: number; dragging: boolean; lastX: number };
+   *  drag is under way. Moving on eases it back to the trail. */
+  look: { yaw: number; pitch: number; vYaw: number; vPitch: number; dragging: boolean };
 };
 type Overlay = { alt: HTMLElement | null };
 
@@ -75,7 +71,8 @@ function Scene({ assets, tier, hook, live, overlay }: {
     const m = meter.current = frameMeter();
     return () => { m.dispose(); meter.current = null; };
   }, []);
-  const lastSync = useRef('');
+  const bearings = useRef<ReturnType<World['bearings']> | null>(null);
+  const wordSeen = useRef(-1);
 
   // created and disposed in an effect so StrictMode's mount/unmount/mount never reuses a disposed world
   useEffect(() => {
@@ -86,25 +83,18 @@ function Scene({ assets, tier, hook, live, overlay }: {
     w.plates.set(1, 1, 1, 1);
     const params = new URLSearchParams(location.search);
     if (params.has('s')) params.set('p', String(w.jc.pAt(Number(params.get('s')))));
-    if (params.has('p')) { live.current.pinned = true; w.progress = live.current.target = Math.min(1, Math.max(0, Number(params.get('p')))); live.current.sCam = w.jc.arcAt(w.progress); }
+    if (params.has('p')) { live.current.pinned = true; w.progress = Math.min(1, Math.max(0, Number(params.get('p')))); }
     const v = params.get('variant');
     if (v === 'A' || v === 'B' || v === 'C') w.variant = v;
     if (params.has('t')) { fixedTime.current = Number(params.get('t')); introFixed.current = 1; }
     if (reduce) introFixed.current = 1;
     reducedMotion.current = reduce;
-    const tl = buildTimeline(CHAPTERS, w.jc, reduce);
-    live.current.tl = tl;
-    // Scrolling is available while assets stream. Start at the reader's
-    // current chapter rather than flying through everything they passed.
-    if (!live.current.pinned) {
-      live.current.x = Math.max(0, scrollY) * 100 / scrollUnit();
-      live.current.look.lastX = live.current.x;
-      live.current.sCam = tl.s(live.current.x);
-      w.progress = live.current.target = w.jc.pAt(live.current.sCam);
-    }
-    hook.map = (u) => tl.p(Math.min(1, Math.max(0, u)) * tl.max);
+    wordSeen.current = -1;
+    // start wherever the reader already is: the page works while the terrain streams
+    if (!live.current.pinned) w.progress = w.jc.pAt(trailAt(CHAPTERS, tour.at(performance.now()).pos));
+    hook.map = (u) => w.jc.pAt(trailAt(CHAPTERS, Math.min(1, Math.max(0, u)) * tour.last));
     hook.setS = (m) => hook.setProgress(w.jc.pAt(m));
-    hook.setProgress = (p) => { live.current.pinned = true; w.progress = live.current.target = p; live.current.sCam = w.jc.arcAt(p); hook.progress = p; };
+    hook.setProgress = (p) => { live.current.pinned = true; w.progress = p; hook.progress = p; };
     hook.setVariant = (v) => { w.variant = v; hook.variant = v; };
     hook.setTime = (t) => { fixedTime.current = t; };
     hook.setIntro = (x) => { introFixed.current = x; };
@@ -118,41 +108,20 @@ function Scene({ assets, tier, hook, live, overlay }: {
     const g = new Game(w, assets, () => live.current.winter ? 'winter' : 'summer');
     game.current = g;
     hook.game = g;
-    // The timeline is in viewport units, so this survives resizing while exploring.
     let bookmark = 0;
     g.onEnter = () => {
-      bookmark = live.current.x;
-      if (live.current.pinned) return undefined;
-      const visible = document.querySelector<HTMLElement>('[data-chapter][data-shown="1"]:not([inert])');
-      return visible?.dataset.chapter;
+      bookmark = tour.target;
+      return live.current.pinned ? undefined : CHAPTERS[bookmark].id;
     };
-    const seek = (chapter?: string) => {
-      const L = live.current;
+    g.onLeave = (chapter) => {
       const i = CHAPTERS.findIndex(c => c.id === chapter);
-      L.x = i < 0 ? bookmark : tl.starts[i] + 4;
-      L.sCam = tl.s(L.x);
-      L.vel = 0;
-      L.pinned = false;
-      L.look.lastX = L.x;
-      w.progress = L.target = w.jc.pAt(L.sCam);
-      dispatchEvent(new CustomEvent('journey:scrollTo', { detail: (L.x / 100) * scrollUnit() }));
+      tour.jump(i < 0 ? bookmark : i);
+      live.current.pinned = false;
+      w.progress = w.jc.pAt(CHAPTERS[tour.target].at);
       return w.jc.at(w.progress, 0, gl.domElement.width / gl.domElement.height).pos;
     };
-    g.onLeave = seek;
-    // Explicit navigation selects a chapter immediately. Wheel scrolling still flies.
-    const onChapter = (event: Event) => {
-      if (g.mode !== 'tour') return;
-      const id = (event as CustomEvent<string>).detail;
-      if (!CHAPTERS.some(c => c.id === id)) return;
-      seek(id);
-      const L = live.current;
-      L.look.yaw = L.look.pitch = L.look.vYaw = L.look.vPitch = 0;
-      L.sync = 1;
-      event.preventDefault();
-    };
-    addEventListener('journey:chapter', onChapter);
     hook.ready = true;
-    return () => { removeEventListener('journey:chapter', onChapter); hook.ready = false; world.current = null; game.current = null; hook.game = null; g.dispose(); w.dispose(); };
+    return () => { hook.ready = false; world.current = null; game.current = null; hook.game = null; g.dispose(); w.dispose(); };
   }, [assets, tier, hook, gl, live]);
 
   useFrame((state) => {
@@ -163,10 +132,8 @@ function Scene({ assets, tier, hook, live, overlay }: {
     const dt = Math.min(0.1, (now - last.current) / 1000);
     last.current = now;
     const L = live.current;
-    // Follow native document scrolling without blocking input on a render.
     const g = game.current;
     const exploring = !!g && g.mode !== 'tour';
-    if (!exploring) L.x = (Math.max(0, scrollY) / scrollUnit()) * 100;
     if (L.horn && !hook.hornReady) { hook.hornReady = w.addStage2(L.horn.horn, L.horn.outer); }
 
     // Recordings can still scrub the individual ink plates.
@@ -176,43 +143,19 @@ function Scene({ assets, tier, hook, live, overlay }: {
       w.plates.set(pl(0), pl(1), pl(2), pl(3));
     } else if (w.plates.w < 1) w.plates.set(1, 1, 1, 1);
 
-    let gap = 0;
-    // never let a bad value (a hot reload keeping older state, a NaN from anywhere) wedge the loop: start again
-    // from wherever the camera is
-    if (!Number.isFinite(L.sCam)) L.sCam = Number.isFinite(w.progress) ? w.jc.arcAt(w.progress) : 0;
-    if (!Number.isFinite(L.vel)) L.vel = 0;
-    if (!L.pinned && !exploring) {
-      const sTo = L.tl ? L.tl.s(L.x) : w.jc.arcAt(L.target);
-      if (reducedMotion.current) { L.sCam = sTo; L.vel = 0; }
-      else followFlight(L, sTo, dt, w.jc.LEN);
-      w.progress = w.jc.pAt(L.sCam);
-      L.target = w.jc.pAt(sTo);
-      gap = Math.abs(sTo - L.sCam);
-    }
-    // while the camera is still far from where the scroll put it, the overlay steps back, so a card never sits
-    // over the wrong place; it fades out quickly and returns once the scene has arrived
-    const syncTo = 1 - Math.min(1, Math.max(0, (gap - 900) / 1500));
-    L.sync += (syncTo - L.sync) * (1 - Math.exp(-dt * (syncTo < L.sync ? 14 : 9)));
-    if (Math.abs(L.sync - syncTo) < 0.002) L.sync = syncTo;
-    const blocked = L.sync < 0.45;
-    if (blocked !== document.documentElement.hasAttribute('data-jcatchup')) {
-      document.documentElement.toggleAttribute('data-jcatchup', blocked);
-      dispatchEvent(new Event('journey:visibility'));
-    }
-    const sv = L.sync.toFixed(3);
-    if (sv !== lastSync.current) { lastSync.current = sv; document.documentElement.style.setProperty('--jsync', sv); }
+    const at = tour.at(now);
+    if (!L.pinned && !exploring) w.progress = w.jc.pAt(trailAt(CHAPTERS, at.pos));
 
-    // looking around: a drag turns the view (with a little momentum after release); scrolling eases it back toward
-    // the trail, quicker the faster you scroll, so moving on always brings your eyes back to the way ahead
+    // looking around: a drag turns the view (with a little momentum after release); moving on eases it back toward
+    // the trail, quicker the faster you go, so a flight always brings your eyes back to the way ahead
     const lk = L.look;
-    const scrollSpeed = Math.abs(L.x - lk.lastX) / Math.max(1e-3, dt); // vh per second
-    lk.lastX = L.x;
+    const speed = Math.abs(at.vel); // stops per second
     if (!lk.dragging) {
       lk.yaw += lk.vYaw * dt; lk.pitch += lk.vPitch * dt;
       const fr = Math.exp(-dt * 3.5);
       lk.vYaw *= fr; lk.vPitch *= fr;
-      if (scrollSpeed > 1.5) {
-        const back = 1 - Math.exp(-dt * Math.min(2.6, scrollSpeed * 0.045));
+      if (speed > 0.02) {
+        const back = 1 - Math.exp(-dt * Math.min(5, speed * 6));
         lk.yaw *= 1 - back; lk.pitch *= 1 - back; lk.vYaw *= 1 - back; lk.vPitch *= 1 - back;
       }
     }
@@ -221,7 +164,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
 
     // alive while you read: a slow breathing sway that fades in once the camera has settled, and a slight
     // look-around toward the pointer (which fades while you have dragged the view elsewhere)
-    const settled = Math.exp(-Math.abs(L.vel) / 2.5);
+    const settled = Math.exp(-speed * 40);
     w.idle += (settled - w.idle) * (1 - Math.exp(-dt * 0.8));
     const tt = (now - t0.current) / 1000;
     const breathe = hook.manual || fixedTime.current != null ? 0 : w.idle;
@@ -232,16 +175,30 @@ function Scene({ assets, tier, hook, live, overlay }: {
     w.lookYaw += (yawTo - w.lookYaw) * ease;
     w.lookPitch += (pitchTo - w.lookPitch) * ease;
     w.winter += (L.winter - w.winter) * (1 - Math.exp(-dt * 1.1));
-    // the overlay marks when a card is being read (html[data-jread]); the print softens behind it
+    // the overlay marks when a sheet is open (html[data-jread]); the print softens behind it
     const reading = exploring ? 0 : document.documentElement.dataset.jread === '1' ? 1 : 0;
     w.blur += (reading - w.blur) * (1 - Math.exp(-dt * 6));
 
     const c = state.gl.domElement;
     const time = fixedTime.current ?? (now - t0.current) / 1000;
+    // the big word rises from behind the ridge when its stop comes up, and is gone at once when you leave
+    if (wordSeen.current !== word.version && word.canvas) { wordSeen.current = word.version; w.setWord(word.canvas); }
+    {
+      const age = (now - word.at) / 1000;
+      const seen = exploring ? 0 : word.on ? Math.min(1, age / 0.25) : 0;
+      w.wordInk = word.on || exploring ? seen : Math.max(0, w.wordInk - dt / 0.14);
+      if (word.on) w.wordDrop = reducedMotion.current ? 0 : word.rise * Math.pow(1 - Math.min(1, age / 0.9), 4);
+    }
     const gf = g ? g.update(dt, time, () => w.jc.at(w.progress, time, c.width / c.height)) : null;
     const opacity = gf && gf.opacity < 1 ? gf.opacity.toFixed(3) : '';
     if (c.style.opacity !== opacity) c.style.opacity = opacity;
     w.render(state.gl, c.width, c.height, state.viewport.dpr, time, gf);
+
+    // the route up the Matterhorn is drawn by the page, so keep it on the mountain while the view sways
+    if (routeMarks.draw && !exploring) {
+      bearings.current ??= w.bearings(CHAPTERS.find(ch => ch.id === 'hut')!.at, ROUTE);
+      routeMarks.draw(bearings.current.map(d => w.pinned(d)));
+    }
 
     // Reveal only after the renderer has drawn an actual landscape.
     if (!document.documentElement.hasAttribute('data-jready')) document.documentElement.setAttribute('data-jready', '');
@@ -277,8 +234,8 @@ export default function Stage() {
     setProgress() {}, setS() {}, setVariant() {}, setTime() {}, setIntro() {}, map: () => 0, frame: async () => {}, info: () => null,
     game: null,
   }));
-  const live = useRef<Live>({ target: 0, horn: null, pinned: false, x: 0, tl: null, sCam: 0, vel: 0, mx: 0, my: 0, winter: 0, sync: 1,
-    look: { yaw: 0, pitch: 0, vYaw: 0, vPitch: 0, dragging: false, lastX: 0 } });
+  const live = useRef<Live>({ horn: null, pinned: false, mx: 0, my: 0, winter: 0,
+    look: { yaw: 0, pitch: 0, vYaw: 0, vPitch: 0, dragging: false } });
   const overlay = useRef<Overlay>({ alt: null });
 
   useEffect(() => {
@@ -305,8 +262,6 @@ export default function Stage() {
   }, [tier, hook]);
 
   useEffect(() => () => {
-    document.documentElement.style.removeProperty('--jsync');
-    document.documentElement.removeAttribute('data-jcatchup');
     document.documentElement.removeAttribute('data-jready');
   }, []);
 
@@ -320,13 +275,13 @@ export default function Stage() {
       live.current.mx = (e.clientX / innerWidth) * 2 - 1;
       live.current.my = (e.clientY / innerHeight) * 2 - 1;
     };
-    // drag to look: anywhere on the scene (not on a card, link, button or field). A mouse drags right away; a
-    // finger only once it moves sideways, so vertical swipes still scroll.
+    // drag to look: anywhere on the scene (not on text, a link, button or field). A mouse drags right away; a
+    // finger only once it moves sideways, so vertical swipes still move between stops.
     const lk = live.current.look;
     const root = document.documentElement;
     let drag: { id: number; x: number; y: number; t: number; touch: boolean; live: boolean } | null = null;
     const blocked = (t: EventTarget | null) =>
-      t instanceof Element && !!t.closest('a, button, input, textarea, select, label, article, [data-nodrag]');
+      t instanceof Element && !!t.closest('a, button, input, textarea, select, label, dialog, [data-nodrag]');
     const onDown = (e: PointerEvent) => {
       if (root.dataset.jmode || e.button !== 0 || blocked(e.target)) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), touch: e.pointerType === 'touch', live: e.pointerType !== 'touch' };

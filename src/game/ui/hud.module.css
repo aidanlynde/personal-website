@@ -307,7 +307,7 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(21, 23, 27, 0.35) transparent;
 }
-/* the tour's card styles (overlay.module.css) expect the overlay's variables and type around them */
+/* the card styles (journey/cards.module.css) expect these variables and type around them */
 .cardHost {
   --ink: #15171b;
   --paper: #e3e0d6;

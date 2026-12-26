@@ -7,48 +7,79 @@ import { Terrain } from '../src/journey/terrain';
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { CHAPTERS } from '../src/journey/chapters';
-import { buildTimeline, followFlight, layout, MARKS } from '../src/journey/progress';
+import { altitudeAt, launch, MARKS, sample, Tour, trailAt, WheelSteps } from '../src/journey/progress';
 
-const camera = { LEN: MARKS.end, pAt: (s: number) => s / MARKS.end };
-test('the opening wheel sequence lands inside About and Travel', () => {
-  const { starts, gaps, max } = layout(CHAPTERS);
-  for (const [id, vh] of [['about', 255], ['travel', 680]] as const) {
-    const i = CHAPTERS.findIndex(c => c.id === id);
-    assert.ok(vh >= starts[i] && vh < starts[i] + CHAPTERS[i].read);
-  }
-  const town = CHAPTERS.findIndex(c => c.id === 'zermatt');
-  assert.ok(gaps[town] >= 300 && gaps[town] <= 345);
-  assert.ok(gaps.every((gap,i) => i === town || gap <= 200) && max < 4000);
+const LAST = CHAPTERS.length - 1;
+test('stops climb the trail in order and meet the real heights', () => {
+  CHAPTERS.forEach((c, i) => assert.ok(!i || c.at > CHAPTERS[i - 1].at, c.id));
+  assert.equal(CHAPTERS[LAST].at, MARKS.end);
+  assert.ok(Math.abs(altitudeAt(MARKS.end) - 4478) < 3);
+  for (let i = 0; i <= LAST; i++) assert.equal(trailAt(CHAPTERS, i), CHAPTERS[i].at);
+  assert.equal(new Set(CHAPTERS.map(c => c.slug)).size, CHAPTERS.length);
 });
 
-test('Tour advances monotonically and reduced motion holds each reading composition', () => {
-  for (const reduced of [false, true]) {
-    const tl = buildTimeline(CHAPTERS, camera, reduced);
-    for (let x = 1; x <= tl.max; x++) assert.ok(tl.s(x) >= tl.s(x - 1) - 1e-7);
-    assert.ok(Math.abs(tl.p(tl.max) - 1) < 1e-6);
-    if (reduced) CHAPTERS.forEach((c, i) => {
-      assert.equal(tl.s(tl.starts[i]), c.at);
-      assert.equal(tl.s(tl.starts[i] + c.read), c.at);
-    });
-    console.log('Tour pins in vh', tl.starts.join(', '), 'max', tl.max);
-  }
-});
-
-test('a flick down to town and immediate reversal track equally at 30, 60 and 120 Hz', () => {
-  const run = (fps: number) => {
-    const state = { sCam: MARKS.findeln, vel: 0 };
-    const samples: number[] = [];
-    for (const target of [MARKS.town0, MARKS.findeln, MARKS.town0, MARKS.town0]) {
-      for (let i=0; i<fps/2; i++) {
-        followFlight(state, target, 1/fps, MARKS.end);
-        assert.ok(state.sCam >= MARKS.findeln && state.sCam <= MARKS.town0);
-      }
-      samples.push(state.sCam);
+test('a flight arrives, never overshoots and keeps its speed when re-aimed', () => {
+  for (const to of [1, 2, 5, LAST]) {
+    const f = launch(0, 0, to, 0);
+    let last = 0;
+    for (let t = 0; t <= 2300; t += 4) {
+      const { pos } = sample(f, t);
+      assert.ok(pos >= last - 1e-9 && pos <= to + 1e-9, 'to '+to+' at '+t);
+      last = pos;
     }
-    return samples;
+    assert.equal(last, to);
+  }
+  for (const [at, to] of [[200, 2], [500, 2], [300, 0], [900, 2]]) {
+    const tour = new Tour(LAST);
+    tour.fly(1, 0);
+    const before = tour.at(at);
+    tour.fly(to, at);
+    const after = tour.at(at);
+    assert.ok(Math.abs(after.pos - before.pos) < 1e-9);
+    if (before.vel > .8 || to < before.pos) assert.ok(Math.abs(after.vel - before.vel) < 1e-6, 'speed at '+at);
+    assert.equal(tour.at(at + 3000).pos, to);
+  }
+});
+
+test('steps stop at both ends and queue one at most', () => {
+  const tour = new Tour(LAST);
+  assert.equal(tour.step(-1, 0), false);
+  for (let i = 0; i < 6; i++) tour.step(1, 10);
+  assert.equal(tour.target, 2);
+  tour.jump(LAST);
+  assert.equal(tour.step(1, 0), false);
+  tour.reduced = true;
+  tour.step(-1, 0);
+  assert.equal(tour.flight, null);
+  assert.equal(tour.at(0).pos, LAST - 1);
+});
+
+test('one gesture is one step, whatever made it', () => {
+  /** feeds [time, px] events and returns the net steps */
+  const run = (events: number[][]) => {
+    const wheel = new WheelSteps(), tour = new Tour(LAST);
+    tour.jump(3);
+    for (const [t, px] of events) {
+      if (tour.flight && tour.at(t).done) tour.jump(tour.target);
+      const dir = wheel.feed(px, t, !!tour.flight);
+      if (dir) tour.step(dir, t);
+    }
+    return tour.target - 3;
   };
-  const ref = run(120);
-  for (const fps of [30,60]) run(fps).forEach((s,i) => assert.ok(Math.abs(s-ref[i]) < .001));
+  const flick = (t0: number, peak: number, dir = 1, tail = .93, every = 16) =>
+    Array.from({ length: 60 }, (_, i) => [t0 + i * every, dir * peak * tail ** i]).filter(([, px]) => Math.abs(px) >= 1);
+  assert.equal(run([[0, 100]]), 1, 'a notch');
+  assert.equal(run([[0, 120], [250, 120]]), 2, 'two notches');
+  assert.equal(run(flick(0, 90)), 1, 'a flick');
+  assert.equal(run(flick(0, 180, 1, .97, 40)), 1, 'a long, hard flick');
+  assert.equal(run([...flick(0, 90), ...flick(450, 90)]), 2, 'two flicks');
+  assert.equal(run([...flick(0, 90).slice(0, 20), ...flick(340, 90, -1)]), 0, 'there and back');
+  assert.equal(run([[0, 4], [16, 5], [32, 6]]), 0, 'a brush of the fingers');
+  const turning = run(Array.from({ length: 30 }, (_, i) => [i * 100, 100]));
+  assert.ok(turning >= 2 && turning <= 4, 'a wheel kept turning walks on: '+turning);
+  const wheel = new WheelSteps();
+  wheel.swallow(80, 0);
+  assert.equal(wheel.feed(70, 16, false), 0, 'momentum left over from a scrolled text');
 });
 
 test('real Tour stays continuous at the outlet, over Zermatt and through the summit pan', async () => {
@@ -70,22 +101,20 @@ test('real Tour stays continuous at the outlet, over Zermatt and through the sum
     const point = osm.pois.find(p => p.name === name)!;
     cam[key] = [point.x,terrain.groundAt(point.x,point.z)+height,point.z];
   }
-  const tl = buildTimeline(CHAPTERS,cam);
+  // Sample every metre and a half of trail. Bound movement per metre walked, independently of the speed of a flight.
+  const step = 1.5, worst = { speed: 0, turn: 0 };
   let prev = cam.at(0,0,1.6);
-  // Sample every quarter vh. Bound movement per scroll unit, independently of device speed.
-  for (let x=.25; x<=tl.max; x+=.25) {
-    const view = cam.at(tl.p(x),0,1.6);
-    const speed = 4*V.len(V.sub(view.pos,prev.pos));
-    const turn = 4*V.len(V.sub(view.dir,prev.dir))*180/Math.PI;
-    if (view.s < MARKS.shore) {
-      assert.ok(turn < .2, 'opening pan at '+view.s);
-      assert.ok(view.dir[0] <= prev.dir[0]+.00001, 'shoreline reversal at '+view.s);
-    }
-    const approach = view.s > 7100 && view.s < MARKS.town0;
-    assert.ok(speed < (view.s < 550 ? 2 : approach ? 13 : 15), 'displacement at '+view.s);
-    assert.ok(turn < (approach ? .55 : view.s > 21500 ? 1.8 : .85), 'pan at '+view.s);
+  for (let s=step; s<=MARKS.end; s+=step) {
+    const view = cam.at(cam.pAt(s),0,1.6);
+    const speed = V.len(V.sub(view.pos,prev.pos))/step;
+    const turn = V.len(V.sub(view.dir,prev.dir))*180/Math.PI/step;
+    if (view.s < MARKS.shore) assert.ok(view.dir[0] <= prev.dir[0]+.00001, 'shoreline reversal at '+view.s);
+    worst.speed = Math.max(worst.speed, speed); worst.turn = Math.max(worst.turn, turn);
+    assert.ok(speed < 6, 'displacement at '+view.s+': '+speed);
+    assert.ok(turn < .45, 'pan at '+view.s+': '+turn);
     prev = view;
   }
+  console.log('per metre of trail', worst);
 });
 
 test('a fast summit turn stays continuous past 60 degrees and across the yaw seam', () => {

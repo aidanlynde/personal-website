@@ -1,4 +1,4 @@
-// Tour regression shots for the HUD work: scrolls /journey to each chapter, screenshots it, and dumps the overlay's
+// Tour regression shots: goes to each stop on /journey, screenshots it, and dumps the overlay's
 // DOM so a card refactor can be checked for identical output.
 //   node journey-tools/hud-tour.mjs [--out journey-shots/hud/tour] [--season winter] [--phone]
 import { chromium } from 'playwright';
@@ -30,20 +30,17 @@ const ids = await pg.evaluate(() => [...document.querySelectorAll('[data-chapter
 const only = arg('only');
 for (const [i, id] of ids.entries()) {
   if (only && !only.split(',').includes(id)) continue;
-  await pg.evaluate((id) => {
-    const s = document.querySelector(`[data-chapter="${id}"]`);
-    dispatchEvent(new CustomEvent('journey:scrollTo', { detail: s.offsetTop + innerHeight * 0.3 }));
-  }, id);
+  await pg.locator('nav[aria-label="Stops along the trail"] a').nth(i).click();
   await pg.waitForTimeout(6000);
   await pg.screenshot({ path: `${out}/${String(i).padStart(2, '0')}-${id}.jpg`, quality: 72 });
 }
 // the overlay's markup, without the live bits (clock, hud label text, tone, shown state)
 const dom = await pg.evaluate(() => {
-  const el = document.querySelector('main[data-journey] > div[class*="overlay"]');
+  const el = document.querySelector('main[data-journey] > div[data-tour-only]');
   const c = el.cloneNode(true);
   c.querySelectorAll('[data-tone]').forEach((e) => e.removeAttribute('data-tone'));
   c.querySelectorAll('[data-tone-next]').forEach((e) => e.removeAttribute('data-tone-next'));
-  c.querySelectorAll('[data-shown]').forEach((e) => e.removeAttribute('data-shown'));
+  c.querySelectorAll('[data-on]').forEach((e) => { e.removeAttribute('data-on'); e.removeAttribute('inert'); });
   return c.outerHTML.replace(/\d\d:\d\d:\d\d/g, 'HH:MM:SS').replace(/scaleY\([^)]*\)/g, 'scaleY()');
 });
 fs.writeFileSync(`${out}/overlay.html`, dom.replace(/></g, '>\n<'));

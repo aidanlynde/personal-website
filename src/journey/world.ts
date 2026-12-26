@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Assets, TileData, TileName, Vec3 } from './data';
 import { followHeading, JourneyCamera, V } from './camera';
 import { Terrain, sm, type PlayHeights } from './terrain';
-import { INKS, VARIANTS, type VariantKey } from './palette';
+import { INKS, VARIANTS, WORD_INK, type VariantKey } from './palette';
 import * as S from './shaders';
 import { hutBuildings, rerouteThroughTown, townBuildings, type Building } from './town';
 import { Life, type Places } from './life';
@@ -109,9 +109,13 @@ export class World {
   winter = 0;
   /** 0 while travelling .. 1 when the camera has settled; drives the breathing sway */
   idle = 0;
-  /** small look-around offsets (radians), added to the journey camera */
-  /** 0..1: the image softens behind a card being read */
+  /** 0..1: the image softens behind an open sheet */
   blur = 0;
+  /** the word's ink (0..1) and how far below its place it sits (fraction of the view's height) */
+  wordInk = 0; wordDrop = 0;
+  private word: THREE.CanvasTexture | null = null;
+  private pin = new THREE.Vector3();
+  /** small look-around offsets (radians), added to the journey camera */
   lookYaw = 0;
   lookPitch = 0;
   life: Life;
@@ -254,8 +258,8 @@ export class World {
       this.clipMats.push(this.movers.mat); this.disposables.push(this.movers);
     } else this.addBuildings(townBuildings(route, this.terrain, tier));
     {
-      // where the camera is while each card is up on the way down to Zermatt and up toward the hut
-      const holds = CHAPTERS.filter((c) => c.card && c.at > 200 && c.at < this.jc.LEN - 3000).map((c) => c.at + c.walk * 0.5);
+      // where the camera stops on the way down to Zermatt and up toward the hut
+      const holds = CHAPTERS.filter((c) => c.at > 200 && c.at < this.jc.LEN - 3000).map((c) => c.at);
       const views = holds.map((sh) => { const c = this.jc.at(this.jc.pAt(sh), 0, 1.6); return { pos: c.pos, dir: c.dir }; });
       let places: Places | undefined;
       if (osm) {
@@ -280,7 +284,7 @@ export class World {
       uDrift: { value: 1 }, uPx: { value: 1 }, uTwoInk: { value: 0 }, uPlates: { value: this.plates },
       uPaper: { value: ink(INKS.paper) }, uInkY: { value: ink(INKS.light) },
       uInkO: { value: ink(INKS.mid) }, uInkB: { value: ink(INKS.blue) }, uInkK: { value: ink(INKS.black) },
-      uBlur: { value: 0 },
+      uBlur: { value: 0 }, tWord: { value: null }, uWord: { value: new THREE.Vector2(0, 0) }, uInkWord: { value: ink(WORD_INK) },
       uReg: { value: [new THREE.Vector2(0.9, -0.4), new THREE.Vector2(-0.7, 0.6), new THREE.Vector2(0.35, 0.55), new THREE.Vector2(0, 0)] },
     }, { depthTest: false, depthWrite: false });
     const pq = new THREE.Mesh(quad, this.printMat);
@@ -590,6 +594,29 @@ export class World {
     }
   }
 
+  /** The big word, drawn on a transparent canvas the shape of the view. */
+  setWord(canvas: HTMLCanvasElement) {
+    this.word?.dispose();
+    this.word = new THREE.CanvasTexture(canvas);
+    this.word.generateMipmaps = false;
+    this.word.minFilter = THREE.LinearFilter;
+  }
+
+  /** Directions out of a stop's framing (x, y in 0..1 of a 16:9 view, from the top left), for pinning labels to the
+   *  mountain: pinned() turns them into places in whatever the camera shows now. */
+  bearings(s: number, points: readonly (readonly [number, number])[]): Vec3[] {
+    const st = this.jc.at(this.jc.pAt(s), 0, 16 / 9), f = st.frustum;
+    return points.map(([x, y]) => {
+      const a = (f.l + (f.r - f.l) * x) / f.near, b = (f.t + (f.b - f.t) * y) / f.near;
+      return V.add(st.dir, V.add(V.mul(st.right, a), V.mul(st.up, b)));
+    });
+  }
+  /** where a bearing falls in the current view, 0..1 from the top left */
+  pinned(d: Vec3): [number, number] {
+    const q = this.pin.set(d[0], d[1], d[2]).add(this.cam.position).project(this.cam);
+    return [(q.x + 1) / 2, (1 - q.y) / 2];
+  }
+
   private targets(w: number, h: number) {
     if (this.rt && this.rt.width === w && this.rt.height === h) return;
     this.rt?.dispose(); this.reflRt?.dispose();
@@ -726,6 +753,8 @@ export class World {
     pm.uRes.value.set(w, h); pm.uTime.value = time; pm.uPx.value = dpr;
     pm.uDrift.value = this.reduceMotion ? 0 : 1 + 0.35 * Math.sin(time * 0.21);
     pm.uBlur.value = this.blur * 5;
+    pm.uWord.value.set(this.word ? this.wordInk : 0, this.wordDrop);
+    pm.tWord.value = this.word;
     gl.setRenderTarget(null); gl.render(this.printScene, this.ortho);
     // 4. snowfall, straight onto the print
     if (wn > 0.01) {
@@ -743,7 +772,7 @@ export class World {
   }
 
   dispose() {
-    this.rt?.dispose(); this.reflRt?.dispose();
+    this.rt?.dispose(); this.reflRt?.dispose(); this.word?.dispose();
     this.skiTracks.texture.dispose();
     for (const d of this.disposables) d.dispose();
     for (const k of this.seat?.buckets.values() ?? []) {

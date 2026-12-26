@@ -1,0 +1,283 @@
+/* The tour over the /journey canvas. The picture is the top of the page and the paper is the bottom; --foot is the
+   paper's height, shared with the canvas (journey.module.css sets it). No boxes: text sits on the paper, and only
+   the word, the photographs and the route up the mountain are allowed on the picture. */
+.tour {
+  --red: #c93d17; /* the word's ink a little deeper, so it reads at text size on the paper */
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  color: var(--ink);
+  font: 400 17px/1.5 var(--font-sign);
+  pointer-events: none;
+}
+/* The site's global stylesheet colours and spaces these; here they are plain text. :where keeps the reset weaker than
+   any class, so what opens inside the tour keeps its own styles. */
+:where(.tour) :is(p, h1, h2, ul, ol, li) { margin: 0; padding: 0; color: inherit; list-style: none; }
+:where(.tour) button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+:where(.tour) a { color: inherit; }
+.tour :is(a, button, input):focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+.quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The first frame is in the HTML, so the lake is there before WebGL is. */
+.opening {
+  position: absolute;
+  inset: 0 0 var(--foot);
+  z-index: -1;
+  transition: opacity .45s ease;
+}
+.opening img { width: 100%; height: 100%; object-fit: cover; }
+:global(html[data-jready]) .opening { opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s .45s; }
+
+.scene { position: absolute; inset: 0 0 var(--foot); }
+.tour .season {
+  position: absolute;
+  z-index: 3;
+  right: max(14px, env(safe-area-inset-right));
+  top: max(14px, env(safe-area-inset-top));
+  width: 48px;
+  height: 48px;
+  pointer-events: auto;
+}
+.season canvas { display: block; width: 48px; height: 48px; image-rendering: pixelated; }
+
+/* ------------------------------------------------------------------ one stop */
+.stop {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .12s, visibility 0s .12s;
+}
+.stop[data-on='true'] { opacity: 1; visibility: visible; transition: opacity .4s; }
+.stop > * { pointer-events: auto; }
+
+/* the heading; once the terrain is up the print pass draws it behind the ridge instead */
+.stop .word {
+  position: absolute;
+  top: 4%;
+  left: 2.4%;
+  font: 900 19vw/.84 var(--font-word);
+  letter-spacing: 0;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #e3572e;
+  pointer-events: none;
+  user-select: none;
+}
+.word span { display: block; }
+:global(html[data-jready]) .word { opacity: 0; }
+
+.foot {
+  position: absolute;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  height: var(--foot);
+  padding: 12px 4vw max(8px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: 0 5vw;
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  scrollbar-width: thin;
+  scrollbar-color: #15171b55 transparent;
+  background: var(--paper);
+  cursor: auto;
+}
+.foot[data-kind='lists'] { grid-template-columns: 5fr 7fr; }
+.foot[data-kind='places'] { grid-template-columns: 7fr 5fr; }
+.foot[data-kind='tools'] { grid-template-columns: repeat(3, 1fr) 1.3fr; gap: 0 3vw; }
+.lead {
+  font-size: clamp(20px, 1.8vw, 28px);
+  font-weight: 500;
+  line-height: 1.22;
+  letter-spacing: -.01em;
+  text-wrap: pretty;
+}
+.text { animation: read .3s; }
+@keyframes read { from { opacity: 0; } }
+.links { display: flex; flex-wrap: wrap; align-items: center; column-gap: 22px; }
+.tour .links > * { min-height: 44px; display: inline-flex; align-items: center; }
+.tour .links > *, .foot u {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .22em;
+}
+.tour .links > :hover, .foot[data-kind='tools'] > :is(a, button):hover :is(strong, u) { color: var(--red); }
+.tour .links > .cta {
+  padding: 0 22px;
+  min-height: 50px;
+  background: var(--red);
+  color: #fff;
+  text-decoration: none;
+}
+.tour .links > .cta:hover { background: var(--ink); color: #fff; }
+
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.foot[data-kind='places'] .pick { grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 0 14px; }
+.pick button { min-height: 54px; }
+.pick strong { display: block; font-size: clamp(19px, 1.7vw, 26px); font-weight: 500; line-height: 1.1; letter-spacing: -.01em; }
+.pick span { font-size: 15px; }
+.pick :is([aria-pressed='true'], button:hover) strong { color: var(--red); }
+
+.foot[data-kind='tools'] > :is(a, button) { align-self: start; padding-bottom: 8px; text-decoration: none; }
+.foot[data-kind='tools'] :is(strong, span, u) { display: block; }
+.foot[data-kind='tools'] :is(span, u) { margin-top: 4px; }
+
+.prices { display: none; }
+.news form { display: flex; flex-wrap: wrap; margin-top: 10px; max-width: 560px; }
+.news form > label, .news :global(.nl-hp) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.news input[type='email'] {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 1.5px solid var(--ink);
+  border-right: 0;
+  border-radius: 0;
+  background: #fbfaf5;
+  color: var(--ink);
+  font: inherit;
+}
+.news form button { height: 50px; padding: 0 22px; background: var(--red); color: #fff; font-weight: 600; }
+.news form p { flex-basis: 100%; padding-top: 6px; }
+
+/* ------------------------------------------------------------------ on the picture */
+.stop > .photo, .stop > .clips {
+  position: absolute;
+  right: 4vw;
+  bottom: calc(var(--foot) + var(--profile) - 14px);
+  height: min(56%, 440px, 100% - var(--foot) - var(--profile) - 60px);
+}
+.stop > .photo { aspect-ratio: 4 / 5; object-fit: cover; }
+.photo img { object-fit: cover; }
+.clips { display: flex; gap: 14px; }
+.clips button { position: relative; height: 100%; aspect-ratio: 9 / 16; background: #2a4c6e; }
+.clips video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tour .clips button > span {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  display: flex;
+  gap: 10px;
+  padding: 4px 12px 0 0;
+  background: var(--paper);
+  font: 400 16px/1.3 var(--font-sign);
+  letter-spacing: 0;
+  text-transform: none;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.stop > .route { position: absolute; inset: 0 0 var(--foot); overflow: hidden; pointer-events: none; }
+/* nothing to stand on until the mountain is drawn */
+.route:has(path:not([d])) { visibility: hidden; }
+.route svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.route path { fill: none; stroke: #e3572e; stroke-width: 3; stroke-dasharray: 9 6; }
+.camp { position: absolute; left: 0; top: 0; width: calc((100svh - var(--foot)) * .35); border-top: 1.5px solid var(--red); }
+/* the lowest camp has the widest part of the mountain to clear */
+.route svg + .camp { width: calc((100svh - var(--foot)) * .43); }
+.camp::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: -8px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--red);
+}
+.camp p { position: absolute; left: calc(100% + 10px); top: -15px; width: max-content; }
+.camp strong { display: block; font-size: clamp(19px, 1.7vw, 26px); font-weight: 500; line-height: 1.1; letter-spacing: -.01em; }
+
+/* ------------------------------------------------------------------ the elevation profile */
+.profile {
+  --labels: 48;
+  position: absolute;
+  inset: auto 0 var(--foot);
+  height: var(--profile);
+  pointer-events: none;
+}
+.profile svg { position: absolute; inset: 0; overflow: visible; }
+.land { fill: var(--paper); }
+.ridge { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.walked { fill: none; stroke: var(--red); stroke-width: 4; stroke-linejoin: round; }
+.profile circle { fill: var(--ink); }
+.profile li { position: absolute; bottom: 0; transform: translateX(-50%); }
+.profile li a {
+  display: flex;
+  align-items: flex-end;
+  height: 84px;
+  padding: 0 8px 10px;
+  font-size: 16px;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-decoration: none;
+  pointer-events: auto;
+}
+.profile a:hover span { text-decoration: underline; text-underline-offset: .25em; }
+.profile [aria-current] { color: var(--red); font-weight: 600; }
+.profile .next { display: none; }
+.here { position: absolute; left: 0; top: 0; }
+.here::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  width: 11px;
+  height: 11px;
+  border: 2.5px solid var(--paper);
+  border-radius: 50%;
+  background: var(--red);
+}
+.here span {
+  position: absolute;
+  bottom: 13px;
+  padding: 0 5px;
+  background: var(--paper);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ phones and narrow windows */
+@media (max-width: 760px), (max-width: 1000px) and (orientation: portrait) {
+  .tour { font-size: 16px; line-height: 1.4; }
+  .foot, .foot[data-kind='lists'], .foot[data-kind='places'] { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 4px 16px max(10px, env(safe-area-inset-bottom)); }
+  .foot[data-kind='tools'] { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .foot[data-kind='tools'] > :is(a, button) { display: grid; grid-template-columns: 1fr auto; align-items: center; min-height: 48px; padding: 0; }
+  .foot[data-kind='tools'] span { grid-row: 2; margin: 0; }
+  .lead { font-size: 19px; }
+  .pick, .foot[data-kind='places'] .pick { grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 0 8px; }
+  .pick button { min-height: 44px; }
+  .pick strong { font-size: 17px; }
+  .pick span { font-size: 13px; }
+  .foot[data-kind='lists'] .pick { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0 20px; }
+  .foot[data-kind='lists'] .pick span { display: none; }
+  .stop > .photo, .stop > .clips { right: 16px; bottom: calc(var(--foot) + var(--profile) - 4px); height: 27%; }
+  .stop > .route { display: none; }
+  .prices { display: block; padding-top: 6px; }
+  .tour .season { inset: auto auto calc(var(--profile) + 6px) 16px; }
+  .profile { --labels: 40; }
+  .profile li a { width: 40px; height: 100px; padding: 0; }
+  .profile li span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .profile li:has([aria-current]) { position: static; transform: none; }
+  .profile li [aria-current] { position: absolute; left: 16px; bottom: 0; width: auto; height: 36px; align-items: center; }
+  .profile li [aria-current] span { position: static; width: auto; height: auto; clip-path: none; }
+  .profile .next { display: flex; align-items: center; position: absolute; right: 16px; bottom: 0; height: 36px; font-weight: 600; pointer-events: auto; }
+}
+/* not wide enough for the camps' labels beside the mountain */
+@media (max-aspect-ratio: 5/4) {
+  .stop > .route { display: none; }
+  .prices { display: block; padding-top: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour * { transition-duration: .01s !important; animation-duration: .01s !important; }
+}

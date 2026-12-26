@@ -3,7 +3,6 @@
 import { useEffect, useRef } from 'react';
 import type { Season } from './Overlay';
 import { INKS } from './palette';
-import styles from './overlay.module.css';
 
 const grid = 40;
 const cold = ['#243f45', '#466580', '#718fa3', '#9eb7c2', '#d0dedc', '#f3f3e9'];
@@ -122,5 +121,5 @@ export default function SeasonFace({ season }: { season: Season }) {
       document.removeEventListener('visibilitychange', update);
     };
   }, [season]);
-  return <canvas className={styles.face} ref={ref} width={grid} height={grid} aria-hidden />;
+  return <canvas ref={ref} width={grid} height={grid} aria-hidden />;
 }

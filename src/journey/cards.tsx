@@ -1,5 +1,6 @@
 'use client';
-// Shared with Explore, which supplies its own entrance animation via CardBuild.
+// The cards the game opens at its checkpoints (Explore supplies the entrance animation via CardBuild). The tour sets
+// the same content on the page instead (stops.tsx) and shares only the video clip.
 import dynamic from 'next/dynamic';
 import PixelMorph, { PixelGlyph, type LifeIcon } from '@/app/components/landing/PixelMorph';
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -8,7 +9,7 @@ import NewsletterForm from '@/app/components/landing/NewsletterForm';
 import { CALENDLY_URL, PACKAGES, PROCESS, FAQS } from '@/app/routes/consulting/offers';
 import Image from 'next/image';
 import PalletoCover from '@/app/components/PalletoCover';
-import styles from './overlay.module.css';
+import styles from './cards.module.css';
 
 const TravelMap = dynamic(() => import('./TravelMap'), {
   ssr: false,
@@ -139,30 +140,10 @@ export function AboutCard() {
   );
 }
 
-function useNearbyCard() {
-  const card = useRef<HTMLElement>(null);
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const el = card.current!;
-    if (!el.closest('[data-chapter]') || !window.IntersectionObserver) {
-      setNear(true);
-      return;
-    }
-    // Load media on approach, then preserve state when scrolling away.
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) { setNear(true); observer.disconnect(); }
-    }, { rootMargin: `${innerHeight * 2}px 0px` });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return { card, near };
-}
-
 export function TravelCard() {
-  const { card, near } = useNearbyCard();
   return (
-    <article ref={card} aria-label="Travel" className={`${styles.card} ${styles.travel}`}>
-      {near ? <TravelMap /> : <div className={styles.mapLoading} />}
+    <article aria-label="Travel" className={`${styles.card} ${styles.travel}`}>
+      <TravelMap />
     </article>
   );
 }
@@ -338,7 +319,7 @@ export function ProjectsCard() {
   );
 }
 
-function PreviewClip({ file, label, near }: { file: string; label: string; near: boolean }) {
+export function PreviewClip({ file, label, near }: { file: string; label: string; near: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const paused = useRef(false);
@@ -404,9 +385,8 @@ function PreviewClip({ file, label, near }: { file: string; label: string; near:
 }
 
 export function VideosCard() {
-  const { card, near } = useNearbyCard();
   return (
-    <article ref={card} className={`${styles.card} ${styles.videos}`}>
+    <article className={`${styles.card} ${styles.videos}`}>
       <B i={0}>
         <Num n="05" label="Videos" />
       </B>
@@ -416,8 +396,8 @@ export function VideosCard() {
         building, what I’m learning and where I’ve been.
       </B>
       <B i={3} className={styles.clips}>
-        <PreviewClip near={near} file="work" label="The office" />
-        <PreviewClip near={near} file="wander" label="After hours" />
+        <PreviewClip near file="work" label="The office" />
+        <PreviewClip near file="wander" label="After hours" />
       </B>
       <B i={4} className={styles.release}>
         <svg aria-hidden="true" viewBox="0 0 24 16" width="24" fill="currentColor">
@@ -558,15 +538,11 @@ function Services({ backLabel, onBack }: { backLabel: string; onBack: () => void
   );
 }
 
-export function SummitCards({ consulting, onConsultingChange }: {
-  consulting?: boolean;
-  onConsultingChange?: (open: boolean) => void;
-} = {}) {
-  const [local, setLocal] = useState(false);
-  const set = onConsultingChange ?? setLocal;
+export function SummitCards() {
+  const [consulting, set] = useState(false);
   return (
     <div className={styles.summitCards}>
-      {(consulting ?? local) ? (
+      {consulting ? (
         <Services backLabel="Summit" onBack={() => set(false)} />
       ) : (
         <>
@@ -605,7 +581,7 @@ export function SummitCards({ consulting, onConsultingChange }: {
   );
 }
 
-/** Each chapter's card content by chapter id (chapters.ts), for the places that show it outside the tour. */
+/** Each chapter's card content by chapter id (chapters.ts), for the game's checkpoints. */
 export const CHAPTER_CARDS: Record<string, () => React.ReactElement> = {
   about: AboutCard,
   travel: TravelCard,

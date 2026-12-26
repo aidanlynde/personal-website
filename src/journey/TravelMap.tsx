@@ -8,7 +8,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import Map, { Marker, NavigationControl, type MapRef } from 'react-map-gl';
 import { ComposableMap, Geographies, Marker as SvgMarker } from 'react-simple-maps';
 import { DESTINATIONS, type Destination } from '@/data/destinations';
-import styles from './overlay.module.css';
+import styles from './cards.module.css';
 
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
 // Both readers use the same projection. Reuse its outlines rather than fetching and
@@ -105,8 +105,9 @@ function Album({ trip, close, open, nearby }: { nearby: Destination[]; trip: Des
   );
 }
 
-export default function TravelMap() {
-  const [sel, setSel] = useState<Destination | null>(null);
+/** `initial`: open this place's album first. `titled`: the map names itself; off where something else already does. */
+export default function TravelMap({ initial = null, titled = true }: { initial?: Destination | null; titled?: boolean }) {
+  const [sel, setSel] = useState<Destination | null>(initial);
   const [zoomActive, setZoomActive] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pins, setPins] = useState<Destination[][]>([]);
@@ -228,8 +229,8 @@ export default function TravelMap() {
           setSel(null);
           requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
         }} />
-      ) : (
-        <h2 className={styles.mapLabel}>02 / Travel <PixelGlyph icon="plane" tone="alpine" />
+      ) : (titled || (TOKEN && !failed)) && (
+        <h2 className={styles.mapLabel}>{titled && <>02 / Travel <PixelGlyph icon="plane" tone="alpine" /></>}
           {TOKEN && !failed && <>
             <span className={styles.wheelHint}>{zoomActive ? 'Scroll to zoom · Esc to exit' : 'Click to zoom'}</span>
             <span className={styles.touchHint}>Pinch to zoom</span>

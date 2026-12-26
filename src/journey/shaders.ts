@@ -561,9 +561,25 @@ uniform vec3 uPaper; uniform vec3 uInkY, uInkO, uInkB, uInkK;
 uniform vec2 uReg[4];
 uniform float uTwoInk;
 uniform vec4 uPlates;   // print-run intro: how far each plate has printed, 0..1
-uniform float uBlur;    // reading: the image softens (radius in px) while the paper grain stays sharp
+uniform float uBlur;    // a sheet is open: the image softens (radius in px) while the paper grain stays sharp
+uniform sampler2D tWord; uniform vec3 uInkWord;
+uniform vec2 uWord;     // the stop's one big word: ink 0..1, and how far it still has to rise (fraction of the height)
 layout(location = 0) out highp vec4 oColor;
 ${NOISE}
+
+// how much of this pixel is open air (sky, or cloud with sky behind it), softened over a pixel so the ridge cuts a
+// clean edge. Ground never overhangs, so a cloud with ground anywhere above it is drifting in front of a mountain.
+float air(vec2 uv){
+  vec2 o = 0.5 / uRes;
+  float a = 0.25 * (step(texture(tGeo, uv + o).w, 0.0) + step(texture(tGeo, uv - o).w, 0.0)
+    + step(texture(tGeo, uv + vec2(o.x, -o.y)).w, 0.0) + step(texture(tGeo, uv + vec2(-o.x, o.y)).w, 0.0));
+  float w = texture(tGeo, uv).w;
+  if (w < 0.0 && w > -59000.0) for (int k = 1; k < 25; k++) {
+    float up = uv.y + float(k * k) * 0.45 * uPx / uRes.y;
+    if (up < 1.0 && texture(tGeo, vec2(uv.x, up)).w > 0.0) return 0.0;
+  }
+  return a;
+}
 
 float plate(int i, vec2 uv){
   float vis = i == 0 ? uPlates.x : i == 1 ? uPlates.y : i == 2 ? uPlates.z : uPlates.w;
@@ -624,12 +640,23 @@ void main(){
   float k = crayon(plate(3, vUv), px, 9.6);
   k = max(k, edges(vUv + uReg[3] * uDrift * uPx / uRes) * 0.92 * smoothstep(0.6, 1.0, uPlates.w) * (1.0 - smoothstep(0.0, 3.0, uBlur)));
 
+  // a fifth stone, printed where the mountains are not: the word stands behind them and in front of the sky
+  float word = 0.0;
+  if (uWord.x > 0.0) {
+    vec2 at = vUv + vec2(0.0, uWord.y);
+    if (at.y < 1.0) word = texture(tWord, at).a * uWord.x * air(vUv);
+    word *= 0.93 + 0.14 * vnoise(px / (2.2 * uPx));
+    word = clamp(word, 0.0, 1.0);
+    y *= 1.0 - word; o *= 1.0 - word; b *= 1.0 - word;
+  }
+
   vec3 inkY = uInkY, inkO = uInkO, inkB = uInkB, inkK = uInkK;
   if (uTwoInk > 0.5) { inkY = mix(vec3(1.0), uInkO, 0.45); inkK = uInkB * uInkO; }   // two stones: slate + pine
   vec3 c = uPaper;
   c *= mix(vec3(1.0), inkY, y);
   c *= mix(vec3(1.0), inkO, o);
   c *= mix(vec3(1.0), inkB, b);
+  c *= mix(vec3(1.0), uInkWord, word);
   c *= mix(vec3(1.0), inkK, k);
 
   // the sheet itself: fibre, a little uneven absorption, fine grain

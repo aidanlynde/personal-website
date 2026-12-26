@@ -1,0 +1,86 @@
+// The tour's controls in a real browser: wheel, keys, swipes, the profile, history, the sheets and the game's return.
+//   JOURNEY_URL=http://localhost:3000/journey node journey-tools/tour-steps.mjs
+// Terrain is held back, so the result does not depend on the GPU.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const URL = process.env.JOURNEY_URL || 'http://localhost:3001/journey';
+const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+const on = (page) => page.evaluate(() => document.querySelector('[data-chapter][data-on="true"]')?.dataset.chapter);
+const lands = async (page, id, why) => {
+  await page.waitForTimeout(150);
+  await page.waitForFunction((id) => document.querySelector('[data-chapter][data-on="true"]')?.dataset.chapter === id, id, { timeout: 5000 })
+    .catch(() => {});
+  await page.waitForTimeout(700); // and stays there
+  assert.equal(await on(page), id, why);
+};
+const open = async (options, hash = '') => {
+  const page = await browser.newPage(options);
+  await page.route('**/journey/h_near.png', () => {});
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(URL + hash, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.querySelector('[data-chapter] :is(h1, h2)[style]'));
+  return { page, errors };
+};
+try {
+  const desktop = async () => {
+    const { page, errors } = await open({ viewport: { width: 1280, height: 720 } });
+    await page.mouse.move(600, 200);
+    await page.mouse.wheel(0, 100);
+    await lands(page, 'about', 'one notch is one stop');
+    assert.equal(new globalThis.URL(page.url()).hash, '#about');
+    for (let i = 0; i < 14; i++) { await page.mouse.wheel(0, 90 * 0.8 ** i); await page.waitForTimeout(16); }
+    await lands(page, 'projects', 'a flick with its tail is one stop');
+    await page.mouse.wheel(0, 100); await page.waitForTimeout(120); await page.mouse.wheel(0, -100);
+    await lands(page, 'projects', 'turning back mid-flight goes back');
+    await page.keyboard.press('ArrowDown'); await lands(page, 'travel');
+    await page.keyboard.press('End'); await lands(page, 'summit');
+    await page.mouse.wheel(0, 100); await lands(page, 'summit', 'the end holds');
+    await page.keyboard.press('Home'); await lands(page, 'title');
+    await page.locator('nav a', { hasText: 'Projects' }).click(); await lands(page, 'projects');
+    await page.locator('nav a', { hasText: 'Work with me' }).click(); await lands(page, 'hut');
+    await page.goBack(); await lands(page, 'projects', 'back goes to the last stop chosen');
+    await page.getByRole('button', { name: /^Slush/ }).click();
+    assert.match(await page.locator('[data-chapter=projects] h2').innerText(), /slush/i);
+    await page.locator('nav a', { hasText: 'Work with me' }).click(); await lands(page, 'hut');
+    await page.getByRole('button', { name: 'Services and pricing' }).click();
+    await page.getByRole('heading', { name: 'Common questions' }).waitFor();
+    await page.mouse.wheel(0, 600); await page.waitForTimeout(500);
+    await page.locator('dialog button', { hasText: 'Estimate your project' }).click();
+    await page.locator('dialog .calculator-page').waitFor();
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    assert.equal(await page.locator('dialog[open]').count(), 0);
+    await lands(page, 'hut', 'an open sheet keeps the wheel to itself');
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    assert.deepEqual(errors, []);
+  };
+  const phone = async () => {
+    const { page, errors } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const cdp = await page.context().newCDPSession(page);
+    const swipe = async (x, y, dx, dy) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }] }); await page.waitForTimeout(12); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    await swipe(200, 400, 0, -160); await lands(page, 'about', 'a swipe on the picture');
+    await swipe(200, 760, 0, -120); await lands(page, 'projects', 'a swipe on text that fits');
+    await swipe(200, 780, 0, -90); await lands(page, 'projects', 'a swipe on long text scrolls it');
+    assert.ok(await page.locator('[data-chapter=projects] > div').last().evaluate((e) => e.scrollTop) > 0);
+    await swipe(80, 300, 200, 10); await lands(page, 'projects', 'a sideways swipe looks around');
+    await page.getByRole('button', { name: 'Next: Travel' }).tap(); await lands(page, 'travel');
+    assert.deepEqual(errors, []);
+  };
+  const calm = async () => {
+    const { page, errors } = await open({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' }, '#tools');
+    assert.equal(await on(page), 'tools', 'a link opens its stop');
+    await page.keyboard.press('ArrowUp'); await page.waitForTimeout(80);
+    assert.equal(await on(page), 'videos', 'reduced motion cuts');
+    assert.deepEqual(errors, []);
+  };
+  const results = await Promise.allSettled([desktop(), phone(), calm()]);
+  results.forEach((r, i) => console.log(['desktop', 'phone', 'reduced motion'][i], r.status === 'fulfilled' ? 'ok' : r.reason));
+  if (results.some((r) => r.status === 'rejected')) process.exitCode = 1;
+} finally {
+  await browser.close();
+}

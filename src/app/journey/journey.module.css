@@ -5,8 +5,13 @@
   width: 100%;
   min-height: 100svh;
   align-self: stretch;
-  background: #e3e0d6;
-  color: #15171b;
+  --ink: #15171b;
+  --paper: #e3e0d6;
+  /* the tour's page: the paper under the picture, and the elevation profile that rises out of it */
+  --foot: 196px;
+  --profile: 150px;
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-geist-sans), 'Helvetica Neue', Helvetica, sans-serif;
 }
 .summary {
@@ -31,7 +36,7 @@
   opacity: 0.7;
   transition: opacity 240ms ease, visibility 240ms;
 }
-.root [data-scrolled] ~ .credit,
+.root:has([data-chapter='title'][data-on='false']) .credit,
 :global(html[data-jmode]) .credit {
   opacity: 0;
   visibility: hidden;
@@ -49,25 +54,9 @@
     text-align: right;
   }
 }
-
-/* Shared by the terrain's elevation readout and the tour overlay. */
-.root:has([data-paper='alpine']) {
-  --alpine-ink: #243f45;
-  --alpine-paper: #f3f3e9;
-  --alpine-sheet: linear-gradient(145deg, #fbf7eefa, #eef2ebf2 54%, #dce9ebed);
-  --alpine-pine: linear-gradient(130deg, #2e514df7, #29485df5);
-  --alpine-edge: 1px solid #ffffff85;
-  --alpine-shadow: 0 2px 4px #183d4612, 0 5px 16px #183d4610;
-  --alpine-serif: Georgia, 'Times New Roman', serif;
+@media (max-width: 760px), (max-width: 1000px) and (orientation: portrait) {
+  .root { --foot: clamp(200px, 31svh, 264px); --profile: 118px; }
 }
-.root:has([data-paper='alpine']) .credit {
-  font-size: clamp(9px, .8vw, 11px);
-  text-transform: none;
-  letter-spacing: .01em;
-  color: var(--alpine-ink);
-  background: var(--alpine-sheet);
-  border-radius: 8px;
-  padding: 3px 7px;
-  width: fit-content;
-  margin-left: auto;
+@media (max-height: 560px) {
+  .root { --foot: 132px; --profile: 104px; }
 }
