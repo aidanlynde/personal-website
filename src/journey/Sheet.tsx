@@ -5,7 +5,9 @@ import dynamic from 'next/dynamic';
 import { useEffect, useRef } from 'react';
 import { CALENDLY_URL, FAQS, PACKAGES, PROCESS } from '@/app/routes/consulting/offers';
 import { DESTINATIONS, type Destination } from '@/data/destinations';
+import Art, { isPoster } from './Art';
 import { ext } from './cards';
+import { PROJECTS, RESEARCH_PROJECTS } from './chapters';
 import { Out, type Project } from './stops';
 import styles from './sheet.module.css';
 
@@ -16,20 +18,24 @@ const Converter = dynamic(() => import('@/app/routes/tools/heictopng/Converter')
 export type SheetView = { name: 'project'; project: Project } | { name: 'map'; trip: Destination } | { name: 'services' } | { name: 'estimate' } | { name: 'converter' };
 const TITLES: Record<Exclude<SheetView['name'], 'project'>, string> = { map: `${DESTINATIONS.length} places so far`, services: 'Lynde Engineering', estimate: 'Estimate your project', converter: 'HEIC to PNG' };
 
-function About({ project: p }: { project: Project }) {
+function About({ project: p, show }: { project: Project; show: (view: SheetView) => void }) {
+  const all: readonly Project[] = isPoster(p.id) ? PROJECTS : RESEARCH_PROJECTS;
+  const next = all[(all.indexOf(p) + 1) % all.length];
   const facts: [string, string | false][] = [
-    ['Role', 'role' in p && [p.role, 'year' in p && p.year].filter(Boolean).join(', ')], ['Status', p.status],
-    ['Work', 'services' in p && p.services.join(', ')], ['Built with', 'stack' in p && p.stack.replaceAll(' · ', ', ')],
+    ['Role', 'role' in p && [p.role, 'year' in p && p.year].filter(Boolean).join(', ')], [isPoster(p.id) ? 'Status' : 'When', p.status],
+    ['Work', 'services' in p && p.services.join(', ')], [isPoster(p.id) || p.id === 'learning' ? 'Built with' : 'Course and methods', 'stack' in p && p.stack.replaceAll(' · ', ', ')],
   ];
   return (
-    <div className={styles.about}>
+    <div key={p.id} className={styles.about} data-kind={isPoster(p.id) ? 'poster' : 'figure'}>
+      <div className={styles.picture}><Art id={p.id} live /></div>
       <div>
         <p className={styles.summary}>{p.summary}</p>
         <p>{p.story}</p>
         {'disclosure' in p && <p>{p.disclosure}</p>}
         <p className={styles.out}>{p.links.map(([label, href]) => <Out key={href} href={href}>{label}</Out>)}</p>
+        <dl>{facts.map(([k, v]) => v && <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <button type="button" onClick={() => show({ name: 'project', project: next })}>Next: {next.title}</button>
       </div>
-      <dl>{facts.map(([k, v]) => v && <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     </div>
   );
 }
@@ -85,7 +91,7 @@ export default function Sheet({ view, show }: { view: SheetView | null; show: (v
             <button type="button" onClick={() => show(null)}>Close</button>
           </header>
           <div ref={scroller} className={styles.body}>
-            {view.name === 'project' && <About project={view.project} />}
+            {view.name === 'project' && <About project={view.project} show={show} />}
             {view.name === 'map' && <TravelMap initial={view.trip} back={() => show(null)} />}
             {view.name === 'services' && <Services show={show} />}
             {view.name === 'estimate' && <Calculator embedded />}

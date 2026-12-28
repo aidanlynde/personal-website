@@ -564,7 +564,7 @@ uniform vec4 uPlates;   // print-run intro: how far each plate has printed, 0..1
 uniform float uBlur;    // a sheet is open: the image softens (radius in px) while the paper grain stays sharp
 uniform sampler2D tWord; uniform vec3 uInkWord;
 uniform vec3 uWord;     // the stop's one big word: ink 0..1, how far it still has to rise, how much of the view its canvas covers
-uniform vec2 uMist;     // valley mist behind the reading: density 0..1 and its height (fraction of the view)
+uniform vec3 uMist;     // valley mist behind the reading: density 0..1, its height (fraction of the view), 1 = right across
 layout(location = 0) out highp vec4 oColor;
 ${NOISE}
 
@@ -656,7 +656,7 @@ void main(){
   if (uMist.x > 0.0) {
     vec2 q = vec2(vUv.x * uRes.x / uRes.y, vUv.y);
     float drift = fbm(q * vec2(1.7, 3.4) + vec2(uTime * 0.012, 0.0)) - 0.5;
-    float top = uMist.y * mix(1.0, 0.36, smoothstep(0.34, 0.8, vUv.x) * smoothstep(1.0, 1.5, uRes.x / uRes.y)) * (0.75 + 0.25 * uMist.x);
+    float top = uMist.y * mix(1.0, 0.36, smoothstep(0.34, 0.8, vUv.x) * smoothstep(1.0, 1.5, uRes.x / uRes.y) * (1.0 - uMist.z)) * (0.75 + 0.25 * uMist.x);
     float m = uMist.x * (1.0 - smoothstep(top * 0.7, top * 1.4, vUv.y + drift * 0.24));
     m *= 0.94;
     y *= 1.0 - m; o *= 1.0 - m; b *= 1.0 - m; k *= 1.0 - m;

@@ -34,6 +34,8 @@ try {
     await lands(page, 'projects', 'a flick with its tail is one stop');
     await page.mouse.wheel(0, 100); await page.waitForTimeout(120); await page.mouse.wheel(0, -100);
     await lands(page, 'projects', 'turning back mid-flight goes back');
+    await page.keyboard.press('ArrowDown'); await lands(page, 'research');
+    assert.equal(await page.getByRole('list', { name: 'Research' }).getByRole('button').count(), 4);
     await page.keyboard.press('ArrowDown'); await lands(page, 'travel');
     await page.keyboard.press('End'); await lands(page, 'summit');
     await page.mouse.wheel(0, 100); await lands(page, 'summit', 'the end holds');
@@ -42,9 +44,9 @@ try {
     await page.locator('nav a', { hasText: 'Work with me' }).click(); await lands(page, 'hut');
     await page.goBack(); await lands(page, 'projects', 'back goes to the last stop chosen');
     await page.getByRole('button', { name: /^Slush/ }).click();
-    assert.match(await page.locator('[data-chapter=projects] h2').innerText(), /slush/i);
-    await page.getByRole('button', { name: 'More about Slush' }).click();
     await page.locator('dialog h2', { hasText: 'Slush' }).waitFor();
+    await page.locator('dialog').getByRole('button', { name: 'Next: Peanuts' }).click();
+    await page.locator('dialog h2', { hasText: 'Peanuts' }).waitFor();
     await page.keyboard.press('Escape');
     await page.locator('nav a', { hasText: 'Travel' }).click(); await lands(page, 'travel');
     const globe = await page.getByRole('group', { name: /Globe/ }).boundingBox();
@@ -76,6 +78,8 @@ try {
     };
     await swipe(200, 400, 0, -160); await lands(page, 'about', 'a swipe on the picture');
     await swipe(200, 640, 0, -120); await lands(page, 'projects', 'a swipe on the text');
+    await swipe(100, 600, 0, -120); await lands(page, 'research', 'a swipe on a picture');
+    await swipe(100, 300, 0, 140); await lands(page, 'projects', 'and back');
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 400 }] });
     for (const y of [380, 370, 365]) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] }); await page.waitForTimeout(60); }
     await page.waitForTimeout(300);
@@ -83,6 +87,7 @@ try {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await lands(page, 'projects', 'a small nudge settles back');
     await swipe(80, 300, 200, 10); await lands(page, 'projects', 'a sideways swipe looks around');
+    await page.getByRole('button', { name: 'Next: Research' }).tap(); await lands(page, 'research');
     await page.getByRole('button', { name: 'Next: Travel' }).tap(); await lands(page, 'travel');
     const lon = () => page.locator('[aria-label="Photos from Orlando, Florida"]').evaluate((e) => new DOMMatrix(e.style.transform).e);
     const before = await lon();

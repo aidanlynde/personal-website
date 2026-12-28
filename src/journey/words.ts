@@ -77,8 +77,9 @@ export function drawWord(s: Setting, w: number, h: number, font: string) {
   word.version++;
 }
 
-/** How much of the view's height the reading takes at this stop, for the mist it sits in. */
-export const mist = { top: 0.4 };
+/** How much of the view's height the reading takes at this stop, for the mist it sits in, and whether the mist
+ *  lies right across (1) or leaves the far side open (0). */
+export const mist = { top: 0.4, wide: 0 };
 
 /** The dashed route up the Hörnli ridge at the hut stop, bottom to top, placed on that stop's 16:9 framing. The page
  *  draws it; the frame loop tells it where the points are on screen. */

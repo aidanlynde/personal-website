@@ -45,7 +45,7 @@ export type Motion = { pos: number; vel: number; acc: number; done: boolean };
 
 export function launch(from: { pos: number; vel: number; acc: number }, to: number, now: number, w = 0): Flight {
   const e = from.pos - to;
-  w ||= PACE / (1 + 0.07 * Math.max(0, Math.abs(e) - 1));
+  w ||= PACE / (1 + 0.06 * Math.max(0, Math.abs(e) - 1));
   const push = Math.min(PUSH, Math.abs(e) * w * w * 0.3);
   const acc = Math.abs(from.vel) < 0.02 && Math.abs(from.acc) < push ? -Math.sign(e) * push : from.acc;
   const b = from.vel + w * e;

@@ -191,6 +191,7 @@ function Scene({ assets, tier, hook, live, overlay }: {
       w.wordDrop = word.rise * Math.max(1 - here, Math.pow(1 - fresh, 3));
       w.wordSpan = word.span;
       w.mist = here;
+      w.mistWide = mist.wide;
       w.mistTop += (mist.top - w.mistTop) * (here < 0.05 ? 1 : 1 - Math.exp(-dt * 5));
       const pace = exploring ? 0 : Math.min(1, speed / 0.8);
       w.rush += (pace - w.rush) * (1 - Math.exp(-dt * 3.5));

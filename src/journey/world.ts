@@ -115,8 +115,8 @@ export class World {
   wordInk = 0; wordDrop = 0;
   /** the part of the view's height the word's canvas covers, from the top */
   wordSpan = 1;
-  /** the mist the reading sits in: density, and height as a fraction of the view */
-  mist = 0; mistTop = 0.4;
+  /** the mist the reading sits in: density, height as a fraction of the view, and whether it lies right across */
+  mist = 0; mistTop = 0.4; mistWide = 0;
   /** 0..1, how fast the tour is flying: the lens opens a little */
   rush = 0;
   private bank = 0;
@@ -291,7 +291,7 @@ export class World {
       uDrift: { value: 1 }, uPx: { value: 1 }, uTwoInk: { value: 0 }, uPlates: { value: this.plates },
       uPaper: { value: ink(INKS.paper) }, uInkY: { value: ink(INKS.light) },
       uInkO: { value: ink(INKS.mid) }, uInkB: { value: ink(INKS.blue) }, uInkK: { value: ink(INKS.black) },
-      uBlur: { value: 0 }, tWord: { value: null }, uWord: { value: new THREE.Vector3(0, 0, 1) }, uMist: { value: new THREE.Vector2(0, 0.4) }, uInkWord: { value: ink(WORD_INK) },
+      uBlur: { value: 0 }, tWord: { value: null }, uWord: { value: new THREE.Vector3(0, 0, 1) }, uMist: { value: new THREE.Vector3(0, 0.4, 0) }, uInkWord: { value: ink(WORD_INK) },
       uReg: { value: [new THREE.Vector2(0.9, -0.4), new THREE.Vector2(-0.7, 0.6), new THREE.Vector2(0.35, 0.55), new THREE.Vector2(0, 0)] },
     }, { depthTest: false, depthWrite: false });
     const pq = new THREE.Mesh(quad, this.printMat);
@@ -774,7 +774,7 @@ export class World {
     pm.uDrift.value = this.reduceMotion ? 0 : 1 + 0.35 * Math.sin(time * 0.21);
     pm.uBlur.value = this.blur * 5;
     pm.uWord.value.set(this.word ? this.wordInk : 0, this.wordDrop, this.wordSpan);
-    pm.uMist.value.set(this.mist, this.mistTop);
+    pm.uMist.value.set(this.mist, this.mistTop, this.mistWide);
     pm.tWord.value = this.word;
     gl.setRenderTarget(null); gl.render(this.printScene, this.ortho);
     // 4. snowfall, straight onto the print

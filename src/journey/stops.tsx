@@ -2,11 +2,12 @@
 // What each stop says: its big word, anything placed on the picture, and a few lines in the mist below. In the order of
 // CHAPTERS. Whatever needs more room opens in the sheet.
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { CALENDLY_URL, PACKAGES } from '@/app/routes/consulting/offers';
 import NewsletterForm from '@/app/components/landing/NewsletterForm';
 import { DESTINATIONS } from '@/data/destinations';
 import { commands } from '@/game/store';
+import Art from './Art';
 import { ext, PreviewClip } from './cards';
 import { CHAPTERS, PERSON, PROJECTS, RESEARCH_PROJECTS } from './chapters';
 import type { SheetView } from './Sheet';
@@ -15,19 +16,29 @@ import styles from './tour.module.css';
 
 const Globe = dynamic(() => import('./Globe'), { ssr: false });
 
-type Stop = { word: Word; scene?: ReactNode; say: ReactNode };
+/** `mist`: how much of the view it takes, right across, where there is nothing to say below the picture */
+type Stop = { word: Word; scene?: ReactNode; say?: ReactNode; mist?: number };
 export type Project = (typeof PROJECTS | typeof RESEARCH_PROJECTS)[number];
-
-/** titles too long to stand behind a mountain on one line */
-const SPLIT: Record<string, Partial<Word>> = {
-  learning: { lines: ['Federated', 'learning'] },
-  ml: { lines: ['Machine', 'learning'] },
-  energy: { lines: ['Energy'] },
-  econometrics: { lines: ['Econometrics'] },
-};
 
 export const Out = ({ href, children, className }: { href: string; children: ReactNode; className?: string }) =>
   <a href={href} className={className} {...ext(href)}>{children}</a>;
+
+/** Everything at once, side by side: each picture opens its project. */
+function Prints({ of, open, label }: { of: readonly Project[]; open: (view: SheetView) => void; label: string }) {
+  return (
+    <ul className={styles.prints} aria-label={label} data-nodrag>
+      {of.map((project) => (
+        <li key={project.id}>
+          <button type="button" onClick={() => open({ name: 'project', project })}>
+            <Art id={project.id} />
+            <strong>{project.title}</strong>
+            <span>{project.summary}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** The three ways to hire me, as camps on the way up the Matterhorn. */
 const CAMPS = [3, 5, 7];
@@ -59,14 +70,11 @@ function Camps() {
 export function useStops({ go, open, desktop, near }: {
   go: (index: number) => void; open: (view: SheetView) => void; desktop: boolean; near: number;
 }): Stop[] {
-  const [research, setResearch] = useState(false);
-  const [project, setProject] = useState<Project>(PROJECTS[0]);
   const to = (id: string) => () => go(CHAPTERS.findIndex((c) => c.id === id));
   /** pictures load once their stop is next in line, and stay */
   const reached = useRef(0);
   reached.current = Math.max(reached.current, near + 1);
   const ready = (id: string) => CHAPTERS.findIndex((c) => c.id === id) <= reached.current;
-  const projects: readonly Project[] = research ? RESEARCH_PROJECTS : PROJECTS;
 
   return [
     {
@@ -91,24 +99,14 @@ export function useStops({ go, open, desktop, near }: {
       </>,
     },
     {
-      word: { lines: [project.title], fill: 0.915, height: 0.42, top: 0.115, ...SPLIT[project.id] },
-      say: <>
-        <ul className={styles.pick} aria-label={research ? 'Research projects' : 'Products'}>
-          {projects.map((p) => (
-            <li key={p.id}><button type="button" aria-pressed={p === project} onClick={() => setProject(p)}>{p.title}</button></li>
-          ))}
-        </ul>
-        <div key={project.id} className={styles.fresh} aria-live="polite">
-          <p className={styles.lead}>{project.summary}</p>
-          <p className={styles.story}>{project.story}</p>
-        </div>
-        <p className={styles.links}>
-          <button type="button" onClick={() => open({ name: 'project', project })}>More about {project.title}</button>
-          <button type="button" onClick={() => { setResearch(!research); setProject(research ? PROJECTS[0] : RESEARCH_PROJECTS[0]); }}>
-            {research ? 'Products' : 'Research'}
-          </button>
-        </p>
-      </>,
+      word: { lines: ['Projects'], fill: 0.88, height: 0.36, top: 0.05 },
+      scene: <Prints of={PROJECTS} open={open} label="Projects" />,
+      mist: 0.3,
+    },
+    {
+      word: { lines: ['Research'], fill: 0.88, height: 0.36, top: 0.05 },
+      scene: <Prints of={RESEARCH_PROJECTS} open={open} label="Research" />,
+      mist: 0.3,
     },
     {
       word: { lines: ['Travel'], fill: 0.46, height: 0.4, top: 0.1, align: 'left' },
