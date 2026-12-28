@@ -81,7 +81,7 @@ export const RESEARCH_PROJECTS = [
     links: [['Live demo', 'https://ppfl-demo.vercel.app/'], ['API docs', 'https://ppfl-demo-production.up.railway.app/docs'], ['Frontend', 'https://github.com/aidanlynde/ppfl-demo-frontend'], ['Backend', 'https://github.com/aidanlynde/ppfl-demo']],
   },
   {
-    id: 'ml', title: 'Applied Machine Learning', status: '2023–24',
+    id: 'ml', title: 'Applied Machine Learning', status: '2023–2024',
     summary: 'Explore clusters and train neural networks.',
     story: 'In ECON 491 at UIUC, I used k-means to discover groups in unlabeled data and trained neural networks to model nonlinear relationships. I chose the data and designed the features for my experiments.',
     stack: 'UIUC · ECON 491 · Neural networks · K-means',

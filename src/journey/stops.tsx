@@ -32,6 +32,7 @@ export function Prints({ of, open, label }: { of: readonly Project[]; open: (vie
           <button type="button" onClick={() => open({ name: 'project', project })}>
             <span className={styles.art}><Cover id={project.id} /></span>
             <strong>{project.title}</strong>
+            <time>{'year' in project ? project.year : project.status}</time>
             <span>{project.summary}</span>
           </button>
         </li>
