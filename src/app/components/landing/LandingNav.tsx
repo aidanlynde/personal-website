@@ -6,7 +6,7 @@ import { useState } from "react";
 // Same links, order, sizes and positions as the site-wide nav (components/Layout.tsx),
 // drawn in white so it sits on the hero photo.
 const LINKS = [
-  { label: "Consulting", href: "/routes/consulting" },
+  { label: "Consulting", href: "https://www.lynde-engineering.com/" },
   { label: "About", href: "/routes/about" },
   { label: "Projects", href: "/routes/projects" },
   { label: "Travel", href: "/routes/travel" },

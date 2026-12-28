@@ -11,6 +11,12 @@ const nextConfig = {
     // via the tab bar would hide "Resume" and offer "Start" instead.
     staleTimes: { dynamic: 0 },
   },
+  // Consulting has its own site now. Temporary, so browsers don't hold on to it if a page here comes back.
+  async redirects() {
+    return ['/routes/consulting', '/routes/consulting/calculator'].map((source) => ({
+      source, destination: 'https://www.lynde-engineering.com/', permanent: false,
+    }));
+  },
   async rewrites() {
     return [
       { source: '/api/training/:path*', destination: `${trainingApi}/training/:path*` },

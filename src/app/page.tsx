@@ -41,7 +41,7 @@ type RouteCard = {
   featured?: boolean;
 };
 const ROUTES: RouteCard[] = [
-  { n: "01", kicker: "Hire me", title: "Consulting", desc: "Audit, build & launch — one engineer, end to end.", icon: "consulting", cta: "See how I can help", href: "/routes/consulting", featured: true },
+  { n: "01", kicker: "Hire me", title: "Consulting", desc: "Audit, build & launch — one engineer, end to end.", icon: "consulting", cta: "See how I can help", href: "https://www.lynde-engineering.com/", featured: true },
   { n: "02", kicker: "Use them", title: "Tools", desc: "Apps and utilities I've built and shipped.", icon: "tools", cta: "Browse tools", href: "/routes/tools" },
   { n: "03", kicker: "Shop", title: "Products", desc: "Templates, guides & kits from the work.", icon: "products", cta: "Coming soon" },
   { n: "04", kicker: "Follow along", title: "Travel", desc: "Where I've been, where I'm headed, how I work on the road.", icon: "travel", cta: "Explore the map", href: "/routes/travel" },

@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import Link from "next/link";
 import Layout from "../../components/Layout";
 
 type Milestone = {
@@ -185,7 +184,7 @@ export default function AboutPage() {
               <span><em>Based in</em> Chicago, IL</span>
               <span><em>At</em> Vestian</span>
               <span><em>Studied</em> Economics + CS, UIUC</span>
-              <span className="palleto-meta"><em>Building</em> Palleto <Link href="/routes/consulting" className="bio-meta-cta">Available for consulting →</Link></span>
+              <span className="palleto-meta"><em>Building</em> Palleto <a href="https://www.lynde-engineering.com/" className="bio-meta-cta">Available for consulting →</a></span>
             </div>
           </div>
         </section>

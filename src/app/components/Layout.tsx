@@ -36,9 +36,7 @@ const Layout = ({ children, currentPath }: LayoutProps) => {
         </div>
 
         <div className={`nav-right ${isMenuOpen ? 'open' : ''}`}>
-          <Link href="/routes/consulting" legacyBehavior>
-            <a className={`nav-link ${isActive('/routes/consulting', false) ? 'active' : ''}`}>Consulting</a>
-          </Link>
+          <a className="nav-link" href="https://www.lynde-engineering.com/">Consulting</a>
           <Link href="/routes/about" legacyBehavior>
             <a className={`nav-link ${isActive('/routes/about') ? 'active' : ''}`}>About</a>
           </Link>
