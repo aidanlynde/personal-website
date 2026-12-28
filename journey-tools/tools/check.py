@@ -75,4 +75,20 @@ def recording():
     v = cv2.VideoCapture(at('recording.webm')); n = 0
     while v.read()[0]: n += 1
     ok(n > 10 and v.get(3) > 200, f'recording {n} frames'); ok(b'opus' in open(at('recording.webm'), 'rb').read().lower(), 'recording: no sound'); print('recording', n, 'frames', v.get(3), v.get(4))
+@test
+def locks():
+    r = PdfReader(at('locked-new.pdf')); ok(r.is_encrypted, 'pdf: not locked'); ok(not r.decrypt('nope') and not PdfReader(at('locked-new.pdf')).decrypt(''), 'pdf: opens with the wrong one'); ok(bool(r.decrypt('Pa55 wörd')) and 'Selectable words' in r.pages[0].extract_text(), 'pdf: does not open'); ok(b'Selectable' not in open(at('locked-new.pdf'), 'rb').read(), 'pdf: words in the open')
+    x = subprocess.run(['pdfinfo', '-upw', 'Pa55 wörd', at('locked-new.pdf')], capture_output=True, text=True); print([l for l in x.stdout.split('\n') if 'Encrypted' in l]); ok('AES-256' in x.stdout and 'print:yes copy:yes change:yes' in x.stdout, 'pdf: ' + x.stdout + x.stderr)
+    r = PdfReader(at('unlocked-new.pdf')); ok(not r.is_encrypted and 'Selectable words' in r.pages[0].extract_text(), 'pdf: unlock'); corners(draw('unlocked-new.pdf').crop((72, 142, 432, 412)), 'unlocked picture'); r = PdfReader(at('unlocked-other.pdf')); ok(len(r.pages) == 3 and r.pages[1].rotation == 90 and 'Alpha page 3' in r.pages[2].extract_text(), 'pdf: unlock another')
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM; import hashlib
+    d = open(at('private.locked'), 'rb').read(); k = hashlib.pbkdf2_hmac('sha256', 'correct horse é'.encode(), d[6:22], 600000); v = AESGCM(k).decrypt(d[22:34], d[34:], d[:34]); n = v[0] << 8 | v[1]; ok(v[2:2 + n] == b'told.png' and v[2 + n:] == open(os.path.join(A, 'told.png'), 'rb').read(), 'file: opened elsewhere'); ok(b'told.png' not in d, 'file: name shows')
+@test
+def cleaned():
+    from PIL import ImageOps
+    z = zips('clean.zip'); print({k: len(v) for k, v in z.items()})
+    for n, v in z.items():
+        im = Image.open(io.BytesIO(v)); im.load(); ok(b'SecretCamera' not in v, f'{n}: details left'); ok(not {k: x for k, x in im.getexif().items() if k != 0x0112}, f'{n}: {dict(im.getexif())}'); ok(not im.getexif().get_ifd(0x8825), f'{n}: place left')
+        if 'clear' in n: continue
+        corners(ImageOps.exif_transpose(im), n); src = {'live-clean.jpg': 'live.jpg', 'told-clean.png': 'told.png', 'told-clean.webp': 'told.webp'}.get(n)
+        if src: ok(np.array_equal(np.asarray(im.convert('RGB')), np.asarray(Image.open(os.path.join(A, src)).convert('RGB'))), f'{n}: pixels changed')
 print('WRONG\n' + '\n'.join(bad) if bad else 'everything they made is right'); sys.exit(bool(bad))

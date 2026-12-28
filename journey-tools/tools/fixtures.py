@@ -1,4 +1,4 @@
-"""Real files for the tools test: python3 fixtures.py DIR (needs pillow, pillow-heif, reportlab, pypdf)"""
+"""Real files for the tools test: python3 fixtures.py DIR (needs pillow, pillow-heif, reportlab, pypdf; check.py also needs opencv, zxing-cpp, cryptography and poppler)"""
 import io, os, sys
 import numpy as np
 from PIL import Image, ImageDraw
@@ -36,3 +36,9 @@ pdf('heavy.pdf', [photos])
 w = PdfWriter(clone_from=at('alpha.pdf')); w.encrypt('secret'); w.write(at('locked.pdf'))
 open(at('broken.pdf'), 'wb').write(b'%PDF-1.4\nthis is not really a PDF')
 open(at('broken.jpg'), 'wb').write(b'\xff\xd8\xff not a picture')
+
+from PIL.PngImagePlugin import PngInfo
+gps = ex.tobytes(); t = PngInfo(); t.add_text('Comment', 'SecretCamera was here')
+im.rotate(90, expand=True).save(at('live.jpg'), quality=95, exif=gps, progressive=True, comment=b'SecretCamera'); open(at('live.jpg'), 'ab').write(b'SecretCamera video after the end')
+im.save(at('told.png'), pnginfo=t); im.save(at('told.webp'), exif=gps, quality=90)
+pillow_heif.from_pillow(im.rotate(90, expand=True)).save(at('told.heic'), exif=gps)

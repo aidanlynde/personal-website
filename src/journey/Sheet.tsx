@@ -118,7 +118,7 @@ export default function Sheet({ view, show }: { view: SheetView | null; show: (v
             {view.name === 'research' && <Prints of={RESEARCH_PROJECTS} open={show} label="Research" />}
             {view.name === 'map' && <TravelMap initial={view.trip} back={() => show(null)} />}
             {view.name === 'audits' && <Audits />}
-            {view.name === 'tools' && <Shelf choose={(slug) => show({ name: 'tool', slug })} />}
+            {view.name === 'tools' && <Shelf more choose={(slug) => show({ name: 'tool', slug })} />}
             {view.name === 'tool' && <Tool slug={view.slug} />}
           </div>
         </div>

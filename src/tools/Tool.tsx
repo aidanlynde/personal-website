@@ -2,7 +2,7 @@
 // One tool, ready to use. Each is its own download, fetched when it's opened.
 import dynamic from 'next/dynamic';
 import { Component, type ComponentType, type ReactNode } from 'react';
-import { find } from './list';
+import { find, promise } from './list';
 import styles from './tools.module.css';
 
 // Next reads these options at build time, so each has to be spelled out
@@ -23,6 +23,12 @@ const ALL: Record<string, ComponentType> = {
   'split-the-bill': dynamic(() => import('./all/SplitBill'), { ssr: false, loading }),
   'meeting-times': dynamic(() => import('./all/TimeZones'), { ssr: false, loading }),
   'word-counter': dynamic(() => import('./all/WordCounter'), { ssr: false, loading }),
+  'photo-info': dynamic(() => import('./all/PhotoInfo'), { ssr: false, loading }),
+  'lock-pdf': dynamic(() => import('./all/LockPdf'), { ssr: false, loading }),
+  'leaked-password': dynamic(() => import('./all/LeakedPassword'), { ssr: false, loading }),
+  'lock-file': dynamic(() => import('./all/LockFile'), { ssr: false, loading }),
+  'secret-message': dynamic(() => import('./all/SecretMessage'), { ssr: false, loading }),
+  'check-link': dynamic(() => import('./all/CheckLink'), { ssr: false, loading }),
   'password-generator': dynamic(() => import('./all/PasswordGenerator'), { ssr: false, loading }),
 };
 
@@ -38,7 +44,7 @@ export default function Tool({ slug }: { slug: string }) {
   if (!One || !tool) return null;
   return (
     <div className={styles.tool}>
-      <p className={styles.about}>{tool.about} It’s free, and nothing you put in leaves your device.</p>
+      <p className={styles.about}>{tool.about} {promise(tool)}</p>
       <Guard key={slug}><One /></Guard>
     </div>
   );

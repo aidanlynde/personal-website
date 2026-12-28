@@ -9,7 +9,7 @@ export type Shown = { numPages: number; getPage: (n: number) => Promise<Page>; d
 
 const AT = '/vendor/pdfjs-4.10.38/';
 let lib: Promise<any> | null = null; // eslint-disable-line @typescript-eslint/no-explicit-any
-const locked = (name: string) => new Say(`${name} is locked with a password. Save an unlocked copy first, then try again.`);
+const locked = (name: string) => new Say(`${name} is locked with a password. Unlock it first with the “Lock a PDF” tool, then try again.`);
 
 /** Open a PDF for looking at. */
 export async function show(file: File): Promise<Shown> {

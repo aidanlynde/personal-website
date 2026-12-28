@@ -95,11 +95,45 @@ const tests = {
   },
   async 'screen-recorder'(p, get) { if (PHONE) return; await p.getByText('Start recording').click(); await p.getByRole('timer').waitFor({ timeout: 8000 }); await p.waitForTimeout(3300); await p.getByText('Pause').click(); await p.waitForTimeout(500); await p.getByText('Carry on').click(); await p.waitForTimeout(1000); await p.getByText('Stop', { exact: true }).click(); await get('recording.webm', p.getByText(/^Save video/)); },
 };
+Object.assign(tests, {
+  async 'lock-file'(p, get) {
+    const pick = p.locator('input[type=file]'), pass = p.getByLabel(/password/i).first(); await pick.setInputFiles(f('told.png')); await pass.fill('correct horse é'); await get('private.locked', p.getByRole('button', { name: 'Lock it' })); await p.getByText('Locked and saved.', { exact: false }).waitFor();
+    await pick.setInputFiles(path.join(OUT, 'private.locked')); await p.getByLabel('Its password').fill('wrong'); await p.getByRole('button', { name: 'Unlock it' }).click(); await p.getByText('That password doesn’t open it.').waitFor();
+    await p.getByLabel('Its password').fill('correct horse é'); await get('opened.png', p.getByRole('button', { name: 'Unlock it' })); ok(say['opened.png'] === 'told.png', 'lock: name ' + say['opened.png']); ok(readFileSync(path.join(OUT, 'opened.png')).equals(readFileSync(f('told.png')[0])), 'lock: the same file comes back');
+    const bent = readFileSync(path.join(OUT, 'private.locked')); bent[bent.length - 40] ^= 1; await pick.setInputFiles({ name: 'bent.locked', mimeType: '', buffer: bent }); await p.getByLabel('Its password').fill('correct horse é'); await p.getByRole('button', { name: 'Unlock it' }).click(); await p.getByText('That password doesn’t open it.').waitFor();
+  },
+  async 'lock-pdf'(p, get) {
+    const pick = p.locator('input[type=file]'); await pick.setInputFiles(f('heavy.pdf')); await p.getByLabel('Choose a password').fill('Pa55 wörd'); await get('locked-new.pdf', p.getByRole('button', { name: 'Lock it' }));
+    await pick.setInputFiles(path.join(OUT, 'locked-new.pdf')); await p.getByText('is locked.', { exact: false }).waitFor(); await p.getByLabel('Its password').fill('nope'); await p.getByRole('button', { name: 'Unlock it' }).click(); await p.getByText('That password doesn’t open it.').waitFor();
+    await p.getByLabel('Its password').fill('Pa55 wörd'); await get('unlocked-new.pdf', p.getByRole('button', { name: 'Unlock it' })); await pick.setInputFiles(f('locked.pdf')); await p.getByText('locked.pdf', { exact: true }).waitFor(); await p.getByLabel('Its password').fill('secret'); await get('unlocked-other.pdf', p.getByRole('button', { name: 'Unlock it' }));
+    await pick.setInputFiles(f('broken.pdf')); await p.getByText(/couldn’t open broken.pdf/).waitFor();
+  },
+  async 'secret-message'(p) {
+    const words = 'The spare key is under the 3rd pot 🌵\nDon’t tell Bob.'; await p.getByLabel('Your message').fill(words); await p.getByLabel('Choose a password').fill('blue-door-42'); await p.getByRole('button', { name: 'Make the link' }).click(); const link = await p.getByLabel('Your link').innerText({ timeout: 10000 }); ok(!link.includes('spare') && link.includes('/tools/secret-message#m='), 'message: link ' + link.slice(0, 80));
+    await p.goto('about:blank'); await p.goto(link); await p.getByLabel('Password', { exact: true }).fill('red'); await p.getByRole('button', { name: 'Read it' }).click(); await p.getByText('That password doesn’t open it.').waitFor(); await p.getByLabel('Password', { exact: true }).fill('blue-door-42'); await p.getByRole('button', { name: 'Read it' }).click(); const got = await p.getByLabel('The message').innerText(); ok(got === words, 'message: read ' + got);
+    await p.goto('about:blank'); await p.goto(link.slice(0, -9)); await p.getByLabel('Password', { exact: true }).fill('blue-door-42'); await p.getByRole('button', { name: 'Read it' }).click(); await p.locator('[role=status]').filter({ hasText: /doesn’t open|missing/ }).waitFor();
+  },
+  async 'photo-info'(p, get) {
+    await p.locator('input[type=file]').setInputFiles(f('live.jpg', 'told.png', 'told.webp', 'told.heic', 'clear.png')); await p.getByText('Save all 5 as a zip').waitFor(); const all = await p.locator('main').innerText(); say.info = all.slice(all.indexOf('live.jpg'), all.indexOf('told.png'));
+    ok((all.match(/46\.01917, 7\.73583/g) ?? []).length === 3 && all.includes('SecretCamera was here'), 'info: places ' + all.slice(200)); ok((all.match(/SecretCamera/g) ?? []).length >= 3, 'info: camera'); ok((all.match(/nothing hidden/g) ?? []).length === 1, 'info: a clean one'); await get('clean.zip', p.getByText('Save all 5 as a zip'));
+  },
+  async 'leaked-password'(p) {
+    let asked = ''; await p.route('https://api.pwnedpasswords.com/**', (r) => { asked = r.request().url(); return r.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: '1D2DA4053E34E76F6576ED1DA63134B5E2A:2\r\n1E4C9B93F3F0682250B6CF8331B7EE68FD8:1234567\r\n011053FD0102E94D6AE2F8B83D76FAF94F6:0' }); });
+    const box = p.getByLabel('Password to check'), go = p.getByRole('button', { name: 'Check it' }); await box.fill('password'); await go.click(); await p.getByText('Leaked 1,234,567 times').waitFor(); ok(asked === 'https://api.pwnedpasswords.com/range/5BAA6', 'leak: sent ' + asked); await box.fill('a much better one'); await go.click(); await p.getByText('Not in any known leak').waitFor(); await p.unroute('https://api.pwnedpasswords.com/**'); await p.route('https://api.pwnedpasswords.com/**', (r) => r.abort()); await go.click(); await p.getByText(/couldn’t reach the list/).waitFor();
+  },
+  async 'check-link'(p) {
+    const see = async (url, site, ...said) => { await p.getByLabel('Paste the link').fill(url); const t = await p.locator('main').innerText(); ok(t.includes(`It goes to\n\n${site}\n`) || t.includes(`It goes to\n${site}\n`), `link: ${url} should go to ${site}: ${t.slice(-300)}`); for (const w of said) ok(w[0] === '!' ? !t.includes(w.slice(1)) : t.includes(w), `link: ${url} should ${w}: ${t.slice(-400)}`); };
+    await see('https://www.paypal.com/signin?utm_source=x&id=5', 'paypal.com', '!wouldn’t', 'Nothing looks odd', 'https://www.paypal.com/signin?id=5'); await see('http://paypal.com.secure-login.ru/a', 'secure-login.ru', 'mentions paypal', 'isn’t encrypted', 'wouldn’t open'); await see('https://paypa1.com', 'paypa1.com', 'spelled to look like paypal'); await see('https://rnicrosoft.com/x', 'rnicrosoft.com', 'spelled to look like microsoft');
+    await see('https://google.com@evil.example.com/', 'example.com', 'decoy'); await see('https://аpple.com', 'xn--pple-43d.com', 'another alphabet'); await see('bit.ly/3abc', 'bit.ly', 'short link'); await see('http://192.168.4.9/login', '192.168.4.9', 'bare number'); await see('https://www.amazon.co.uk/dp/1', 'amazon.co.uk', '!mentions'); await see('https://pineapple.com/purchase', 'pineapple.com', 'Nothing looks odd'); await see('https://mail.google.com/x?continue=https://evil.net/a', 'google.com', 'pass you on to evil.net');
+    await p.getByLabel('Paste the link').fill('hello there'); await p.getByText('That doesn’t look like a link.').waitFor(); await p.getByLabel('Paste the link').fill('javascript:alert(1)'); await p.getByText(/don’t open it/).waitFor();
+  },
+});
 const jobs = Object.entries(tests).filter(([n]) => !process.env.ONLY || n.includes(process.env.ONLY)), outside = new Set();
 await Promise.all([0, 1, 2, 3].map(async () => {
   for (let j; (j = jobs.shift());) {
     const [name, test] = j, t0 = Date.now(), ctx = await b.newContext({ viewport: PHONE ? { width: 390, height: 780 } : { width: 1280, height: 800 }, isMobile: PHONE, hasTouch: PHONE, permissions: ['clipboard-read', 'clipboard-write'], timezoneId: 'America/Los_Angeles', locale: 'en-US' }), p = await ctx.newPage(); p.setDefaultTimeout(10000);
-    p.on('pageerror', (e) => bad.push(`${name}: ${e.message}`)); p.on('request', (r) => { const u = r.url(); if ((!u.startsWith(URL_) && !/^(blob|data):/.test(u)) || r.method() !== 'GET') outside.add(`${name}: ${r.method()} ${u.slice(0, 90)}`); });
+    p.on('pageerror', (e) => bad.push(`${name}: ${e.message}`)); p.on('request', (r) => { const u = r.url(); if ((!u.startsWith(URL_) && !/^(blob|data|about):/.test(u) && !u.startsWith('https://api.pwnedpasswords.com/range/')) || r.method() !== 'GET') outside.add(`${name}: ${r.method()} ${u.slice(0, 90)}`); });
+    await p.addInitScript(() => { if (!navigator.clipboard) return; let kept = ''; navigator.clipboard.writeText = async (t) => { kept = t; }; navigator.clipboard.readText = async () => kept; }); // the real one is shared by every page
     if (PHONE) await p.addInitScript(() => { navigator.canShare = () => false; });
     const get = async (as, button) => { const [d] = await Promise.all([p.waitForEvent('download'), button.click()]); await d.saveAs(path.join(OUT, as)); say[as] = d.suggestedFilename(); };
     try { await p.goto(`${URL_}/tools/${name.split('#')[0]}`, { waitUntil: 'networkidle' }); await test(p, get); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: wider than the screen`); console.log('done', name, Date.now() - t0); }

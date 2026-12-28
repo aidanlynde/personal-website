@@ -1,7 +1,7 @@
 'use client';
 // The tools as a list of links. In the journey a click opens the tool in the sheet; anywhere else it's a page.
 import { useState } from 'react';
-import { GROUPS, match, TOOLS, type Tool } from './list';
+import { FIRST, GROUPS, match, type Tool } from './list';
 import styles from './tools.module.css';
 
 const path = (art: string, ink: string) => Array.from(art).map((c, i) => (c === ink ? `M${i % 12} ${Math.floor(i / 12)}h1v1h-1z` : '')).join('');
@@ -15,14 +15,15 @@ function Item({ tool, choose, line }: { tool: Tool; choose?: Choose; line?: bool
     </a></li>
   );
 }
-export const Names = ({ choose }: { choose: Choose }) => <ul className={styles.names}>{TOOLS.map((t) => <Item key={t.slug} tool={t} choose={choose} />)}</ul>;
+export const Names = ({ choose }: { choose: Choose }) => <ul className={styles.names}>{FIRST.map((t) => <Item key={t.slug} tool={t} choose={choose} />)}</ul>;
 
-export default function Shelf({ choose }: { choose?: Choose }) {
-  const [query, setQuery] = useState(''), found = match(query);
+/** `more`: they've just seen the first ones, so those go last */
+export default function Shelf({ choose, more }: { choose?: Choose; more?: boolean }) {
+  const [query, setQuery] = useState(''), found = match(query), groups = more ? [...GROUPS.slice(1), GROUPS[0]] : GROUPS;
   return (
     <div className={styles.shelf}>
       <input type="search" aria-label="Find a tool" placeholder="Find a tool" value={query} onChange={(e) => setQuery(e.target.value)} />
-      {GROUPS.map((g) => { const of = found.filter((t) => t.group === g); return of.length > 0 && <section key={g}><h2>{g}</h2><ul>{of.map((t) => <Item key={t.slug} tool={t} choose={choose} line />)}</ul></section>; })}
+      {groups.map((g) => { const of = found.filter((t) => t.group === g); return of.length > 0 && <section key={g}><h2>{g}</h2><ul>{of.map((t) => <Item key={t.slug} tool={t} choose={choose} line />)}</ul></section>; })}
       {!found.length && <p role="status">Nothing for “{query}” yet. <a href="mailto:aidanlynde@gmail.com?subject=An%20idea%20for%20a%20tool">Tell me what you need</a> and I may build it.</p>}
     </div>
   );

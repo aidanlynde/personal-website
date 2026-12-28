@@ -10,7 +10,7 @@ import { commands } from '@/game/store';
 import { AUDITS, LYNDE } from './audits';
 import { Cover, ext, LinkIcon, PreviewClip } from './cards';
 import { CHAPTERS, PERSON, PROJECTS, type RESEARCH_PROJECTS } from './chapters';
-import { TOOLS } from '@/tools/list';
+import { FIRST, TOOLS } from '@/tools/list';
 import { Names } from '@/tools/Shelf';
 import type { SheetView } from './Sheet';
 import { routeMarks, type Word } from './words';
@@ -132,12 +132,10 @@ export function useStops({ go, open, desktop, near }: {
       word: { lines: ['Tools'], fill: 0.8, height: 0.42, top: 0.05 },
       wide: 'text',
       say: <>
-        <p className={styles.lead}>Small jobs that shouldn’t cost money or come with ads. Your files never leave your device.</p>
+        <p className={styles.lead}>Tools to keep your private things private. They’re free, and your files never leave your device.</p>
         <Names choose={(slug) => open({ name: 'tool', slug })} />
         <p className={styles.links}>
-          <button type="button" onClick={() => open({ name: 'tools' })}>See all {TOOLS.length} tools</button>
-          <a href="/training" target="_blank" rel="noreferrer">My Gym Tracker</a>
-          <a href="/routes/crm" target="_blank" rel="noreferrer">Lynde CRM</a>
+          <button type="button" onClick={() => open({ name: 'tools' })}>Explore {TOOLS.length - FIRST.length} more tools</button>
         </p>
       </>,
     },

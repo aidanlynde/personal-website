@@ -1,8 +1,49 @@
-// Every tool, in the order they're shown. The first eight are the ones a phone has room for.
-export type Tool = { slug: string; name: string; line: string; title: string; about: string; words: string; group: 'PDFs' | 'Pictures' | 'Work' | 'Everyday'; art: string };
+// Every tool, in the order they're shown. The Privacy ones are the ones the Tools stop puts forward.
+export type Tool = { slug: string; name: string; line: string; title: string; about: string; words: string; /** in place of the usual promise that nothing leaves the device */ keeps?: string; group: 'Privacy' | 'PDFs' | 'Pictures' | 'Work' | 'Everyday'; art: string };
 
 /* Icons are 12 by 12: # is ink, o is slate. */
 export const TOOLS: Tool[] = [
+  {
+    slug: 'password-generator', name: 'Strong passwords', group: 'Privacy', line: 'Long, random and made on your device.', title: 'Free strong password generator',
+    about: 'Make a strong random password as long as you like. It’s made on your device and never sent or saved.', words: 'password generator random secure strong passphrase',
+    art: '....####.......##..##......#....#......#....#....##########..#........#..#...oo...#..#...oo...#..#...oo...#..#........#..##########.............',
+  },
+  {
+    slug: 'hide-private-info', name: 'Hide private info', group: 'Privacy', line: 'Black out part of a screenshot.', title: 'Black out part of a picture for free',
+    about: 'Cover names, numbers or faces in a screenshot before you share it. What’s underneath is really gone from the saved picture.', words: 'redact censor blur black out screenshot cover anonymize',
+    art: '#############..........##.ooooo....##..........##.########.##.########.##..........##.ooo......##..........##.#####.oo.##..........#############',
+  },
+  {
+    slug: 'photo-info', name: 'Hidden photo info', group: 'Privacy', line: 'See what a photo gives away.', title: 'See and remove hidden photo location data for free',
+    about: 'Photos can carry the place, date and camera they came from. See what yours give away, and save a copy without it.', words: 'exif metadata gps location remove strip privacy camera geotag',
+    art: '#############..........##.##....oo.##.##...o..o##......o..o##...#...oo.##..###..oo.##.#####....##.######...##..........#############............',
+  },
+  {
+    slug: 'lock-pdf', name: 'Lock a PDF', group: 'Privacy', line: 'Add a password, or take one off.', title: 'Password protect or unlock a PDF for free',
+    about: 'Put a password on a PDF so that only the right people can open it. If you know the password, you can take it off too.', words: 'password protect encrypt decrypt unlock remove secure pdf',
+    art: '########....#......#....#.####.#....#......#....#.####.#....#....ooo....#...o...o...#...o...o...#..#######..#..###.###..####.#.###.....#######..',
+  },
+  {
+    slug: 'leaked-password', name: 'Leaked passwords', group: 'Privacy', line: 'Find out if yours is already out there.', title: 'Check if your password has been leaked',
+    about: 'See if a password has turned up in a known data leak, without giving it away.', words: 'breach pwned hacked compromised check password security',
+    keeps: 'It’s free, and your password never leaves your device.',
+    art: '.....oo.........o..o.......o....o......o....o.....########....########....###..###....###..###....####.###....########.......o..........o..o.o..',
+  },
+  {
+    slug: 'lock-file', name: 'Lock a file', group: 'Privacy', line: 'Any file, behind a password.', title: 'Encrypt any file with a password for free',
+    about: 'Lock any file with a password before you email it or put it in the cloud. Open it again on this page.', words: 'encrypt decrypt aes secure password file vault private',
+    art: '...oooooo.....oo....oo....o......o....o......o..#############..........##....##....##....##....##.....#....##....##....##..........#############',
+  },
+  {
+    slug: 'secret-message', name: 'Secret message', group: 'Privacy', line: 'A link only the right person can read.', title: 'Send a secret message with a password for free',
+    about: 'Lock a message inside a link. Only someone with the password can read it, and it’s never stored anywhere.', words: 'encrypted note private password share link privnote one time secret',
+    art: '##############........###.#......#.##..#....#..##...#..#...##....##....##...oooo...##...o..o...##..oooooo..##..oooooo..##..........#############',
+  },
+  {
+    slug: 'check-link', name: 'Check a link', group: 'Privacy', line: 'See where it really goes before you tap.', title: 'Check if a link is suspicious for free',
+    about: 'Paste a link from a text or email to see which site it really belongs to, and any tricks it’s using.', words: 'phishing scam suspicious url safe fake website tracking utm clean link',
+    art: '.....####.......#....#...oo.#.##.#..o..o#....#..o...##..#...o.....##.....o..oo..##....oo..o..##.......o...##...o..o...##....oo..................',
+  },
   {
     slug: 'sign-pdf', name: 'Sign a PDF', group: 'PDFs', line: 'Add your signature, text, dates and ticks.', title: 'Sign a PDF for free',
     about: 'Draw or type your signature, drag it into place and save. You can fill in forms with text, dates and ticks too.', words: 'fill form signature esign docusign write on contract initials',
@@ -54,11 +95,6 @@ export const TOOLS: Tool[] = [
     art: '######......#....#......#.oo.#......#....#......#.oo.#......#....#.o....######.oo.........oooo......########....#.#....#....#..#.#.#....########',
   },
   {
-    slug: 'hide-private-info', name: 'Hide private info', group: 'Pictures', line: 'Black out part of a screenshot.', title: 'Black out part of a picture for free',
-    about: 'Cover names, numbers or faces in a screenshot before you share it. What’s underneath is really gone from the saved picture.', words: 'redact censor blur black out screenshot cover anonymize',
-    art: '#############..........##.ooooo....##..........##.########.##.########.##..........##.ooo......##..........##.#####.oo.##..........#############',
-  },
-  {
     slug: 'screen-recorder', name: 'Screen recorder', group: 'Work', line: 'With your voice. No time limit.', title: 'Free screen recorder with no watermark',
     about: 'Record your screen, a window or a tab with your voice over it, then save the video. There’s no time limit and no watermark. It needs a computer.', words: 'loom record screen video capture microphone demo tutorial',
     art: '#############..........##...oooo...##..oooooo..##..oooooo..##..oooooo..##..oooooo..##...oooo...#############.....##.........##.......######.....',
@@ -78,13 +114,10 @@ export const TOOLS: Tool[] = [
     about: 'Count words, characters and reading time. Change the case, tidy spaces, join broken lines from a PDF, or remove duplicates.', words: 'character count text case converter uppercase lowercase title remove line breaks duplicates sort essay',
     art: '..............##.........#..#........#..#...ooo..####......o.#..#...oooo.#..#..o...o.#..#...oooo............############............########....',
   },
-  {
-    slug: 'password-generator', name: 'Passwords', group: 'Everyday', line: 'Strong ones, made on your device.', title: 'Free strong password generator',
-    about: 'Make a strong random password as long as you like. It’s made on your device and never sent or saved.', words: 'password generator random secure strong passphrase',
-    art: '....####.......##..##......#....#......#....#....##########..#........#..#...oo...#..#...oo...#..#...oo...#..#........#..##########.............',
-  },
 ];
-export const GROUPS = ['PDFs', 'Pictures', 'Work', 'Everyday'] as const;
+export const GROUPS = ['Privacy', 'PDFs', 'Pictures', 'Work', 'Everyday'] as const;
+export const FIRST = TOOLS.filter((t) => t.group === 'Privacy');
+export const promise = (t: Tool) => t.keeps ?? 'It’s free, and nothing you put in leaves your device.';
 export const find = (slug: string) => TOOLS.find((t) => t.slug === slug);
 
 export function match(query: string) {

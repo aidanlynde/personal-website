@@ -29,7 +29,7 @@
 /* over the pages, so that opening it doesn't move them */
 .bar > .panel { position: absolute; z-index: 1; top: 100%; left: 0; right: 0; box-shadow: 0 8px 24px #15171b33; }
 .field { display: grid; gap: 6px; align-content: start; }
-.field > label, .field > span:first-child, .pick legend { font-size: 16px; font-weight: 600; }
+.field > label, .field > span:first-child:not(.both), .pick legend { font-size: 16px; font-weight: 600; }
 .tool :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), select, textarea), .shelf input {
   box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; border: 1px solid #15171b66; border-radius: 6px;
   background: #fbfaf5; color: var(--ink); font: 400 17px/1.4 var(--font-sign);
@@ -132,6 +132,22 @@ canvas.canvas { cursor: crosshair; }
 .hours b[data-h='work'] { background: var(--accent); }
 .hours b[data-on='true'] { outline: 2.5px solid var(--ink); outline-offset: 1px; }
 
+/* ---- keeping things private */
+.tool a { color: inherit; text-underline-offset: .2em; }
+.tool a:hover { color: var(--accent); }
+.stack { display: grid; gap: 18px; }
+.both { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.note, .link { display: block; padding: 16px 18px; border-radius: 12px; background: #fbfaf5; overflow-wrap: anywhere; }
+.note { font-size: 19px; line-height: 1.45; white-space: pre-wrap; }
+.link { max-height: 140px; overflow: auto; font-size: 15px; user-select: all; }
+.facts { display: grid; gap: 4px; }
+.facts div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; }
+.facts dt { color: #4a4e55; }
+.facts dd { overflow-wrap: anywhere; }
+.tool .finds { display: grid; gap: 8px; }
+.finds li { padding-left: 14px !important; border-left: 3px solid #8fa2b3 !important; line-height: 1.35; }
+.tool .finds li[data-bad='true'] { border-color: #9b1c1c !important; font-weight: 500; }
+
 /* ---- the shelf */
 .shelf input { max-width: 420px; }
 .shelf section { margin-top: 26px; }
@@ -161,7 +177,6 @@ canvas.canvas { cursor: crosshair; }
 }
 @media (max-width: 1000px) and (max-aspect-ratio: 11/10) { .names { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; } }
 @media (max-width: 1000px) and (max-aspect-ratio: 11/10), (max-height: 720px) {
-  .names li:nth-child(n + 9) { display: none; }
   .names a { min-height: 44px; gap: 10px; }
   .names strong { font-size: 16px; }
 }

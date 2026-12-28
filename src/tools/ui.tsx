@@ -50,6 +50,16 @@ export function Check({ children, value, set }: { children: ReactNode; value: bo
   return <label className={styles.check}><input type="checkbox" checked={value} onChange={(e) => set(e.target.checked)} />{children}</label>;
 }
 
+/** A password box that can be read back. */
+export function Secret({ label, value, set, fresh }: { label: string; value: string; set: (v: string) => void; fresh?: boolean }) {
+  const [seen, setSeen] = useState(!!fresh);
+  return (
+    <Field label={label} hint={fresh && value && value.length < 12 ? 'Longer is safer. Aim for 12 or more.' : undefined}>{(id) => (
+      <span className={styles.both}><input id={id} type={seen ? 'text' : 'password'} value={value} onChange={(e) => set(e.target.value)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} /><button type="button" aria-pressed={seen} onClick={() => setSeen(!seen)}>{seen ? 'Hide' : 'Show'}</button></span>
+    )}</Field>
+  );
+}
+
 /** Copies, and says so. */
 export function Copy({ text, children = 'Copy', main }: { text: string; children?: ReactNode; main?: boolean }) {
   const [done, setDone] = useState(false);
