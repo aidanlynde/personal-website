@@ -129,17 +129,17 @@ export default function Overlay() {
       const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1);
       if (scrolls(e.target, Math.sign(px), el)) { wheel.swallow(px, e.timeStamp); return; }
       e.preventDefault();
-      const dir = wheel.feed(px, e.timeStamp, tour.travelling(performance.now()));
+      const dir = wheel.feed(px, e.timeStamp, tour.heading(performance.now()));
       if (dir) step(dir);
     };
     // The view follows the finger, and letting go either carries on to the next stop or settles back. Touch events keep
     // coming while the browser scrolls something itself, so a swipe that began on such a thing stays there.
-    let touch: { id: number; x: number; y: number; at: number; dy: number; speed: number; held: boolean; up: boolean; down: boolean } | null = null;
+    let touch: { id: number; x: number; y: number; at: number; dy: number; speed: number; held: boolean; up: boolean; down: boolean; heading: number } | null = null;
     const down = (e: TouchEvent) => {
       if (touch?.held) tour.fly(tour.target);
       const t = e.touches[0];
       touch = blocked.current || e.touches.length > 1 ? null
-        : { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, dy: 0, speed: 0, held: false, up: scrolls(e.target, -1, el), down: scrolls(e.target, 1, el) };
+        : { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, dy: 0, speed: 0, held: false, heading: tour.heading(performance.now()), up: scrolls(e.target, -1, el), down: scrolls(e.target, 1, el) };
     };
     const move = (e: TouchEvent) => {
       const t = touch && Array.from(e.changedTouches).find((c) => c.identifier === touch!.id);
@@ -163,12 +163,14 @@ export default function Overlay() {
       const flick = e.timeStamp - t.at < 90 ? t.speed : 0; // px per ms
       const dir = Math.sign(t.dy);
       const goes = e.type === 'touchend' && (Math.abs(t.dy) > 48 || Math.abs(flick) > 0.35) && flick * dir > -0.15;
-      if (!goes || !tour.step(dir)) tour.fly(tour.target);
+      // one swipe at a time: another in the same direction waits until we have arrived
+      if (!goes || dir === t.heading || !tour.step(dir)) tour.fly(tour.target);
     };
     const key = (e: KeyboardEvent) => {
       const t = e.target instanceof Element ? e.target : document.body;
       if (blocked.current || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || t.closest('input, textarea, select, [contenteditable], dialog')) return;
       const dir = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[e.key] ?? (e.key === ' ' && !t.closest('button, a') ? (e.shiftKey ? -1 : 1) : 0);
+      if (e.repeat && tour.heading(performance.now())) { if (dir) e.preventDefault(); return; }
       if (e.key === 'Home') tour.fly(0);
       else if (e.key === 'End') tour.fly(tour.last);
       else if (dir && !scrolls(t, dir, el)) step(dir);
@@ -245,6 +247,7 @@ export default function Overlay() {
     <div ref={root} className={styles.tour} data-tour-only {...off(exploring)}>
       <picture className={styles.opening}>
         <source media="(orientation: portrait)" srcSet={`/journey/${season}-portrait.webp`} />
+        <source media="(min-aspect-ratio: 7/4)" srcSet={`/journey/${season}-wide.webp`} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img alt="" fetchPriority="high" src={`/journey/${season}-landscape.webp`} />
       </picture>
@@ -261,9 +264,12 @@ export default function Overlay() {
         const set = i === current ? setting : null;
         return (
           <section key={CHAPTERS[i].id} data-chapter={CHAPTERS[i].id} className={styles.stop} data-on={on} {...off(!on)} aria-label={CHAPTERS[i].label}>
-            <Heading className={styles.word} style={set ? { fontSize: set.size, left: set.left, top: set.top, lineHeight: set.leading } : undefined}>
-              {(set?.lines ?? s.word.lines).map((l) => <span key={l}>{l} </span>)}
-            </Heading>
+            <div className={styles.sky}>
+              {/* in the HTML the name is set by the stylesheet (.first), just as setWord will set it */}
+              <Heading className={`${styles.word} ${i || set ? '' : styles.first}`} style={set ? { fontSize: set.size, left: set.left, top: set.top, lineHeight: set.leading } : undefined}>
+                {(set?.lines ?? (i ? s.word.lines : s.word.tall!)).map((l) => <span key={l}>{l} </span>)}
+              </Heading>
+            </div>
             {s.scene}
             <div className={styles.say} data-reading data-wide={s.wide} data-nodrag>{s.say}</div>
           </section>

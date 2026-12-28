@@ -24,7 +24,7 @@
 .about { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px 5vw; animation: turn .6s ease-out; }
 @keyframes turn { from { opacity: 0; transform: translateY(16px); } }
 .picture { width: min(42vw, 640px); aspect-ratio: 15 / 8; }
-.picture > span { height: 100%; }
+.picture > span { height: 100%; border-radius: 10px; }
 .about p { margin: 0 0 14px; max-width: 62ch; }
 .about .summary { font-size: clamp(22px, 2.1vw, 32px); font-weight: 500; line-height: 1.22; letter-spacing: -.01em; text-wrap: balance; }
 .about .out { display: flex; flex-wrap: wrap; gap: 0 22px; }

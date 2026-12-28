@@ -86,6 +86,11 @@ export class Tour {
     const seen = stop === this.target || stop === this.origin;
     return { stop, off, here: seen ? 1 - smooth(0.05, 0.4, Math.abs(off)) : 0 };
   }
+  /** the way we are flying, -1 or 1, until the stop we are bound for can be read; then 0 */
+  heading(now: number) {
+    const left = this.target - this.at(now).pos;
+    return Math.abs(left) > 0.2 ? Math.sign(left) : 0;
+  }
   /** still clearly on the way somewhere */
   travelling(now: number) { return Math.abs(this.at(now).pos - this.target) > NEAR; }
 
@@ -131,21 +136,28 @@ export class WheelSteps {
   private sum = 0; private lastAt = -1e9; private lastSize = 0; private lastDir = 0;
   private average = 0; private armed = true; private even = 0; private steppedAt = -1e9;
 
-  /** px scrolled at time t (ms); returns the step to take: -1, 0 or 1 */
-  feed(px: number, t: number, flying: boolean) {
+  /** px scrolled at time t (ms); returns the step to take: -1, 0 or 1. `heading`: the way we are flying, or 0 once the
+   *  next stop is in view (Tour.heading). A gesture made on the way there is spent, its momentum too, however hard it
+   *  was: only one that begins after arriving moves on. Turning back works at any time. */
+  feed(px: number, t: number, heading: number) {
     const size = Math.abs(px), dir = Math.sign(px), gap = t - this.lastAt;
     if (!dir) return 0;
     this.lastAt = t;
     this.even = Math.abs(size - this.lastSize) < 1 && size >= 40 ? this.even + 1 : 0;
-    const turned = this.lastDir !== 0 && dir !== this.lastDir;
-    if (turned || gap > 400 || (gap > 160 && size >= this.lastSize)) { this.armed = true; this.sum = 0; this.average = 0; }
-    else if (!this.armed && size > 24 && size > this.average * 1.9 && t - this.steppedAt > 300) { this.armed = true; this.sum = 0; }
-    else if (!this.armed && !flying && this.even >= 3 && t - this.steppedAt > 500) { this.armed = true; this.sum = 0; }
+    const turned = this.lastDir !== 0 && dir !== this.lastDir, paused = gap > 400 || (gap > 160 && size >= this.lastSize);
+    const pushed = size > 30 && size > this.average * 2.2 && t - this.steppedAt > 300;
+    // a notched wheel that is simply kept turning
+    const turning = this.even >= 3 && t - this.steppedAt > 1500;
+    if (turned || paused || (!this.armed && (pushed || (turning && !heading)))) {
+      this.armed = !heading || dir === -heading;
+      this.sum = 0;
+      if (turned || paused) this.average = 0;
+    }
     this.lastSize = size; this.lastDir = dir;
     this.average = this.average ? this.average * 0.75 + size * 0.25 : size;
     if (!this.armed) return 0;
     this.sum += px;
-    if (Math.abs(this.sum) < 24) return 0;
+    if (Math.abs(this.sum) < 40) return 0;
     this.steppedAt = t; this.armed = false; this.sum = 0;
     return dir;
   }

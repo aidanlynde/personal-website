@@ -131,7 +131,7 @@
 }
 .facts {
   display: grid;
-  grid-template-columns: 1fr .9fr 1.35fr;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
   margin-top: 18px;
   padding-top: 14px;

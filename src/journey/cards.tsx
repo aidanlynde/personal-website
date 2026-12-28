@@ -86,6 +86,15 @@ const linkArt = {
   ],
 };
 
+export function LinkIcon({ icon }: { icon: keyof typeof linkArt }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="currentColor" fillRule="evenodd" shapeRendering="crispEdges" aria-hidden>
+      <path d={linkArt[icon][0]} />
+      {linkArt[icon][1] && <path fill="#4f7089" d={linkArt[icon][1]} />}
+    </svg>
+  );
+}
+
 export function AboutCard() {
   return (
     <article className={`${styles.card} ${styles.about}`}>
@@ -123,16 +132,7 @@ export function AboutCard() {
         {PERSON.links.map(({ label, href, icon }) => (
           <li key={label}>
             <a href={href} {...ext(href)} aria-label={label} title={label}>
-              <svg
-                viewBox="0 0 16 16"
-                fill="currentColor"
-                fillRule="evenodd"
-                shapeRendering="crispEdges"
-                aria-hidden
-              >
-                <path d={linkArt[icon][0]} />
-                {linkArt[icon][1] && <path fill="#4f7089" d={linkArt[icon][1]} />}
-              </svg>
+              <LinkIcon icon={icon} />
             </a>
           </li>
         ))}

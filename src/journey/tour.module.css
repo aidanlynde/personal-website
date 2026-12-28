@@ -22,7 +22,6 @@
 /* The first frame is in the HTML, so the lake is there before WebGL is. */
 .opening { position: absolute; inset: 0; z-index: -1; transition: opacity .8s ease; }
 .opening img { width: 100%; height: 100%; object-fit: cover; }
-.opening::after { content: ''; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, var(--paper) 80%); }
 :global(html[data-jready]) .opening { opacity: 0; visibility: hidden; transition: opacity .8s ease, visibility 0s .8s; }
 
 .scene { position: absolute; inset: 0; }
@@ -42,7 +41,11 @@
 .stop:first-of-type { --here: 1; visibility: visible; }
 .stop > * { pointer-events: auto; }
 
-/* the heading; once the terrain is up the print pass draws it behind the ridge instead */
+/* the heading. Until the terrain is up it stands in the sky of the opening picture, cut off by its mountains
+   (journey-tools/opening.mjs makes both); then the print pass draws it behind the real ridge. */
+.stop > .sky { position: absolute; inset: 0; pointer-events: none; -webkit-mask: url('/journey/sky-landscape.webp') center / cover no-repeat; mask: url('/journey/sky-landscape.webp') center / cover no-repeat; }
+@media (min-aspect-ratio: 7/4) { .stop > .sky { -webkit-mask-image: url('/journey/sky-wide.webp'); mask-image: url('/journey/sky-wide.webp'); } }
+@media (orientation: portrait) { .stop > .sky { -webkit-mask-image: url('/journey/sky-portrait.webp'); mask-image: url('/journey/sky-portrait.webp'); } }
 .stop .word {
   position: absolute;
   top: 5%;
@@ -57,7 +60,15 @@
   user-select: none;
 }
 .word span { display: block; }
-:global(html[data-jready]) .word { opacity: 0; }
+.stop .first { left: 0; right: 0; top: 11.5%; text-align: center; font-size: min(19.69vw, (100vw - 140px) / 4.647, 62.5vh); }
+.first span { display: inline; }
+@media (max-height: 559.9px) { .stop .first { font-size: min(19.69vw, (100vw - 140px) / 4.647, 45vh); } }
+@media (max-aspect-ratio: 11/10) {
+  .stop .first { top: 3%; font-size: min(42.45vw, 30.48vh); }
+  .first span { display: block; }
+}
+/* the picture and its heading give way together */
+:global(html[data-jready]) .stop .word { opacity: 0; transition: opacity .8s ease; }
 
 .say {
   position: absolute;
@@ -100,6 +111,21 @@
 .tour .links > .cta:hover { background: #dc3928; color: #fff; }
 .lynde { display: block; width: 168px; height: auto; margin: 0 0 14px -3px; }
 
+/* the way in: my work, and the Lynde Engineering button in its own white, black and one red dot */
+.start { display: flex; flex-wrap: wrap; gap: 12px; }
+.say > .start { margin-top: 18px; }
+.tour .start button { display: inline-flex; align-items: center; gap: 11px; min-height: 50px; padding: 0 24px; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; transition: background .3s, box-shadow .3s; }
+.tour .start button:hover { background: var(--ink); }
+.tour .start button:last-child { padding-left: 17px; background: #fff; color: #000; box-shadow: inset 0 0 0 1px #15171b24; }
+.tour .start button:last-child:hover { background: #fff; box-shadow: inset 0 0 0 1.5px #000; }
+.start span { position: relative; width: 24px; height: 25px; background: url('/lynde/mark.svg') center / contain no-repeat; }
+.start span::after { content: ''; position: absolute; left: 54%; top: 50%; width: 4px; height: 4px; border-radius: 50%; background: #dc3928; }
+
+.icons { display: flex; gap: 6px; }
+.say > .icons { margin: 10px 0 0 -10px; }
+.icons a { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 6px; transition: background .3s, translate .3s; }
+.icons svg { width: 26px; height: 26px; }
+.icons a:is(:hover, :focus-visible) { background: #15171b14; translate: 0 -2px; }
 .audits { display: none; }
 .news form { display: flex; flex-wrap: wrap; max-width: 520px; }
 .news form > label, .news :global(.nl-hp) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -125,13 +151,13 @@
   opacity: clamp(0, calc(var(--here) * 1.4 - .15), 1);
   transform: translate3d(0, calc(var(--off) * -300px), 0) scale(calc(1 + var(--off) * .22));
 }
-.stop > .photo { position: absolute; right: 6vw; bottom: calc(var(--profile) + 36px); height: min(56%, 520px); aspect-ratio: 4 / 5; object-fit: cover; }
+.stop > .photo { position: absolute; right: 6vw; bottom: calc(var(--profile) + 36px); height: min(50%, 465px); aspect-ratio: 4 / 5; object-fit: cover; border-radius: 12px; }
 /* every project at once, small enough to leave the view alone */
 .say[data-wide='true'] { width: min(1040px, 92vw); }
 .prints { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 24px; }
 .prints button { display: block; width: 100%; }
 .art { display: block; aspect-ratio: 15 / 8; transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
-.art > span { height: 100%; }
+.art > span { height: 100%; border-radius: 8px; }
 .prints button:hover .art { transform: translateY(-6px); }
 .prints strong { display: block; margin-top: 8px; font-size: 18px; font-weight: 600; line-height: 1.2; }
 .prints button:is(:hover, :focus-visible) strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
@@ -235,6 +261,7 @@
   .prints strong { margin-top: 5px; font-size: 16px; }
   .prints strong + span { display: none; }
   .stop > .photo, .clips { right: 16px; bottom: auto; top: 37%; height: 24%; }
+  .stop > .photo { height: 22%; border-radius: 10px; }
   .globe { right: auto; left: 8vw; top: 25%; width: min(84vw, 50svh); }
   .tour .globe button { font-size: 14px; }
   .stop > .route { display: none; }

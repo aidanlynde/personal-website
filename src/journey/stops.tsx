@@ -8,7 +8,7 @@ import NewsletterForm from '@/app/components/landing/NewsletterForm';
 import { DESTINATIONS } from '@/data/destinations';
 import { commands } from '@/game/store';
 import { AUDITS, LYNDE } from './audits';
-import { Cover, ext, PreviewClip } from './cards';
+import { Cover, ext, LinkIcon, PreviewClip } from './cards';
 import { CHAPTERS, PERSON, PROJECTS, type RESEARCH_PROJECTS } from './chapters';
 import type { SheetView } from './Sheet';
 import { routeMarks, type Word } from './words';
@@ -82,9 +82,9 @@ export function useStops({ go, open, desktop, near }: {
       say: <>
         <p className={styles.lead}>Senior product engineer and founder of Lynde Engineering.</p>
         <p>Based in Chicago, building since 2013.</p>
-        <p className={styles.links}>
+        <p className={styles.start}>
           <button type="button" onClick={to('projects')}>See my work</button>
-          <button type="button" onClick={to('hut')}>Work with me</button>
+          <button type="button" onClick={to('hut')}><span aria-hidden="true" />Work with me</button>
         </p>
       </>,
     },
@@ -94,8 +94,8 @@ export function useStops({ go, open, desktop, near }: {
       scene: <img className={styles.photo} src={PERSON.portrait} alt="Aidan Lynde" draggable={false} />,
       say: <>
         <p className={styles.lead}>{PERSON.bio}</p>
-        <p>Senior product engineer at Vestian, founder of Lynde Engineering. Next stop: Puerto Escondido, Mexico.</p>
-        <p className={styles.links}>{PERSON.links.map((l) => <Out key={l.label} href={l.href}>{l.label}</Out>)}</p>
+        <p>Senior product engineer at Vestian, founder of Lynde Engineering.</p>
+        <ul className={styles.icons}>{PERSON.links.map((l) => <li key={l.label}><a href={l.href} title={l.label} aria-label={l.label} {...ext(l.href)}><LinkIcon icon={l.icon} /></a></li>)}</ul>
       </>,
     },
     {

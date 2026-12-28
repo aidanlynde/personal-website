@@ -34,7 +34,6 @@ export const PERSON = {
   facts: [
     ['Based', 'Chicago, IL'],
     ['Building', 'Since 2013'],
-    ['Next stop', 'Puerto Escondido, MX'],
   ] as [string, string][],
   links: [
     { label: 'Résumé', icon: 'resume' as const, href: '/pdfs/resume.pdf' },

@@ -98,7 +98,7 @@ test('one gesture is one step, whatever made it', () => {
     tour.jump(3);
     for (const [t, px] of events) {
       if (tour.flight && tour.at(t).done) tour.jump(tour.target);
-      const dir = wheel.feed(px, t, tour.travelling(t));
+      const dir = wheel.feed(px, t, tour.heading(t));
       if (dir) tour.step(dir, t);
     }
     return tour.target - 3;
@@ -106,17 +106,22 @@ test('one gesture is one step, whatever made it', () => {
   const flick = (t0: number, peak: number, dir = 1, tail = .93, every = 16) =>
     Array.from({ length: 60 }, (_, i) => [t0 + i * every, dir * peak * tail ** i]).filter(([, px]) => Math.abs(px) >= 1);
   assert.equal(run([[0, 100]]), 1, 'a notch');
-  assert.equal(run([[0, 120], [250, 120]]), 2, 'two notches');
+  assert.equal(run([[0, 120], [250, 120]]), 1, 'a second notch on the way is not another stop');
+  assert.equal(run([[0, 120], [2000, 120]]), 2, 'one after arriving is');
+  assert.equal(run(Array.from({ length: 9 }, (_, i) => [i * 45, 100])), 1, 'a quick spin of the wheel');
   assert.equal(run(flick(0, 90)), 1, 'a flick');
   assert.equal(run(flick(0, 180, 1, .97, 40)), 1, 'a long, hard flick');
-  assert.equal(run([...flick(0, 90), ...flick(450, 90)]), 2, 'two flicks');
+  assert.equal(run([...flick(0, 90), ...flick(450, 90)]), 1, 'two flicks in a row');
+  assert.equal(run([0, 300, 600, 900].flatMap((t) => flick(t, 220).filter(([at]) => at < t + 300))), 1, 'a flurry of hard flicks');
+  assert.equal(run([...flick(0, 90), ...flick(900, 300, 1, .96)]), 1, 'momentum from a flick made on the way');
+  assert.equal(run([...flick(0, 90), ...flick(2000, 90)]), 2, 'a flick after arriving');
   assert.equal(run([...flick(0, 90).slice(0, 20), ...flick(340, 90, -1)]), 0, 'there and back');
   assert.equal(run([[0, 4], [16, 5], [32, 6]]), 0, 'a brush of the fingers');
   const turning = run(Array.from({ length: 40 }, (_, i) => [i * 100, 100]));
-  assert.ok(turning >= 2 && turning <= 4, 'a wheel kept turning walks on: '+turning);
+  assert.ok(turning >= 2 && turning <= 3, 'a wheel kept turning walks on: '+turning);
   const wheel = new WheelSteps();
   wheel.swallow(80, 0);
-  assert.equal(wheel.feed(70, 16, false), 0, 'momentum left over from a scrolled text');
+  assert.equal(wheel.feed(70, 16, 0), 0, 'momentum left over from a scrolled text');
 });
 
 test('real Tour stays continuous at the outlet, over Zermatt and through the summit pan', async () => {
