@@ -63,6 +63,7 @@ try {
     await page.locator('nav a', { hasText: 'Work with me' }).click(); await lands(page, 'hut');
     await page.getByRole('button', { name: 'How the audits work' }).click();
     await page.getByRole('heading', { name: 'Is it safe?' }).waitFor();
+    await page.waitForFunction(() => document.querySelector('dialog').getAnimations().every((a) => a.playState === 'finished')); // risen all the way
     await page.mouse.wheel(0, 600); await page.waitForTimeout(500);
     assert.ok(await page.locator('dialog [data-view=audits] > div').evaluate((e) => e.scrollTop) > 100, 'the wheel scrolls the sheet');
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
