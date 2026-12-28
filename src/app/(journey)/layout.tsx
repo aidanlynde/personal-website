@@ -1,11 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import './journey-global.css';
 
-// /journey is self-contained: its own metadata, kept out of search until launch.
+// The homepage. Its title and link preview are the site's own (../layout.tsx).
 export const metadata: Metadata = {
-  title: 'The Journey | Aidan Lynde',
-  description: 'From a lake at 2538 m to 4478 m, printed in four inks.',
-  robots: { index: false, follow: false },
+  alternates: { canonical: '/' },
 };
 
 export const viewport: Viewport = { themeColor: '#E3E0D6' };

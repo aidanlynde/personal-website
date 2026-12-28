@@ -11,11 +11,18 @@ const nextConfig = {
     // via the tab bar would hide "Resume" and offer "Start" instead.
     staleTimes: { dynamic: 0 },
   },
-  // Consulting has its own site now. Temporary, so browsers don't hold on to it if a page here comes back.
+  // The journey is the homepage now, so the pages it replaced lead to its stops, and consulting to its own site.
+  // Temporary, so browsers don't hold on to them if a page comes back.
   async redirects() {
-    return ['/routes/consulting', '/routes/consulting/calculator'].map((source) => ({
-      source, destination: 'https://www.lynde-engineering.com/', permanent: false,
-    }));
+    const to = (destination, ...sources) => sources.map((source) => ({ source, destination, permanent: false }));
+    return [
+      ...to('/', '/journey'),
+      ...to('/#about', '/routes/about'),
+      ...to('/#projects', '/routes/projects', '/routes/projects/:page'),
+      ...to('/#travel', '/routes/travel'),
+      ...to('/#tools', '/routes/tools'),
+      ...to('https://www.lynde-engineering.com/', '/routes/consulting', '/routes/consulting/calculator'),
+    ];
   },
   async rewrites() {
     return [
