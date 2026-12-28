@@ -16,8 +16,9 @@ import {
 import { getActiveProgram, getExercise, getTemplates, listExercises, listPrograms } from './repo/program'
 import {
   addSessionExercise, assertSessionOwner, deleteSet, getSessionDetail, inProgressSession, listSessions, sessionExerciseOwner, startSession,
-  substituteExercise, upsertSet,
+  setSessionDayMode, substituteExercise, upsertSet,
 } from './repo/sessions'
+import { putCheckin, putRestDay, readinessFor, removeRestDay, restDaysBetween, REST_REASON_LABEL } from './repo/readiness'
 import { getSession } from './session'
 import {
   bool, date, has, isoTimestamp, num, oneOf, optBool, optNum, optOneOf, optStr, optUuid, str, uuid, ValidationError,
@@ -27,6 +28,9 @@ const router = Router()
 router.use(noStore)
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const DAY_MODES = ['push', 'normal', 'reps', 'hold', 'light'] as const
+const READINESS = ['fresh', 'normal', 'rundown'] as const
+const REST_REASONS = ['pain', 'sick', 'tired', 'busy', 'planned'] as const
 
 // ── Auth ────────────────────────────────────────────────────────────────────
 
@@ -118,6 +122,7 @@ router.post('/sessions', withUser(async (req, res, user) => {
     id: uuid(b.id, 'id'),
     templateId: optUuid(b.templateId, 'templateId'),
     date: b.date ? date(b.date, 'date') : todayIn(user.timezone),
+    dayMode: optOneOf(b.dayMode, 'dayMode', DAY_MODES),
   })
   res.status(201)
   return { id }
@@ -148,6 +153,7 @@ router.patch('/sessions/:id', withUser(async (req, _res, user) => {
   if (has(b, 'notes')) { vals.push(optStr(b.notes, 'notes', { max: 4000 })); sets.push(`notes = $${vals.length}`) }
   if (has(b, 'sessionDate')) { vals.push(date(b.sessionDate, 'sessionDate')); sets.push(`session_date = $${vals.length}`) }
   if (sets.length) await query(`UPDATE training_sessions SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $1`, vals)
+  if (has(b, 'dayMode')) await setSessionDayMode(user, id, oneOf(b.dayMode, 'dayMode', DAY_MODES))
   return { ok: true }
 }))
 
@@ -257,6 +263,38 @@ router.put('/recovery', withUser(async (req, _res, user) => {
   return { ok: true }
 }))
 
+// ── Readiness & rest days ───────────────────────────────────────────────────
+
+/** Today's readiness and resolved day mode. */
+router.get('/readiness', withUser(async (req, _res, user) =>
+  readinessFor(user.id, req.query.date ? date(req.query.date, 'date') : todayIn(user.timezone))))
+
+/** One-tap daily check-in: readiness, an optional pain note, and/or a manual day-mode pick (null = use the suggestion). */
+router.put('/checkin', withUser(async (req, _res, user) => {
+  const b = body(req)
+  const day = b.date ? date(b.date, 'date') : todayIn(user.timezone)
+  const input: Parameters<typeof putCheckin>[2] = {}
+  if (has(b, 'readiness')) input.readiness = optOneOf(b.readiness, 'readiness', READINESS)
+  if (has(b, 'painNote')) input.painNote = optStr(b.painNote, 'painNote', { max: 1000 })
+  if (has(b, 'dayMode')) input.dayMode = optOneOf(b.dayMode, 'dayMode', DAY_MODES)
+  await putCheckin(user.id, day, input)
+  return readinessFor(user.id, day)
+}))
+
+/** Mark a day as a deliberate rest day (with reason). Never counts as a missed session. */
+router.put('/rest-days/:date', withUser(async (req, _res, user) => {
+  const b = body(req)
+  const day = date(req.params.date, 'date')
+  await putRestDay(user.id, day, oneOf(b.reason, 'reason', REST_REASONS), optStr(b.note, 'note', { max: 1000 }))
+  return readinessFor(user.id, day)
+}))
+
+router.delete('/rest-days/:date', withUser(async (req, _res, user) => {
+  const day = date(req.params.date, 'date')
+  await removeRestDay(user.id, day)
+  return readinessFor(user.id, day)
+}))
+
 // ── Program editor ──────────────────────────────────────────────────────────
 
 router.get('/exercises', withUser(async (req, _res, user) => ({ exercises: await listExercises(user.id, req.query.archived === '1') })))
@@ -294,7 +332,12 @@ router.get('/pages/session/:id', withUser(async (req, _res, user) => {
   return { session, library: library.map(e => ({ id: e.id, name: e.name, muscle_group: e.muscle_group })) }
 }))
 
-router.get('/pages/history', withUser(async (_req, _res, user) => ({ user, sessions: await listSessions(user.id, { limit: 200 }) })))
+router.get('/pages/history', withUser(async (_req, _res, user) => ({
+  user,
+  sessions: await listSessions(user.id, { limit: 200 }),
+  restDays: (await restDaysBetween(user.id, addDays(todayIn(user.timezone), -400), todayIn(user.timezone)))
+    .map(r => ({ ...r, label: REST_REASON_LABEL[r.reason] })),
+})))
 
 router.get('/pages/progress', withUser(async (_req, _res, user) => {
   const [priority, exercises, weeks] = await Promise.all([prioritySummaries(user), listExercises(user.id), weeklyTotals(user)])

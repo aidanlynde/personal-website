@@ -1,7 +1,7 @@
 // Engine thresholds. Every number here is a starting assumption meant to be refined
 // against real training history — change them in one place and the tests document the
 // behaviour each one controls.
-export const ENGINE_VERSION = 'dp-1.0'
+export const ENGINE_VERSION = 'dp-1.1' // 1.1: day modes (readiness), near-top counts as top, timed-hold steps
 
 export const THRESHOLDS = {
   /**

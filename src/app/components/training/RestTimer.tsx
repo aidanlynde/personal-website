@@ -52,12 +52,16 @@ function fmt(ms: number) {
   return `${ms < 0 ? '+' : ''}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
+/**
+ * Rendered inside the sticky workout header (not as a bottom bar) so it never covers the
+ * set rows — the next set's ✓ sits right where a bottom bar would be.
+ */
 export default function RestTimer() {
   const [rest, setRest] = useState<RestState | null>(null)
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
-    const sync = () => setRest(read())
+    const sync = () => { setRest(read()); setNow(Date.now()) }
     sync()
     window.addEventListener(EVENT, sync)
     window.addEventListener('storage', sync)
@@ -77,20 +81,19 @@ export default function RestTimer() {
       }
       // Auto-dismiss 3 minutes after it ends.
       if (n - rest.endAt > 180_000) write(null)
-    }, 250)
+    }, 500)
     return () => clearInterval(t)
   }, [rest])
 
   if (!rest) return null
   const left = rest.endAt - now
-  const adjust = (d: number) => write({ ...rest, endAt: rest.endAt + d * 1000 })
+  // Read the stored state at tap time so quick repeated taps all count.
+  const adjust = (d: number) => { const cur = read(); if (cur) write({ ...cur, endAt: cur.endAt + d * 1000 }) }
 
   return (
     <div className="tr-rest" role="timer" aria-live="off" aria-label="Rest timer">
       <div className={`tr-rest-time ${left < 0 ? 'tr-rest-over' : ''}`}>{fmt(left)}</div>
-      <div style={{ flex: 1, minWidth: 0, fontSize: '0.8rem', opacity: 0.8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        {left > 0 ? 'Rest' : 'Go'} · {rest.label}
-      </div>
+      <div className="tr-rest-label">{left > 0 ? 'Rest' : 'Go'} · {rest.label}</div>
       <button onClick={() => adjust(-15)} aria-label="Subtract 15 seconds">−15</button>
       <button onClick={() => adjust(15)} aria-label="Add 15 seconds">+15</button>
       <button onClick={() => write(null)} aria-label="Dismiss timer">✕</button>

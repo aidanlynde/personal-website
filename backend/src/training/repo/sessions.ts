@@ -6,7 +6,8 @@ import { ValidationError } from '../validate'
 import type { TrainingUser } from '../user'
 import { getExercise, getOwnedTemplate, type ExerciseRow } from './program'
 import { buildRecommendation, latestRecovery, loadPerformanceInputs, saveRecommendation } from './history'
-import type { Recommendation } from '../progression'
+import { DAY_MODE_LABEL, type DayMode, type Recommendation } from '../progression'
+import { readinessFor } from './readiness'
 
 export interface SetDTO {
   id: string
@@ -47,6 +48,8 @@ export interface SessionExerciseDTO {
   supersetGroup: string | null
   suggestedWeight: number | null
   suggestedUnit: Unit | null
+  /** Smallest load step for this exercise, in the session unit (drives the −/+ nudge). */
+  increment: number
   recommendation: { summary: string; explanation: string[]; action: string; trend: string; targetReps: number[] } | null
   previous: PreviousDTO | null
   techniqueOk: boolean | null
@@ -72,6 +75,8 @@ export interface SessionDTO {
   cooldownNotes: string | null
   targetMinutes: number | null
   unit: Unit
+  dayMode: DayMode
+  dayModeLabel: string
   exercises: SessionExerciseDTO[]
 }
 
@@ -91,14 +96,14 @@ interface PlannedExercise {
 
 async function insertSessionExercise(
   db: Queryable, user: TrainingUser, sessionId: string, seId: string, sortOrder: number, p: PlannedExercise,
-  today: string, substitutedForId: string | null = null,
+  today: string, dayMode: DayMode, substitutedForId: string | null = null,
 ): Promise<void> {
   const inputs = await loadPerformanceInputs(user.id, { exerciseIds: [p.exercise.id], excludeSessionId: sessionId }, db)
   const recovery = await latestRecovery(user.id, addDays(today, -3), db)
   const { rec, history } = buildRecommendation({
     exercise: p.exercise,
     target: { sets: p.sets, repMin: p.repMin, repMax: p.repMax, priority: p.priority, restSeconds: p.restSeconds },
-    unit: user.unit, inputs, recovery,
+    unit: user.unit, inputs, recovery, dayMode,
   })
   const basedOn = history.length ? history[history.length - 1].sessionId : null
   const recId = await saveRecommendation(db, user.id, p.exercise, rec, basedOn, user.unit)
@@ -126,7 +131,7 @@ async function insertSessionExercise(
 }
 
 export async function startSession(
-  user: TrainingUser, input: { id: string; templateId: string | null; date: string },
+  user: TrainingUser, input: { id: string; templateId: string | null; date: string; dayMode?: DayMode | null },
 ): Promise<string> {
   const existing = await query<{ user_id: string }>('SELECT user_id FROM training_sessions WHERE id = $1', [input.id])
   if (existing[0]) {
@@ -148,12 +153,15 @@ export async function startSession(
     await query("UPDATE training_sessions SET status = 'abandoned', updated_at = NOW() WHERE id = $1", [open.id])
   }
 
+  // Today's mode: an explicit pick, else whatever the readiness check-in resolves to.
+  const dayMode = input.dayMode ?? (await readinessFor(user.id, input.date)).mode
+
   return withTransaction(async db => {
     await db.query(
-      `INSERT INTO training_sessions (id, user_id, program_id, template_id, name, kind, is_required, session_date)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      `INSERT INTO training_sessions (id, user_id, program_id, template_id, name, kind, is_required, session_date, day_mode)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
       [input.id, user.id, template?.programId ?? null, template?.id ?? null, template?.name ?? 'Freestyle workout',
-        template?.kind ?? 'optional', template?.isRequired ?? false, input.date],
+        template?.kind ?? 'optional', template?.isRequired ?? false, input.date, dayMode],
     )
     for (const [i, te] of (template?.exercises ?? []).entries()) {
       const exercise = await getExercise(user.id, te.exercise_id, db)
@@ -162,7 +170,7 @@ export async function startSession(
       await insertSessionExercise(db, user, input.id, seId, i, {
         exercise, templateExerciseId: te.id, sets: te.target_sets, repMin: te.rep_min, repMax: te.rep_max,
         restSeconds: te.rest_seconds_max, priority: te.priority, isOptional: te.is_optional, supersetGroup: te.superset_group,
-      }, input.date)
+      }, input.date, dayMode)
     }
     return input.id
   })
@@ -181,11 +189,11 @@ export async function inProgressSession(userId: string, excludeId?: string) {
 
 // ── Ownership helpers ───────────────────────────────────────────────────────
 
-export async function assertSessionOwner(userId: string, sessionId: string, db?: Queryable): Promise<{ session_date: string; status: string }> {
-  const sql = 'SELECT session_date, status FROM training_sessions WHERE id = $1 AND user_id = $2'
+export async function assertSessionOwner(userId: string, sessionId: string, db?: Queryable): Promise<{ session_date: string; status: string; day_mode: DayMode }> {
+  const sql = "SELECT session_date, status, COALESCE(day_mode, 'normal') AS day_mode FROM training_sessions WHERE id = $1 AND user_id = $2"
   const rows = db ? (await db.query(sql, [sessionId, userId])).rows : await query(sql, [sessionId, userId])
   if (!rows[0]) throw new NotFoundError('Session not found')
-  return rows[0] as { session_date: string; status: string }
+  return rows[0] as { session_date: string; status: string; day_mode: DayMode }
 }
 
 export async function sessionExerciseOwner(userId: string, seId: string): Promise<{ session_id: string; exercise_id: string; session_date: string } | null> {
@@ -217,7 +225,7 @@ export async function addSessionExercise(
     await insertSessionExercise(db, user, sessionId, input.id, n, {
       exercise, templateExerciseId: null, sets: last?.target_sets ?? 3, repMin: last?.rep_min ?? 8, repMax: last?.rep_max ?? 12,
       restSeconds: last?.rest_seconds_max ?? 90, priority: last?.priority ?? 'accessory', isOptional: false, supersetGroup: null,
-    }, session.session_date)
+    }, session.session_date, session.day_mode)
   })
 }
 
@@ -232,6 +240,7 @@ export async function substituteExercise(user: TrainingUser, seId: string, newEx
   const exercise = await getExercise(user.id, newExerciseId)
   if (!exercise) throw new NotFoundError('Exercise not found')
   if (exercise.id === owner.exercise_id) return
+  const { day_mode: dayMode } = await assertSessionOwner(user.id, owner.session_id)
 
   await withTransaction(async db => {
     const { rows: [se] } = await db.query(
@@ -242,7 +251,7 @@ export async function substituteExercise(user: TrainingUser, seId: string, newEx
       exercise,
       target: { sets: se.planned_sets ?? 3, repMin: se.planned_rep_min ?? 8, repMax: se.planned_rep_max ?? 12,
         priority: se.priority, restSeconds: se.planned_rest_seconds },
-      unit: user.unit, inputs, recovery: null,
+      unit: user.unit, inputs, recovery: null, dayMode,
     })
     const recId = await saveRecommendation(db, user.id, exercise, rec, history.at(-1)?.sessionId ?? null, user.unit)
     const original = se.substituted_for_id ?? se.exercise_id
@@ -308,13 +317,52 @@ export async function deleteSet(user: TrainingUser, setId: string): Promise<void
   )
 }
 
+/**
+ * Switch a workout's day mode mid-session. Exercises that haven't had a working set
+ * checked off get fresh suggestions for the new mode (load + rep targets); anything
+ * already started keeps what you're doing.
+ */
+export async function setSessionDayMode(user: TrainingUser, sessionId: string, dayMode: DayMode): Promise<void> {
+  await assertSessionOwner(user.id, sessionId)
+  await withTransaction(async db => {
+    await db.query('UPDATE training_sessions SET day_mode = $2, updated_at = NOW() WHERE id = $1', [sessionId, dayMode])
+    const { rows: ses } = await db.query(
+      `SELECT se.id, se.exercise_id, se.planned_sets, se.planned_rep_min, se.planned_rep_max, se.planned_rest_seconds, se.priority
+       FROM training_session_exercises se
+       WHERE se.session_id = $1 AND NOT se.skipped
+         AND NOT EXISTS (SELECT 1 FROM training_sets ts WHERE ts.session_exercise_id = se.id AND ts.kind = 'working' AND ts.completed)`,
+      [sessionId])
+    for (const se of ses) {
+      const exercise = await getExercise(user.id, se.exercise_id, db)
+      if (!exercise) continue
+      const inputs = await loadPerformanceInputs(user.id, { exerciseIds: [exercise.id], excludeSessionId: sessionId }, db)
+      const { rec, history } = buildRecommendation({
+        exercise,
+        target: { sets: se.planned_sets ?? 3, repMin: se.planned_rep_min ?? 8, repMax: se.planned_rep_max ?? 12,
+          priority: se.priority, restSeconds: se.planned_rest_seconds },
+        unit: user.unit, inputs, recovery: null, dayMode,
+      })
+      const recId = await saveRecommendation(db, user.id, exercise, rec, history.at(-1)?.sessionId ?? null, user.unit)
+      await db.query(
+        'UPDATE training_session_exercises SET suggested_weight = $2, suggested_unit = $3, recommendation_id = $4, updated_at = NOW() WHERE id = $1',
+        [se.id, rec.suggestedWeight, user.unit, recId])
+      if (rec.suggestedWeight !== null) {
+        await db.query(
+          `UPDATE training_sets SET weight = $2, unit = $3, client_updated_at = NOW(), updated_at = NOW()
+           WHERE session_exercise_id = $1 AND kind = 'working' AND NOT completed`,
+          [se.id, rec.suggestedWeight, user.unit])
+      }
+    }
+  })
+}
+
 // ── Read ────────────────────────────────────────────────────────────────────
 
 export async function getSessionDetail(user: TrainingUser, sessionId: string): Promise<SessionDTO | null> {
   const [s] = await query<{
     id: string; name: string; kind: string; status: SessionDTO['status']; session_date: string; started_at: Date;
     completed_at: Date | null; notes: string | null; template_id: string | null; warmup_notes: string | null;
-    cooldown_notes: string | null; target_minutes: number | null
+    cooldown_notes: string | null; target_minutes: number | null; day_mode: DayMode | null
   }>(
     `SELECT s.*, t.warmup_notes, t.cooldown_notes, t.target_minutes FROM training_sessions s
      LEFT JOIN training_workout_templates t ON t.id = s.template_id
@@ -331,14 +379,15 @@ export async function getSessionDetail(user: TrainingUser, sessionId: string): P
     suggested_weight: number | null; suggested_unit: Unit | null; technique_ok: boolean | null; pain_flag: boolean;
     skipped: boolean; notes: string | null; equipment_key: string; substituted_for_id: string | null; sub_name: string | null;
     rec_summary: string | null; rec_details: { explanation: string[] } | null; rec_action: string | null; rec_trend: string | null;
-    rec_target_reps: number[] | null; template_note: string | null
+    rec_target_reps: number[] | null; template_note: string | null; increment_lb: number | null; increment_kg: number | null
   }>(
     `SELECT se.*, e.name, e.muscle_group, e.equipment, e.is_bodyweight, e.measure, e.per_side, e.instructions, e.bracing_cues,
             e.notes AS exercise_notes, orig.name AS sub_name, te.notes AS template_note,
             r.summary AS rec_summary, r.details AS rec_details, r.action AS rec_action, r.trend AS rec_trend,
-            r.target_reps AS rec_target_reps
+            r.target_reps AS rec_target_reps, pc.increment_lb, pc.increment_kg
      FROM training_session_exercises se
      JOIN training_exercises e ON e.id = se.exercise_id
+     LEFT JOIN training_progression_configs pc ON pc.exercise_id = se.exercise_id
      LEFT JOIN training_exercises orig ON orig.id = se.substituted_for_id
      LEFT JOIN training_template_exercises te ON te.id = se.template_exercise_id
      LEFT JOIN training_recommendations r ON r.id = se.recommendation_id
@@ -389,6 +438,8 @@ export async function getSessionDetail(user: TrainingUser, sessionId: string): P
     cooldownNotes: s.cooldown_notes,
     targetMinutes: s.target_minutes,
     unit: user.unit,
+    dayMode: s.day_mode ?? 'normal',
+    dayModeLabel: DAY_MODE_LABEL[s.day_mode ?? 'normal'],
     exercises: exRows.map(r => {
       const prev = prevRows.find(p => p.exercise_id === r.exercise_id && p.equipment_key === r.equipment_key)
       return {
@@ -412,6 +463,7 @@ export async function getSessionDetail(user: TrainingUser, sessionId: string): P
         supersetGroup: r.superset_group,
         suggestedWeight: r.suggested_weight,
         suggestedUnit: r.suggested_unit,
+        increment: Number(user.unit === 'kg' ? r.increment_kg ?? 2.5 : r.increment_lb ?? 5),
         recommendation: r.rec_summary
           ? { summary: r.rec_summary, explanation: r.rec_details?.explanation ?? [], action: r.rec_action!, trend: r.rec_trend!, targetReps: r.rec_target_reps ?? [] }
           : null,

@@ -96,16 +96,26 @@ export function countsAsDone(s: SessionMeta, perfs: Performance[]): boolean {
   return s.status === 'in_progress' && perfs.some(p => p.sessionId === s.id)
 }
 
-export function adherence(sessions: SessionMeta[], perfs: Performance[], plannedRequired: number) {
+/**
+ * Required-session adherence for one week. Each deliberate rest day (logged with a
+ * reason) excuses one required session that wasn't done, so resting never reads as
+ * missed work: `planned` is what was still expected after rest days.
+ */
+export function adherence(sessions: SessionMeta[], perfs: Performance[], plannedRequired: number, restDays = 0) {
   const done = sessions.filter(s => countsAsDone(s, perfs))
   // Each required template counts once per week (the weekend session can move days).
   const requiredDone = new Set(done.filter(s => s.isRequired).map(s => s.templateId ?? s.id)).size
   const completedRequired = Math.min(requiredDone, plannedRequired)
+  const excused = Math.min(restDays, plannedRequired - completedRequired)
+  const planned = plannedRequired - excused
   return {
-    planned: plannedRequired,
+    planned,
+    scheduled: plannedRequired,
+    rested: restDays,
+    excused,
     completedRequired,
     completedOptional: done.filter(s => !s.isRequired).length,
-    pct: plannedRequired ? Math.round((completedRequired / plannedRequired) * 100) : null,
+    pct: planned ? Math.round((completedRequired / planned) * 100) : plannedRequired ? 100 : null,
   }
 }
 
@@ -197,12 +207,14 @@ export interface ReportInput {
   plannedRequiredPerWeek: number
   recovery: RecoveryMeta[]
   sauna: SaunaMeta[]
+  /** Deliberate rest days in the period. */
+  restDays?: { date: string; reason: string; note: string | null }[]
 }
 
 export function weeklyReport(input: ReportInput) {
   const meta = new Map(input.exercises.map(e => [e.id, e]))
   const perfs = input.perfsInPeriod
-  const adh = adherence(input.sessions, perfs, input.plannedRequiredPerWeek)
+  const adh = adherence(input.sessions, perfs, input.plannedRequiredPerWeek, input.restDays?.length ?? 0)
   const doneIds = uniq(perfs.map(p => p.exerciseId))
 
   const changes: { exerciseId: string; name: string; isPriority: boolean; changePct: number; verdict: string }[] = []
@@ -295,7 +307,8 @@ export function monthlyReport(input: ReportInput) {
     const wEnd = addDays(w, 6)
     const inWeek = (d: string) => d >= w && d <= wEnd && d >= input.start && d <= input.end
     const wp = perfs.filter(p => inWeek(p.date))
-    const adh = adherence(input.sessions.filter(s => inWeek(s.date)), wp, input.plannedRequiredPerWeek)
+    const adh = adherence(input.sessions.filter(s => inWeek(s.date)), wp, input.plannedRequiredPerWeek,
+      input.restDays?.filter(r => inWeek(r.date)).length ?? 0)
     weeks.push({
       start: w,
       sets: wp.reduce((a, p) => a + p.sets.length, 0),

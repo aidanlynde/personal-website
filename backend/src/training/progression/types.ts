@@ -77,7 +77,13 @@ export interface Target {
   repMax: number
   priority: Priority
   restSeconds: number | null
+  /** Timed holds progress in ~5% steps instead of +1. */
+  measure?: 'reps' | 'seconds'
 }
+
+export type DayMode = 'push' | 'normal' | 'reps' | 'hold' | 'light'
+export type Readiness = 'fresh' | 'normal' | 'rundown'
+export type RestReason = 'pain' | 'sick' | 'tired' | 'busy' | 'planned'
 
 export type TrendStatus =
   | 'insufficient_data'
@@ -124,6 +130,7 @@ export type Action =
   | 'reduce_load'
   | 'hold_pain'
   | 'hold_technique'
+  | 'light_day'
 
 /** Structured reason codes; text lives in explain.ts. */
 export type Reason =
@@ -146,6 +153,8 @@ export type Reason =
   | { code: 'trend'; trend: TrendResult }
   | { code: 'decline_blocks_increase' }
   | { code: 'recovery_context'; recovery: RecoveryContext }
+  | { code: 'day_mode'; mode: DayMode; detail: 'push_load' | 'push_reps' | 'reps' | 'reps_instead_of_load' | 'hold' | 'light' | 'unchanged' }
+  | { code: 'day_mode_blocked'; mode: DayMode }
 
 export type ReviewTopic = 'recovery' | 'sleep' | 'food' | 'execution' | 'rest' | 'fatigue' | 'programming'
 
@@ -158,6 +167,8 @@ export interface Decision {
   review: ReviewTopic[]
   /** Comparable working weight from the last session (context for the UI). */
   lastWeight: number | null
+  /** The day mode applied on top of the base decision (absent = normal). */
+  dayMode?: DayMode
 }
 
 export interface Recommendation extends Decision {

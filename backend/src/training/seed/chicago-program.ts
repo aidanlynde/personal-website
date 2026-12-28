@@ -79,7 +79,14 @@ export const EXERCISES: SeedExercise[] = [
     cues: 'Bent-knee calf work with a controlled range.', notes: 'Lower-leg development is a primary goal.' },
   { slug: 'tibialis-raise', name: 'Tibialis Raise', muscle: 'tibialis', equipment: 'other',
     cues: 'Controlled dorsiflexion without swinging.' },
-  // Wednesday (recovery + core)
+  // Wednesday (core)
+  { slug: 'hanging-leg-raise', name: 'Hanging Leg Raise', muscle: 'core', equipment: 'bodyweight', bodyweight: true,
+    instructions: 'Weight field = added load (dumbbell between the feet or ankle weights); 0 = bodyweight. Add load once every set reaches the top of the range.',
+    cues: 'Dead hang, ribs down, curl the pelvis up — no swinging. Lower under control.' },
+  { slug: 'plank-circuit', name: 'Plank Circuit (max time)', muscle: 'core', equipment: 'bodyweight', bodyweight: true, measure: 'seconds', policy: 'reps_only',
+    instructions: 'One continuous hold, as long as you can: front plank → when it fades, right side plank → left side plank → push-up (high) plank → back to front plank. Keep rotating until you drop. Log the TOTAL seconds for the round. Goal: beat the total.',
+    cues: 'Straight line head to heels, glutes squeezed, no sagging hips. Switch positions instead of breaking form.' },
+  // Older recovery/core work, kept in the library
   { slug: 'dead-bug', name: 'Dead Bug', muscle: 'core', equipment: 'bodyweight', bodyweight: true, perSide: true, policy: 'manual',
     cues: 'Lower back stays in contact with the floor; slow exhale on each reach.' },
   { slug: 'bird-dog', name: 'Bird Dog', muscle: 'core', equipment: 'bodyweight', bodyweight: true, perSide: true, policy: 'manual',
@@ -130,15 +137,13 @@ export const TEMPLATES: SeedTemplate[] = [
   { name: 'Legs + Ankles', day: 1, kind: 'lifting', required: true, minutes: 70, slots: [
     slot('leg-press', 4, [8, 12], [120, 180], 'primary'),
     slot('barbell-rdl', 4, [6, 10], [120, 180], 'primary'),
-    slot('seated-calf-raise', 4, [10, 20], [60, 90], 'secondary'),
+    slot('seated-leg-curl', 3, [10, 15], [60, 90], 'secondary'),
     slot('tibialis-raise', 3, [15, 25], [60, 60], 'accessory'),
   ] },
-  { name: 'Recovery + Core', day: 2, kind: 'recovery', required: false, minutes: 15,
-    notes: 'Optional recovery work — not a required lifting session.', slots: [
-    slot('dead-bug', 2, [8, 8], [30, 45], 'accessory', { notes: 'Per side' }),
-    slot('bird-dog', 2, [8, 8], [30, 45], 'accessory', { notes: 'Per side' }),
-    slot('side-plank', 2, [20, 40], [30, 45], 'accessory', { notes: 'Seconds per side' }),
-    slot('short-foot', 1, [120, 180], [30, 30], 'accessory', { notes: '2–3 minutes total' }),
+  { name: 'Core', day: 2, kind: 'recovery', required: false, minutes: 30,
+    notes: 'Core session (~25–30 min): hanging leg raises, then the plank circuit. Optional — skipping never counts against you.', slots: [
+    slot('hanging-leg-raise', 4, [8, 15], [90, 120], 'secondary'),
+    slot('plank-circuit', 2, [60, 1200], [180, 240], 'secondary', { notes: 'Seconds per round. Round 1 is the max attempt; round 2 builds volume.' }),
   ] },
   { name: 'Chest + Shoulders + Arms', day: 3, kind: 'lifting', required: true, minutes: 75, slots: [
     slot('bench-press', 4, [5, 8], [120, 180], 'primary'),

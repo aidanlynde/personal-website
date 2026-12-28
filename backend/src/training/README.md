@@ -29,7 +29,10 @@ npm run training:setup-user -- <username>                       # optional: crea
 ```
 
 ## Layout
-- `progression/` — deterministic double-progression engine (thresholds in `config.ts`)
+- `progression/` — deterministic double-progression engine (thresholds in `config.ts`). `daymode.ts` layers
+  today's readiness on top: Push / Normal / Build reps / Hold / Light, suggested from the daily check-in and
+  recent rest days (`repo/readiness.ts`), overridable on the dashboard or mid-workout.
+- Rest days (`training_rest_days`) carry a reason; each excuses one required session in adherence.
 - `analytics/` — PRs, weekly/monthly reports (pure)
 - `repo/` — database access · `router.ts` — HTTP API · `migrate.ts` — startup migrations/bootstrap
 - `db.ts` — separate pool with training-only type parsers (CRM queries unaffected)

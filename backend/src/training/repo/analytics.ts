@@ -8,6 +8,8 @@ import { nextWorkout, todaysWorkout } from '../schedule'
 import type { TrainingUser } from '../user'
 import { buildRecommendation, latestRecovery, loadPerformanceInputs, toPerformances } from './history'
 import { getActiveProgram, getTemplates, listExercises, type TemplateRow } from './program'
+import { readinessFor, restDaysBetween, REST_REASON_LABEL } from './readiness'
+import type { DayMode } from '../progression'
 import { listSessions } from './sessions'
 
 export async function exerciseMeta(userId: string): Promise<ExerciseMeta[]> {
@@ -31,7 +33,7 @@ async function sessionsBetween(userId: string, start: string, end: string): Prom
 }
 
 async function loadReportInput(user: TrainingUser, start: string, end: string): Promise<ReportInput> {
-  const [inputs, sessions, exercises, planned, recovery, sauna] = await Promise.all([
+  const [inputs, sessions, exercises, planned, recovery, sauna, restDays] = await Promise.all([
     loadPerformanceInputs(user.id, { until: end }),
     sessionsBetween(user.id, start, end),
     exerciseMeta(user.id),
@@ -42,6 +44,7 @@ async function loadReportInput(user: TrainingUser, start: string, end: string): 
     query<{ log_date: string; completed: boolean; duration_minutes: number | null }>(
       'SELECT log_date, completed, duration_minutes FROM training_sauna_logs WHERE user_id = $1 AND log_date BETWEEN $2 AND $3',
       [user.id, start, end]),
+    restDaysBetween(user.id, start, end),
   ])
   const history = toPerformances(inputs, user.unit)
   return {
@@ -50,6 +53,7 @@ async function loadReportInput(user: TrainingUser, start: string, end: string): 
     perfsInPeriod: history.filter(p => p.date >= start && p.date <= end),
     recovery: recovery.map((r): RecoveryMeta => ({ date: r.log_date, energy: r.energy, sleep: r.sleep, soreness: r.soreness, painNote: r.pain_note })),
     sauna: sauna.map((s): SaunaMeta => ({ date: s.log_date, completed: s.completed, durationMinutes: s.duration_minutes })),
+    restDays,
   }
 }
 
@@ -156,17 +160,18 @@ export async function weeklyTotals(user: TrainingUser, n = 12) {
   const today = todayIn(user.timezone)
   const first = addDays(weekStart(today), -7 * (n - 1))
   const end = addDays(weekStart(today), 6)
-  const [perfs, sessions, planned] = await Promise.all([
+  const [perfs, sessions, planned, rests] = await Promise.all([
     loadPerformanceInputs(user.id, { since: first }).then(i => toPerformances(i, user.unit)),
     sessionsBetween(user.id, first, end),
     plannedRequiredPerWeek(user.id),
+    restDaysBetween(user.id, first, end),
   ])
   const out: { start: string; sets: number; completedRequired: number; planned: number; current: boolean }[] = []
   for (let w = first; w <= end; w = addDays(w, 7)) {
     const wEnd = addDays(w, 6)
     const wp = perfs.filter(p => p.date >= w && p.date <= wEnd)
-    const adh = adherence(sessions.filter(s => s.date >= w && s.date <= wEnd), wp, planned)
-    out.push({ start: w, sets: wp.reduce((a, p) => a + p.sets.length, 0), completedRequired: adh.completedRequired, planned, current: w === weekStart(today) })
+    const adh = adherence(sessions.filter(s => s.date >= w && s.date <= wEnd), wp, planned, rests.filter(r => r.date >= w && r.date <= wEnd).length)
+    out.push({ start: w, sets: wp.reduce((a, p) => a + p.sets.length, 0), completedRequired: adh.completedRequired, planned: adh.planned, current: w === weekStart(today) })
   }
   return out
 }
@@ -181,7 +186,7 @@ export interface UpcomingRec {
   rec: Recommendation
 }
 
-async function recommendationsFor(user: TrainingUser, template: TemplateRow, today: string): Promise<UpcomingRec[]> {
+async function recommendationsFor(user: TrainingUser, template: TemplateRow, today: string, dayMode: DayMode = 'normal'): Promise<UpcomingRec[]> {
   const slots = template.exercises.filter(s => !s.is_optional)
   if (!slots.length) return []
   const all = await listExercises(user.id, true)
@@ -191,7 +196,7 @@ async function recommendationsFor(user: TrainingUser, template: TemplateRow, tod
     const exercise = all.find(e => e.id === s.exercise_id)
     if (!exercise) return []
     const { rec } = buildRecommendation({
-      exercise, unit: user.unit, recovery,
+      exercise, unit: user.unit, recovery, dayMode,
       inputs: inputs.filter(i => i.exerciseId === exercise.id),
       target: { sets: s.target_sets, repMin: s.rep_min, repMax: s.rep_max, priority: s.priority, restSeconds: s.rest_seconds_max },
     })
@@ -212,7 +217,20 @@ export async function dashboardData(user: TrainingUser) {
   const inProgress = (await listSessions(user.id, { status: 'in_progress', limit: 1 }))[0] ?? null
   const recent = (await listSessions(user.id, { status: 'completed', limit: 5 }))
   const focusTemplate = todays && !doneToday ? todays.template : next?.template ?? null
-  const recs = focusTemplate ? await recommendationsFor(user, focusTemplate, today) : []
+  const readiness = await readinessFor(user.id, today)
+  const restDays = await restDaysBetween(user.id, wStart, addDays(wStart, 6))
+  // Today's targets reflect today's mode; a preview of a later session uses normal progression.
+  const focusIsToday = Boolean(todays && !doneToday && focusTemplate === todays.template)
+  const recs = focusTemplate ? await recommendationsFor(user, focusTemplate, today, focusIsToday ? readiness.mode : 'normal') : []
+
+  // A required session missed earlier this week (rested or not) can be made up on a day
+  // with nothing required scheduled — e.g. legs moved from a Tuesday rest day to Friday.
+  const dow = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7
+  const todayIsRequired = Boolean(todays?.template.isRequired)
+  const makeUp = !todayIsRequired && !readiness.restDay && !inProgress
+    ? templates.filter(t => t.isRequired && t.dayOfWeek !== null && t.dayOfWeek < dow && !doneThisWeek.has(t.id)
+        && !t.altDays.some(a => a >= dow)).map(t => ({ id: t.id, name: t.name }))
+    : []
 
   const allPerfs = toPerformances(await loadPerformanceInputs(user.id, { since: addDays(today, -180) }), user.unit)
   const meta = new Map((await exerciseMeta(user.id)).map(e => [e.id, e]))
@@ -236,7 +254,13 @@ export async function dashboardData(user: TrainingUser) {
     startsOn: program?.started_on && program.started_on > today ? program.started_on : null,
     daysUntilStart: program?.started_on && program.started_on > today ? daysBetween(today, program.started_on) : null,
     weekCompleted: weekSessions.filter(s => s.status === 'completed' && s.isRequired).length,
-    plannedPerWeek: templates.filter(t => t.isRequired).length,
+    // Rest days with a reason excuse a required session: they never read as missed work.
+    plannedPerWeek: Math.max(
+      Math.min(templates.filter(t => t.isRequired).length, weekSessions.filter(s => s.status === 'completed' && s.isRequired).length),
+      templates.filter(t => t.isRequired).length - restDays.length),
+    weekRested: restDays.map(r => ({ ...r, label: REST_REASON_LABEL[r.reason] })),
+    readiness,
+    makeUp,
     todays: todays ? { template: todays.template, isAlternate: todays.isAlternate, done: Boolean(doneToday) } : null,
     next: next ? { template: next.template, date: next.date } : null,
     focusTemplate,

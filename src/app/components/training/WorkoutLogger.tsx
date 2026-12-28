@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionDTO, SessionExerciseDTO, SetDTO } from '@training/repo/sessions'
 import { formatWeight } from '@training/units'
 import { api, enqueue, flushNow, newId, pendingOps, subscribeSync, type SyncState } from './client'
@@ -11,6 +11,14 @@ import RecoveryForm, { type RecoveryValue } from './RecoveryForm'
 import RestTimer, { startRest } from './RestTimer'
 
 interface LibraryExercise { id: string; name: string; muscle_group: string }
+
+const DAY_MODES: { value: SessionDTO['dayMode']; label: string }[] = [
+  { value: 'push', label: 'Push' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'reps', label: 'Reps' },
+  { value: 'hold', label: 'Hold' },
+  { value: 'light', label: 'Light' },
+]
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 
@@ -79,13 +87,16 @@ export default function WorkoutLogger({ initial, library }: { initial: SessionDT
     setSessionState(next)
     return next
   }, [])
-  const [sync, setSync] = useState<SyncState>({ pending: 0, status: 'idle' })
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [finishing, setFinishing] = useState(false)
   const [toast, setToast] = useState('')
   const [showWarmup, setShowWarmup] = useState(false)
   const [adding, setAdding] = useState(false)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>()
+  // Exercises already finished when the page opened start collapsed. Ones finished during
+  // this visit stay open, so the card under your thumb never jumps away mid-tap.
+  const [initiallyDone] = useState(() => new Set(initial.exercises.filter(isExerciseDone).map(e => e.id)))
+  const lastToggle = useRef<{ id: string; at: number }>({ id: '', at: 0 })
   const active = session.status === 'in_progress'
   const elapsed = useElapsed(session.startedAt, active)
 
@@ -97,7 +108,14 @@ export default function WorkoutLogger({ initial, library }: { initial: SessionDT
 
   useEffect(() => {
     setSession(s => overlayPending(s))
-    const unsub = subscribeSync(setSync)
+    // Sync status renders in <SyncBadge>; here we only surface errors, so a save never
+    // re-renders the whole workout.
+    let lastError: string | undefined
+    const unsub = subscribeSync(st => {
+      const err = st.status === 'error' ? st.error : undefined
+      if (err && err !== lastError) say(err)
+      lastError = err
+    })
     flushNow()
     const beforeUnload = (e: BeforeUnloadEvent) => {
       if (pendingOps().length) { flushNow(); e.preventDefault() }
@@ -106,9 +124,7 @@ export default function WorkoutLogger({ initial, library }: { initial: SessionDT
     window.addEventListener('beforeunload', beforeUnload)
     document.addEventListener('visibilitychange', onHide)
     return () => { unsub(); window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('visibilitychange', onHide) }
-  }, [setSession])
-
-  useEffect(() => { if (sync.status === 'error' && sync.error) say(sync.error) }, [sync.status, sync.error, say])
+  }, [setSession, say])
 
   const refetch = useCallback(async () => {
     await flushNow()
@@ -169,6 +185,28 @@ export default function WorkoutLogger({ initial, library }: { initial: SessionDT
     saveSet(e.id, set)
   }, [mutateExercise, saveSet, session.unit])
 
+  /** One-tap "feeling strong / weak": move every remaining working set by one load step. */
+  const nudge = useCallback((seId: string, dir: 1 | -1) => {
+    const stamp = new Date().toISOString()
+    let changed: SetDTO[] = []
+    let to: number | null = null
+    mutateExercise(seId, e => {
+      const sets = e.sets.map(s => {
+        if (s.kind !== 'working' || s.completed || s.skipped) return s
+        const base = s.weight ?? e.suggestedWeight ?? 0
+        const w = Math.max(0, Math.round((base + dir * e.increment) * 100) / 100)
+        to = w
+        return { ...s, weight: w, clientUpdatedAt: stamp }
+      })
+      changed = sets.filter(s => s.clientUpdatedAt === stamp)
+      return { ...e, sets }
+    })
+    changed.forEach(s => saveSet(seId, s))
+    const ex = sessionRef.current.exercises.find(x => x.id === seId)
+    if (to !== null && ex) say(`Remaining sets → ${formatWeight(to, session.unit, ex.isBodyweight)}`)
+    else say('No open sets to change')
+  }, [mutateExercise, saveSet, say, session.unit])
+
   const removeSet = useCallback((seId: string, setId: string) => {
     mutateExercise(seId, e => ({ ...e, sets: e.sets.filter(s => s.id !== setId) }))
     enqueue({ key: `set:${setId}`, method: 'DELETE', url: `/api/training/sets/${setId}` })
@@ -181,7 +219,14 @@ export default function WorkoutLogger({ initial, library }: { initial: SessionDT
     }
   }, [mutateExercise])
 
-  const toggleComplete = useCallback((e: SessionExerciseDTO, s: SetDTO, index: number) => {
+  const toggleComplete = useCallback((seId: string, setId: string, index: number) => {
+    const e = sessionRef.current.exercises.find(x => x.id === seId)
+    const s = e?.sets.find(x => x.id === setId)
+    if (!e || !s) return
+    // A second tap within 450 ms on the same ✓ is a "did it register?" re-tap, not an undo.
+    const now = Date.now()
+    if (lastToggle.current.id === setId && now - lastToggle.current.at < 450) return
+    lastToggle.current = { id: setId, at: now }
     if (s.completed) {
       updateSet(e.id, s.id, { completed: false })
       return
@@ -215,12 +260,25 @@ export default function WorkoutLogger({ initial, library }: { initial: SessionDT
     }
   }, [refetch, say])
 
-  const substitute = (seId: string, exerciseId: string) =>
-    structural(() => api(`/api/training/session-exercises/${seId}`, { method: 'PATCH', body: { exerciseId } }), 'Exercise substituted')
+  const substitute = useCallback((seId: string, exerciseId: string) =>
+    structural(() => api(`/api/training/session-exercises/${seId}`, { method: 'PATCH', body: { exerciseId } }), 'Exercise substituted'), [structural])
   const addExercise = (exerciseId: string) =>
     structural(() => api(`/api/training/sessions/${session.id}/exercises`, { method: 'POST', body: { id: newId(), exerciseId } }), 'Exercise added')
-  const removeExercise = (seId: string) =>
-    structural(() => api(`/api/training/session-exercises/${seId}`, { method: 'DELETE' }), 'Exercise removed')
+  const removeExercise = useCallback((seId: string) =>
+    structural(() => api(`/api/training/session-exercises/${seId}`, { method: 'DELETE' }), 'Exercise removed'), [structural])
+  const addSetById = useCallback((seId: string, kind: 'warmup' | 'working') => {
+    const e = sessionRef.current.exercises.find(x => x.id === seId)
+    if (e) addSet(e, kind)
+  }, [addSet])
+  const toggleOpen = useCallback((seId: string, open: boolean) => setExpanded(x => ({ ...x, [seId]: !open })), [])
+
+  const [modeOpen, setModeOpen] = useState(false)
+  const changeMode = (dayMode: SessionDTO['dayMode']) => {
+    setModeOpen(false)
+    if (dayMode === session.dayMode) return
+    structural(() => api(`/api/training/sessions/${session.id}`, { method: 'PATCH', body: { dayMode } }),
+      `${DAY_MODES.find(m => m.value === dayMode)?.label} day — open exercises updated`)
+  }
 
   async function setStatus(status: 'in_progress' | 'completed' | 'abandoned') {
     await flushNow()
@@ -263,11 +321,6 @@ export default function WorkoutLogger({ initial, library }: { initial: SessionDT
 
   const firstOpen = session.exercises.find(e => !isExerciseDone(e))?.id
 
-  const syncLabel = sync.status === 'offline'
-    ? `Offline · ${sync.pending} queued`
-    : sync.status === 'error' ? 'Sync issue'
-      : sync.pending > 0 || sync.status === 'saving' ? 'Saving…' : 'Saved'
-
   return (
     <div className="tr-stack">
       <div className="tr-wk-head">
@@ -279,8 +332,13 @@ export default function WorkoutLogger({ initial, library }: { initial: SessionDT
               <span>·</span>
               <span>{stats.done}/{stats.total} sets</span>
               <span>·</span>
-              <span className={`tr-sync ${sync.status === 'offline' ? 'tr-sync-offline' : sync.status === 'error' ? 'tr-sync-error' : ''}`} aria-live="polite">{syncLabel}</span>
+              <SyncBadge />
             </div>
+            {active && (
+              <button className="tr-pill tr-mode-chip" style={{ marginTop: 4 }} onClick={() => setModeOpen(o => !o)} aria-expanded={modeOpen}>
+                {session.dayModeLabel} day ▾
+              </button>
+            )}
           </div>
           {active ? (
             <div className="tr-row">
@@ -291,6 +349,17 @@ export default function WorkoutLogger({ initial, library }: { initial: SessionDT
             <Link className="tr-btn tr-btn-sm" href="/training">Done</Link>
           )}
         </div>
+        {active && modeOpen && (
+          <div className="tr-stack" style={{ gap: 6, marginTop: 8 }}>
+            <div className="tr-seg tr-mode-seg" role="group" aria-label="Day mode">
+              {DAY_MODES.map(m => (
+                <button key={m.value} aria-pressed={session.dayMode === m.value} onClick={() => changeMode(m.value)}>{m.label}</button>
+              ))}
+            </div>
+            <p className="tr-small tr-muted">Changes targets for exercises you haven’t started. Push = add weight where close · Reps = same weight, more reps · Hold = repeat last time · Light = ~10% lighter.</p>
+          </div>
+        )}
+        {active && <RestTimer />}
       </div>
 
       {session.status === 'completed' && (
@@ -321,7 +390,7 @@ export default function WorkoutLogger({ initial, library }: { initial: SessionDT
 
       {session.exercises.map(e => {
         const done = isExerciseDone(e)
-        const open = expanded[e.id] ?? (!done || e.id === firstOpen)
+        const open = expanded[e.id] ?? (!initiallyDone.has(e.id) || e.id === firstOpen)
         return (
           <ExerciseCard
             key={e.id}
@@ -330,14 +399,15 @@ export default function WorkoutLogger({ initial, library }: { initial: SessionDT
             done={done}
             unit={session.unit}
             library={library}
-            onToggleOpen={() => setExpanded(x => ({ ...x, [e.id]: !open }))}
-            onSet={(setId, patch, propagate) => updateSet(e.id, setId, patch, propagate)}
-            onToggleComplete={(s, i) => toggleComplete(e, s, i)}
-            onAddSet={kind => addSet(e, kind)}
-            onRemoveSet={setId => removeSet(e.id, setId)}
-            onPatch={patch => patchExercise(e.id, patch)}
-            onSubstitute={id => substitute(e.id, id)}
-            onRemove={() => removeExercise(e.id)}
+            onToggleOpen={toggleOpen}
+            onSet={updateSet}
+            onToggleComplete={toggleComplete}
+            onAddSet={addSetById}
+            onRemoveSet={removeSet}
+            onPatch={patchExercise}
+            onSubstitute={substitute}
+            onRemove={removeExercise}
+            onNudge={active ? nudge : undefined}
           />
         )
       })}
@@ -363,7 +433,6 @@ export default function WorkoutLogger({ initial, library }: { initial: SessionDT
 
       {active && <button className="tr-btn tr-btn-primary tr-btn-lg tr-btn-block" onClick={() => setFinishing(true)}>Finish workout</button>}
 
-      {active && <RestTimer />}
       {finishing && (
         <FinishSheet
           stats={stats}
@@ -379,22 +448,41 @@ export default function WorkoutLogger({ initial, library }: { initial: SessionDT
 
 // ── Exercise card ───────────────────────────────────────────────────────────
 
-function ExerciseCard(props: {
+type ExercisePatch = Partial<Pick<SessionExerciseDTO, 'notes' | 'techniqueOk' | 'painFlag' | 'skipped'>>
+
+/**
+ * Memoised with seId-based callbacks that are stable for the life of the logger, so a tap
+ * re-renders only the card it touched — not every card and set row in the workout.
+ */
+const ExerciseCard = memo(function ExerciseCard(cardProps: {
   e: SessionExerciseDTO
   open: boolean
   done: boolean
   unit: 'lb' | 'kg'
   library: LibraryExercise[]
-  onToggleOpen: () => void
-  onSet: (setId: string, patch: Partial<SetDTO>, propagate?: boolean) => void
-  onToggleComplete: (s: SetDTO, index: number) => void
-  onAddSet: (kind: 'warmup' | 'working') => void
-  onRemoveSet: (setId: string) => void
-  onPatch: (patch: Partial<Pick<SessionExerciseDTO, 'notes' | 'techniqueOk' | 'painFlag' | 'skipped'>>) => void
-  onSubstitute: (exerciseId: string) => void
-  onRemove: () => void
+  onToggleOpen: (seId: string, open: boolean) => void
+  onSet: (seId: string, setId: string, patch: Partial<SetDTO>, propagate?: boolean) => void
+  onToggleComplete: (seId: string, setId: string, index: number) => void
+  onAddSet: (seId: string, kind: 'warmup' | 'working') => void
+  onRemoveSet: (seId: string, setId: string) => void
+  onPatch: (seId: string, patch: ExercisePatch) => void
+  onSubstitute: (seId: string, exerciseId: string) => void
+  onRemove: (seId: string) => void
+  onNudge?: (seId: string, dir: 1 | -1) => void
 }) {
-  const { e, open, done, unit } = props
+  const { e, open, done, unit } = cardProps
+  const id = e.id
+  const props = {
+    library: cardProps.library,
+    onToggleOpen: () => cardProps.onToggleOpen(id, open),
+    onSet: (setId: string, patch: Partial<SetDTO>, propagate?: boolean) => cardProps.onSet(id, setId, patch, propagate),
+    onToggleComplete: (s: SetDTO, index: number) => cardProps.onToggleComplete(id, s.id, index),
+    onAddSet: (kind: 'warmup' | 'working') => cardProps.onAddSet(id, kind),
+    onRemoveSet: (setId: string) => cardProps.onRemoveSet(id, setId),
+    onPatch: (patch: ExercisePatch) => cardProps.onPatch(id, patch),
+    onSubstitute: (exerciseId: string) => cardProps.onSubstitute(id, exerciseId),
+    onRemove: () => cardProps.onRemove(id),
+  }
   const [why, setWhy] = useState(false)
   const [cues, setCues] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -474,6 +562,12 @@ function ExerciseCard(props: {
               <div className="tr-k">Suggested</div>
               <div className="tr-v">
                 {e.suggestedWeight !== null ? formatWeight(e.suggestedWeight, e.suggestedUnit ?? unit, e.isBodyweight) : 'Find baseline'}
+                {cardProps.onNudge && e.measure === 'reps' && e.sets.some(s => s.kind === 'working' && !s.completed && !s.skipped) && (
+                  <span className="tr-nudge">
+                    <button onClick={() => cardProps.onNudge!(id, -1)} aria-label={`Lighter: remaining sets −${e.increment} ${unit}`}>−</button>
+                    <button onClick={() => cardProps.onNudge!(id, 1)} aria-label={`Heavier: remaining sets +${e.increment} ${unit}`}>+</button>
+                  </span>
+                )}
               </div>
             </div>
             <div>
@@ -553,7 +647,7 @@ function ExerciseCard(props: {
       )}
     </section>
   )
-}
+})
 
 function SetRows(props: {
   s: SetDTO
@@ -640,6 +734,19 @@ function SetRows(props: {
 }
 
 // ── small pieces ────────────────────────────────────────────────────────────
+
+/** Owns the sync subscription so "Saving…/Saved" updates re-render only this label. */
+function SyncBadge() {
+  const [sync, setSync] = useState<SyncState>({ pending: 0, status: 'idle' })
+  useEffect(() => subscribeSync(setSync), [])
+  const label = sync.status === 'offline'
+    ? `Offline · ${sync.pending} queued`
+    : sync.status === 'error' ? 'Sync issue'
+      : sync.pending > 0 || sync.status === 'saving' ? 'Saving…' : 'Saved'
+  return (
+    <span className={`tr-sync ${sync.status === 'offline' ? 'tr-sync-offline' : sync.status === 'error' ? 'tr-sync-error' : ''}`} aria-live="polite">{label}</span>
+  )
+}
 
 function ExercisePicker({ library, suggested = [], onPick, onCancel }: {
   library: LibraryExercise[]; suggested?: { id: string; name: string }[]; onPick: (id: string) => void; onCancel: () => void
