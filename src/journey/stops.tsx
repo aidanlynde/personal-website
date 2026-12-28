@@ -3,10 +3,11 @@
 // CHAPTERS. Whatever needs more room opens in the sheet.
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { CALENDLY_URL, PACKAGES } from '@/app/routes/consulting/offers';
+import { CALENDLY_URL } from '@/app/routes/consulting/offers';
 import NewsletterForm from '@/app/components/landing/NewsletterForm';
 import { DESTINATIONS } from '@/data/destinations';
 import { commands } from '@/game/store';
+import { AUDITS, LYNDE } from './audits';
 import { Cover, ext, PreviewClip } from './cards';
 import { CHAPTERS, PERSON, PROJECTS, type RESEARCH_PROJECTS } from './chapters';
 import type { SheetView } from './Sheet';
@@ -39,7 +40,7 @@ export function Prints({ of, open, label }: { of: readonly Project[]; open: (vie
   );
 }
 
-/** The three ways to hire me, as camps on the way up the Matterhorn. */
+/** The three audits, as camps on the way up the Matterhorn. */
 const CAMPS = [3, 5, 7];
 function Camps() {
   const path = useRef<SVGPathElement>(null), camps = useRef<(HTMLDivElement | null)[]>([]);
@@ -59,7 +60,7 @@ function Camps() {
       <svg aria-hidden="true"><path ref={path} /></svg>
       {CAMPS.map((k, i) => (
         <div key={k} ref={(e) => { camps.current[i] = e; }} className={styles.camp}>
-          <p><strong>{PACKAGES[i].name}</strong> <span>{PACKAGES[i].meta[0]}, {PACKAGES[i].price}</span></p>
+          <p><strong>{AUDITS[i].question}</strong> <span>{AUDITS[i].name}</span></p>
         </div>
       ))}
     </div>
@@ -137,17 +138,18 @@ export function useStops({ go, open, desktop, near }: {
       </>,
     },
     {
-      word: { lines: ['Ship', 'it'], tall: ['Ship it'], fill: 0.29, height: 0.5, top: 0.06, align: 'left' },
+      word: { lines: ['Audits'], fill: 0.25, height: 0.36, top: 0.08, align: 'left' },
       scene: <Camps />,
       say: <>
-        <p className={styles.lead}>Ready to get your prototype into people’s hands? I’ll audit your code, build what’s missing and launch it with you.</p>
-        <ul className={styles.prices}>
-          {PACKAGES.slice(0, 3).map((p) => <li key={p.name}><strong>{p.name}</strong> {p.meta[0]}, {p.price}</li>)}
-        </ul>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className={styles.lynde} src="/lynde/logo.svg" alt="Lynde Engineering" draggable={false} />
+        <p className={styles.lead}>{LYNDE.lead}</p>
+        <p>{LYNDE.story}</p>
+        <ul className={styles.audits}>{AUDITS.map((a) => <li key={a.name}><strong>{a.question}</strong> <span>{a.name}</span></li>)}</ul>
         <p className={styles.links}>
-          <Out href={CALENDLY_URL} className={styles.cta}>Book a free call</Out>
-          <button type="button" onClick={() => open({ name: 'services' })}>Services and pricing</button>
-          <button type="button" onClick={() => open({ name: 'estimate' })}>Estimate your project</button>
+          <Out href={CALENDLY_URL} className={styles.cta}>{LYNDE.book}</Out>
+          <button type="button" onClick={() => open({ name: 'audits' })}>How the audits work</button>
+          <Out href={LYNDE.sample}>Sample report</Out>
         </p>
       </>,
     },

@@ -4,9 +4,10 @@
 import dynamic from 'next/dynamic';
 import PixelMorph, { PixelGlyph, type LifeIcon } from '@/app/components/landing/PixelMorph';
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { AUDITS, LYNDE, STEPS } from './audits';
 import { PERSON, PROJECTS, RESEARCH_PROJECTS } from './chapters';
 import NewsletterForm from '@/app/components/landing/NewsletterForm';
-import { CALENDLY_URL, PACKAGES, PROCESS, FAQS } from '@/app/routes/consulting/offers';
+import { CALENDLY_URL } from '@/app/routes/consulting/offers';
 import Image from 'next/image';
 import PalletoCover from '@/app/components/PalletoCover';
 import styles from './cards.module.css';
@@ -148,7 +149,6 @@ export function TravelCard() {
   );
 }
 
-const Calculator = dynamic(() => import('@/app/routes/consulting/calculator/Calculator'));
 const Converter = dynamic(() => import('@/app/routes/tools/heictopng/Converter'));
 
 function Title({ icon, children }: { icon: LifeIcon; children: string }) {
@@ -280,7 +280,7 @@ export function ProjectsCard() {
               <small>Services used</small>
               <div>{item.services.join(' · ')}</div>
               <button className={styles.action} onClick={() => showServices(true)}>
-                View consulting services →
+                See my audits →
               </button>
             </div>
           )}
@@ -473,67 +473,26 @@ export function ToolsCard() {
 }
 
 function Services({ backLabel, onBack }: { backLabel: string; onBack: () => void }) {
-  const [view, set] = useState('pricing');
   return (
-    <article key={view} className={`${styles.card} ${styles.offers}`}>
-      <button autoFocus className={styles.action} onClick={() => (view === 'pricing' ? onBack() : set('pricing'))}>
-        ← {view === 'pricing' ? backLabel : 'Services'}
-      </button>
-      {view === 'pricing' ? (
-        <>
-          <Title icon="laptop">Lynde Engineering</Title>
-          <p>
-            We start with a free 30-minute call. We’ll pick a scope and a price together. You’ll see what’s working
-            each week and get 30 days of support after launch.
-          </p>
-          <div className={styles.ctaRow}>
-            <button className={styles.cta} onClick={() => set('calculator')}>
-              Estimate your project →
-            </button>
-            <a className={styles.more} href={CALENDLY_URL} {...ext(CALENDLY_URL)}>
-              Book a call ↗
-            </a>
-          </div>
-          {PACKAGES.map((p) => (
-            <details key={p.name}>
-              <summary>
-                {p.name} <strong>{p.price}</strong>
-              </summary>
-              <p>{p.meta.join(' · ')}</p>
-              <p>{p.desc}</p>
-              <ul>
-                {p.incl.map((i) => (
-                  <li key={i}>{i}</li>
-                ))}
-              </ul>
-            </details>
-          ))}
-          <details>
-            <summary>How we’ll work together</summary>
-            {PROCESS.map((p) => (
-              <p key={p.n}>
-                <strong>
-                  {p.when} · {p.title}
-                </strong>
-                <br />
-                {p.desc}
-              </p>
-            ))}
-          </details>
-          <details>
-            <summary>Common questions</summary>
-            {FAQS.map((f) => (
-              <p key={f.q}>
-                <strong>{f.q}</strong>
-                <br />
-                {f.a}
-              </p>
-            ))}
-          </details>
-        </>
-      ) : (
-        <Calculator embedded />
-      )}
+    <article className={`${styles.card} ${styles.offers}`}>
+      <button autoFocus className={styles.action} onClick={onBack}>← {backLabel}</button>
+      <Title icon="laptop">Lynde Engineering</Title>
+      <p>{LYNDE.lead} {LYNDE.story}</p>
+      <div className={styles.ctaRow}>
+        <a className={styles.cta} href={CALENDLY_URL} {...ext(CALENDLY_URL)}>{LYNDE.book} ↗</a>
+        <a className={styles.more} href={LYNDE.sample} {...ext(LYNDE.sample)}>Sample report ↗</a>
+      </div>
+      {AUDITS.map((a) => (
+        <details key={a.name}>
+          <summary>{a.question}</summary>
+          <p>{a.name}</p>
+          <p>{a.answer}</p>
+        </details>
+      ))}
+      <details>
+        <summary>How it works</summary>
+        {STEPS.map(([step, what]) => <p key={step}><strong>{step}</strong><br />{what}</p>)}
+      </details>
     </article>
   );
 }
@@ -548,17 +507,16 @@ export function SummitCards() {
         <>
           <article className={`${styles.card} ${styles.dark}`}>
             <Num label="Work with me · Lynde Engineering" />
-            <Title icon="laptop">Let’s ship it</Title>
+            <Title icon="laptop">Where do you stand?</Title>
             <p className={styles.lede}>
-              Ready to get your prototype into people’s hands? I’ll audit your code, build what’s missing and
-              launch it with you.
+              {LYNDE.lead} {LYNDE.story}
             </p>
             <div className={styles.ctaRow}>
               <a className={styles.cta} href={CALENDLY_URL} {...ext(CALENDLY_URL)}>
                 Book a free call ↗
               </a>
               <button className={styles.more} onClick={() => set(true)}>
-                How I work &amp; pricing →
+                How the audits work →
               </button>
               <a className={styles.more} href={PERSON.links[1].href}>
                 Email Aidan ↗

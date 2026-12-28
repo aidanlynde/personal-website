@@ -19,7 +19,7 @@ export const CHECKPOINTS: CheckpointInfo[] = [
   { id: 'furi', hint: 'Explore the edge of the gorge', section: 'Videos', chapter: 'videos', name: 'Furi', place: 'The gorge bridge · 1 925 m', blurb: 'Over the gorge: the films in the making' },
   { id: 'schwarzsee', hint: 'Explore the chapel by the lake', section: 'Tools', chapter: 'tools', name: 'Schwarzsee', place: 'Maria zum Schnee chapel · 2 552 m', blurb: 'The chapel by the lake: tools I have shipped' },
   { id: 'hut', hint: 'Look up toward the ridge', section: 'Travel', chapter: 'travel', name: 'Hörnli Hut', place: 'Base camp · 3 260 m', blurb: 'Before the ridge: where I have travelled' },
-  { id: 'summit', hint: 'Look out over the valley', section: 'Contact', chapter: 'summit', name: 'Matterhorn', place: 'The summit · 4 478 m', blurb: 'The top: Lynde Engineering, and how to work with me' },
+  { id: 'summit', hint: 'Look out over the valley', section: 'Contact', chapter: 'summit', name: 'Matterhorn', place: 'The summit · 4 478 m', blurb: 'The top: Lynde Engineering, and the audits I do' },
 ];
 
 // Spawn and look target in baked world coordinates. Keep the original POI for discovery.

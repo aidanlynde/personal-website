@@ -96,10 +96,11 @@
   transition: color .3s;
 }
 .tour .links > :hover { color: var(--accent); }
-.tour .links > .cta { padding: 0 22px; min-height: 50px; background: var(--accent); color: #fff; text-decoration: none; transition: background .3s; }
-.tour .links > .cta:hover { background: var(--ink); color: #fff; }
+.tour .links > .cta { padding: 0 22px; min-height: 50px; border-radius: 3px; background: #000; color: #fff; text-decoration: none; transition: background .3s; } /* Lynde Engineering's button */
+.tour .links > .cta:hover { background: #dc3928; color: #fff; }
+.lynde { display: block; width: 168px; height: auto; margin: 0 0 14px -3px; }
 
-.prices { display: none; }
+.audits { display: none; }
 .news form { display: flex; flex-wrap: wrap; max-width: 520px; }
 .news form > label, .news :global(.nl-hp) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .news input[type='email'] {
@@ -185,9 +186,12 @@
 .route svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .route path { fill: none; stroke: var(--paper); stroke-width: 2.5; stroke-dasharray: 9 6; }
 .camp { position: absolute; left: 0; top: 0; width: 35svh; height: 1.5px; background: var(--ink); box-shadow: 0 0 0 1px #e3e0d680; }
+/* the brand's one red dot: what the audit found */
+.route .camp:last-child::before { background: #dc3928; }
 /* the lowest camp has the widest part of the mountain to clear */
 .route svg + .camp { width: 41svh; }
-.camp::before { content: ''; position: absolute; left: -7px; top: -7px; width: 10px; height: 10px; border: 2px solid var(--paper); border-radius: 50%; background: var(--accent); }
+.route svg + .camp strong { width: 8.5em; }
+.camp::before { content: ''; position: absolute; left: -7px; top: -7px; width: 10px; height: 10px; border: 2px solid var(--paper); border-radius: 50%; background: #000; }
 .camp p { position: absolute; left: calc(100% + 10px); top: -15px; width: max-content; }
 .camp strong { display: block; font-size: clamp(19px, 1.7vw, 26px); font-weight: 500; line-height: 1.1; letter-spacing: -.01em; }
 
@@ -234,7 +238,8 @@
   .globe { right: auto; left: 8vw; top: 25%; width: min(84vw, 50svh); }
   .tour .globe button { font-size: 14px; }
   .stop > .route { display: none; }
-  .prices { display: block; }
+  .audits { display: block; }
+  .audits span { display: none; }
   .tour .season { width: 36px; height: 36px; inset: auto auto 0 calc(50% - 18px); }
   .season canvas { width: 36px; height: 36px; }
   .profile li a { width: 40px; height: 76px; padding: 0; }
@@ -247,7 +252,7 @@
 /* not wide enough for the camps' labels beside the mountain */
 @media (max-aspect-ratio: 3/2) {
   .stop > .route { display: none; }
-  .prices { display: block; }
+  .audits { display: block; }
 }
 @media (max-height: 560px) {
   .say > p:not(.lead, .links) { display: none; }

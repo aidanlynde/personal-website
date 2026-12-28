@@ -1,22 +1,22 @@
 'use client';
-// A full sheet of the same paper for the things that need room: a project, the travel albums, what I charge, the project
-// estimate and the photo converter.
+// A full sheet of the same paper for the things that need room: a project, the travel albums, the audits
+// and the photo converter.
 import dynamic from 'next/dynamic';
 import { useEffect, useRef } from 'react';
-import { CALENDLY_URL, FAQS, PACKAGES, PROCESS } from '@/app/routes/consulting/offers';
+import { CALENDLY_URL } from '@/app/routes/consulting/offers';
 import { DESTINATIONS, type Destination } from '@/data/destinations';
-import { Cover, ext } from './cards';
+import { AUDITS, LYNDE, PAGES, STEPS } from './audits';
+import { Cover } from './cards';
 import { PROJECTS, RESEARCH_PROJECTS } from './chapters';
 import { Out, Prints, type Project } from './stops';
 import styles from './sheet.module.css';
 
 const isResearch = (p: Project) => (RESEARCH_PROJECTS as readonly Project[]).includes(p);
 const TravelMap = dynamic(() => import('./TravelMap'), { ssr: false, loading: () => <div className={styles.loading} /> });
-const Calculator = dynamic(() => import('@/app/routes/consulting/calculator/Calculator'));
 const Converter = dynamic(() => import('@/app/routes/tools/heictopng/Converter'));
 
-export type SheetView = { name: 'project'; project: Project } | { name: 'research' } | { name: 'map'; trip: Destination } | { name: 'services' } | { name: 'estimate' } | { name: 'converter' };
-const TITLES: Record<Exclude<SheetView['name'], 'project'>, string> = { research: 'Research', map: `${DESTINATIONS.length} places so far`, services: 'Lynde Engineering', estimate: 'Estimate your project', converter: 'HEIC to PNG' };
+export type SheetView = { name: 'project'; project: Project } | { name: 'research' } | { name: 'map'; trip: Destination } | { name: 'audits' } | { name: 'converter' };
+const TITLES: Record<Exclude<SheetView['name'], 'project'>, string> = { research: 'Research', map: `${DESTINATIONS.length} places so far`, audits: 'Lynde Engineering', converter: 'HEIC to PNG' };
 
 function About({ project: p, show }: { project: Project; show: (view: SheetView) => void }) {
   const all: readonly Project[] = isResearch(p) ? RESEARCH_PROJECTS : PROJECTS;
@@ -40,34 +40,48 @@ function About({ project: p, show }: { project: Project; show: (view: SheetView)
   );
 }
 
-function Services({ show }: { show: (view: SheetView) => void }) {
+/** lynde-engineering.com in short, in its own black, white and one red dot */
+function Audits() {
+  const book = <Out href={CALENDLY_URL} className={styles.book}>{LYNDE.book}</Out>;
   return (
-    <>
-      <div className={styles.intro}>
-        <p>We start with a free 30-minute call. We’ll pick a scope and a price together. You’ll see what’s working each week and get 30 days of support after launch.</p>
-        <p>
-          <a className={styles.cta} href={CALENDLY_URL} {...ext(CALENDLY_URL)}>Book a free call</a>
-          <button type="button" onClick={() => show({ name: 'estimate' })}>Estimate your project</button>
-        </p>
-      </div>
-      <div className={styles.packages}>
-        {PACKAGES.map((p) => (
-          <section key={p.name}>
-            <h3>{p.name}</h3>
-            <p className={styles.price}>{p.price}</p>
-            <p>{p.meta.join(', ')}</p>
-            <p>{p.desc}</p>
-            <ul>{p.incl.map((i) => <li key={i}>{i}</li>)}</ul>
-          </section>
-        ))}
-      </div>
-      <h3 className={styles.part}>How we’ll work together</h3>
-      <ol className={styles.process}>
-        {PROCESS.map((p) => <li key={p.n}><h4>{p.title}</h4><p>{p.when.charAt(0) + p.when.slice(1).toLowerCase()}</p><p>{p.desc}</p></li>)}
-      </ol>
-      <h3 className={styles.part}>Common questions</h3>
-      <dl className={styles.faqs}>{FAQS.map((f) => <div key={f.q}><dt>{f.q}</dt><dd>{f.a}</dd></div>)}</dl>
-    </>
+    <div className={styles.lynde}>
+      <section className={styles.hero}>
+        <h3>{LYNDE.lead}</h3>
+        <span aria-hidden="true" />
+        <p>{LYNDE.story}</p>
+        {book}
+      </section>
+      <section className={styles.three}>
+        {AUDITS.map((a) => <div key={a.name}><h4>{a.name}</h4><h3>{a.question}</h3><p>{a.answer}</p></div>)}
+      </section>
+      <section className={styles.report}>
+        <h4>A sample report. The company is made up.</h4>
+        <h3>This is what you get.</h3>
+        <p>The first part is for you, in plain English. The rest is for your AI, with the exact changes and tests. This sample runs 42 pages.</p>
+        <Out href={LYNDE.sample} className={styles.book}>Read the full sample</Out>
+        <ul tabIndex={0} aria-label="Pages of the sample report">
+          {PAGES.map(([file, page, shows]) => (
+            <li key={file}>
+              <Out href={`${LYNDE.sample}#page=${page}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/lynde/${file}.webp`} width={640} height={828} loading="lazy" alt="" />{shows}
+              </Out>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section>
+        <h3>How it works</h3>
+        <ol className={styles.steps}>{STEPS.map(([step, what]) => <li key={step}><h4>{step}</h4><p>{what}</p></li>)}</ol>
+        <p>I use AI to look faster, and I check what it finds myself. If I don’t have the expertise to give you a good audit, I’ll tell you.</p>
+      </section>
+      <section className={styles.close}>
+        <h3>Find out where you stand.</h3>
+        <p>You work with me, start to finish.</p>
+        {book}
+        <Out href={LYNDE.site}>lynde-engineering.com</Out>
+      </section>
+    </div>
   );
 }
 
@@ -86,17 +100,18 @@ export default function Sheet({ view, show }: { view: SheetView | null; show: (v
       {view && (
         <div className={styles.page} data-view={view.name}>
           <header>
-            <h2 id="sheet-title">{view.name === 'project' ? view.project.title : TITLES[view.name]}</h2>
+            <h2 id="sheet-title">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {view.name === 'project' ? view.project.title : view.name === 'audits' ? <img src="/lynde/logo.svg" alt={TITLES.audits} /> : TITLES[view.name]}
+            </h2>
             {view.name === 'project' && isResearch(view.project) && <button type="button" onClick={() => show({ name: 'research' })}>All research</button>}
-            {view.name === 'estimate' && <button type="button" onClick={() => show({ name: 'services' })}>Services and pricing</button>}
             <button type="button" onClick={() => show(null)}>Close</button>
           </header>
           <div ref={scroller} className={styles.body}>
             {view.name === 'project' && <About project={view.project} show={show} />}
             {view.name === 'research' && <Prints of={RESEARCH_PROJECTS} open={show} label="Research" />}
             {view.name === 'map' && <TravelMap initial={view.trip} back={() => show(null)} />}
-            {view.name === 'services' && <Services show={show} />}
-            {view.name === 'estimate' && <Calculator embedded />}
+            {view.name === 'audits' && <Audits />}
             {view.name === 'converter' && <Converter />}
           </div>
         </div>

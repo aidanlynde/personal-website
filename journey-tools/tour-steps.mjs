@@ -61,11 +61,10 @@ try {
     await page.locator('dialog').getByRole('button', { name: /Globe/ }).click();
     assert.equal(await page.locator('dialog[open]').count(), 0, 'an album goes back to the globe');
     await page.locator('nav a', { hasText: 'Work with me' }).click(); await lands(page, 'hut');
-    await page.getByRole('button', { name: 'Services and pricing' }).click();
-    await page.getByRole('heading', { name: 'Common questions' }).waitFor();
+    await page.getByRole('button', { name: 'How the audits work' }).click();
+    await page.getByRole('heading', { name: 'Is it safe?' }).waitFor();
     await page.mouse.wheel(0, 600); await page.waitForTimeout(500);
-    await page.locator('dialog button', { hasText: 'Estimate your project' }).click();
-    await page.locator('dialog .calculator-page').waitFor();
+    assert.ok(await page.locator('dialog [data-view=audits] > div').evaluate((e) => e.scrollTop) > 100, 'the wheel scrolls the sheet');
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     assert.equal(await page.locator('dialog[open]').count(), 0);
     await lands(page, 'hut', 'an open sheet keeps the wheel to itself');

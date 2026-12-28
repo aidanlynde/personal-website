@@ -37,7 +37,7 @@
 .page > header { display: flex; align-items: baseline; gap: 24px; padding: 14px 4vw 6px; }
 .sheet :is(p, h2, h3, h4, li, dt, dd) { color: inherit; }
 .page > header h2 { flex: 1; margin: 0; font: 900 clamp(34px, 5vw, 72px)/1 var(--font-word); letter-spacing: 0; text-transform: uppercase; color: #4c5d70; }
-.page > header button, .intro button, .about button {
+.page > header button, .about button {
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -51,26 +51,6 @@
 }
 .sheet :is(a, button, input, select, textarea):focus-visible { outline: 3px solid #34495e; outline-offset: 3px; }
 .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 4vw 48px; }
-
-.intro { display: grid; grid-template-columns: 7fr 5fr; gap: 10px 5vw; align-items: center; }
-.intro p { margin: 0; }
-.intro p:first-child { font-size: clamp(19px, 1.7vw, 25px); font-weight: 500; line-height: 1.28; }
-.intro p:last-child { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
-.cta { display: inline-flex; align-items: center; min-height: 50px; padding: 0 22px; background: #34495e; color: #fff; font-weight: 600; text-decoration: none; }
-.cta:hover { background: var(--ink); }
-.packages, .process { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 3vw; margin: 34px 0 0; padding: 0; list-style: none; }
-.packages section { border-top: 1.5px solid var(--ink); padding-top: 10px; }
-.packages h3, .process h4 { margin: 0; font-size: 22px; font-weight: 500; line-height: 1.15; letter-spacing: -.01em; }
-.packages p, .process p { margin: 6px 0 0; }
-.packages .price { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.packages ul { margin: 12px 0 0; }
-.packages li { padding: 4px 0; border-top: 1px solid var(--hair); }
-.part { margin: 48px 0 0; font-size: clamp(26px, 2.6vw, 36px); font-weight: 500; line-height: 1.15; letter-spacing: -.012em; }
-.process { margin-top: 16px; }
-.faqs { columns: 2; column-gap: 5vw; margin: 16px 0 0; }
-.faqs div { break-inside: avoid; padding-bottom: 20px; }
-.faqs dt { font-weight: 600; }
-.faqs dd { margin: 4px 0 0; }
 
 .loading { height: 100%; }
 /* the globe takes the whole sheet */
@@ -92,24 +72,46 @@
   cursor: pointer;
 }
 
-/* the estimate form brings its own layout; it only takes on the paper, the type and the square corners */
-.sheet .body :global(.calculator-page), .sheet .body :global(.calculator-page) :is(button, input, textarea) { font-family: inherit; }
-.sheet .body :global(.calculator-page) { color: inherit; }
-.sheet .body :global(.calculator-page) :is(button, div, label, section, aside, input, textarea, a) { border-radius: 0; box-shadow: none; box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; }
-/* the sheet has the title already */
-.sheet .body :global(.intro) { display: none; }
-.sheet .body :global(.live-estimate) { display: block; position: sticky; top: -10px; z-index: 1; padding: 10px 0; background: var(--paper); font-size: 22px; font-weight: 600; }
-/* and the slate accent, in place of its green */
-.sheet .body :global(.calculator-page) :is(:global(.eyebrow), :global(.option) span, :global(.module) strong, :global(.complexity) span, :global(.price)) { color: #34495e; }
-.sheet .body :global(.calculator-page) :global(.proposal-section) li strong { color: #34495e !important; }
-.sheet .body :global(.calculator-page) :is(textarea:focus, :global(.proposal-header)) { border-color: #34495e; }
-.sheet .body :global(.calculator-page) :is(:global(.summary-actions) button, :global(.summary-cta)):hover { background: #34495e; color: #fff; }
-.sheet .body :global(.calculator-page) :is(:global(.active), :global(.checked)) { border-color: #34495e; box-shadow: 0 0 0 1px #34495e; background: #dfe3e6; }
-.sheet .body :global(.calculator-page) input { accent-color: #34495e !important; }
-.sheet .body a[style] { color: #34495e !important; }
-@media screen {
-  .sheet .body :global(.calculator-page) :is(:global(.panel), :global(.summary-card)) { background: none; }
-}
+/* Lynde Engineering keeps its own look: www.lynde-engineering.com */
+@font-face { font-family: LyndeInter; font-weight: 400; font-display: swap; src: url('/lynde/inter-regular.woff2') format('woff2'); }
+@font-face { font-family: LyndeInter; font-weight: 500; font-display: swap; src: url('/lynde/inter-medium.woff2') format('woff2'); }
+.sheet:has([data-view='audits']) { background: #fff; color: #000; }
+.page[data-view='audits'] { font: 400 17px/1.42 'Helvetica Neue', LyndeInter, Helvetica, Arial, sans-serif; letter-spacing: -.018em; -webkit-font-smoothing: antialiased; }
+.page[data-view='audits'] > header { align-items: center; }
+.page[data-view='audits'] > header button { font: inherit; font-weight: 500; letter-spacing: inherit; text-decoration: none; }
+.page[data-view='audits'] > header button:hover { text-decoration: underline; }
+.page[data-view='audits'] > header img { display: block; width: clamp(140px, 13vw, 184px); height: auto; }
+.page[data-view='audits'] .body { padding: 0; }
+.sheet .page[data-view='audits'] :is(a, button, ul):focus-visible { outline-color: #dc3928; }
+.lynde section { padding: clamp(44px, 6vw, 96px) 4vw; }
+.lynde :is(h3, h4, p, ul, ol) { margin: 0; padding: 0; list-style: none; }
+.lynde h3 { font-size: clamp(34px, 4.6vw, 76px); font-weight: 500; line-height: .98; letter-spacing: -.058em; text-wrap: balance; }
+.lynde h4 { font-size: clamp(17px, 1.3vw, 20px); font-weight: 500; line-height: 1.2; letter-spacing: -.03em; }
+.lynde p { max-width: 30em; font-size: clamp(18px, 1.5vw, 23px); line-height: 1.32; letter-spacing: -.026em; text-wrap: pretty; }
+.lynde a { font-weight: 500; text-decoration: none; }
+.lynde a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.lynde .book { display: inline-flex; align-items: center; min-height: 52px; padding: 0 1.5em; border-radius: 3px; background: #000; color: #fff; }
+.lynde .book:hover { background: #dc3928; color: #fff; text-decoration: none; }
+.lynde .hero { position: relative; overflow: hidden; display: grid; justify-items: start; gap: 24px; padding-top: clamp(30px, 5vw, 80px); }
+.lynde .hero h3 { max-width: 8em; font-size: clamp(42px, 6.4vw, 104px); letter-spacing: -.062em; }
+.hero > span { position: absolute; right: -3vw; top: -6vw; width: 42vw; aspect-ratio: 196 / 204; background: url('/lynde/mark.svg') center / contain no-repeat; pointer-events: none; }
+.hero > span::after { content: ''; position: absolute; left: 54.5%; top: 53%; width: 3.4%; aspect-ratio: 1; border-radius: 50%; background: #dc3928; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 4vw; }
+.lynde .three h3 { margin: 12px 0 18px; font-size: clamp(32px, 3.4vw, 56px); }
+.lynde .report { background: #000; color: #fff; }
+.report h3 { margin: 14px 0 22px; }
+.report p { margin-bottom: 24px; }
+.lynde .report .book { background: #fff; color: #000; }
+.lynde .report .book:hover { background: #dc3928; color: #fff; }
+.report ul { display: flex; gap: 24px; margin: 44px -4vw 0; padding: 4px 4vw 12px; overflow-x: auto; }
+.report li { flex: none; width: clamp(200px, 21vw, 320px); }
+.report img { display: block; width: 100%; height: auto; margin-bottom: 12px; border-radius: 2px; outline: 1px solid #ffffff52; }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 3vw; }
+.lynde .steps { margin: 36px 0 40px; }
+.lynde .steps h4 { margin-bottom: 6px; font-size: clamp(24px, 2.1vw, 34px); letter-spacing: -.05em; }
+.close { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; }
+.lynde .close { padding-top: 0; }
+.close > :is(h3, p) { flex-basis: 100%; }
 
 @media (max-width: 760px) {
   .sheet { height: calc(100% - 28px); margin-top: 28px; }
@@ -117,11 +119,12 @@
   .page:not([data-view='project']) > header button:not(:last-child) { display: none; }
   .body { padding-inline: 16px; }
   .picture { width: 100%; }
-  .intro, .about, .packages, .process { grid-template-columns: minmax(0, 1fr); }
-  .faqs { columns: 1; }
-}
-@media (min-width: 761px) and (max-width: 1100px) {
-  .packages, .process { grid-template-columns: 1fr 1fr; }
+  .about, .three { grid-template-columns: minmax(0, 1fr); }
+  .steps { grid-template-columns: 1fr 1fr; }
+  .lynde section { padding-inline: 16px; }
+  .lynde .hero { padding-top: 58vw; }
+  .hero > span { width: 62vw; top: -12vw; right: -8vw; }
+  .report ul { margin-inline: -16px; padding-inline: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sheet[open], .sheet::backdrop, .about { animation: none; }
