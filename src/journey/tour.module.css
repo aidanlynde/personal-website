@@ -62,9 +62,9 @@
 .word span { display: block; }
 .stop .first { left: 0; right: 0; top: 11.5%; text-align: center; font-size: min(19.69vw, (100vw - 140px) / 4.647, 62.5vh); }
 .first span { display: inline; }
-@media (max-height: 559.9px) { .stop .first { font-size: min(19.69vw, (100vw - 140px) / 4.647, 45vh); } }
+@media (max-height: 559.9px) { .stop .first { top: 5.75%; font-size: min(19.69vw, (100vw - 140px) / 4.647, 45vh); } }
 @media (max-aspect-ratio: 11/10) {
-  .stop .first { top: 3%; font-size: min(42.45vw, 30.48vh); }
+  .stop .first { top: max(22px, 3%); font-size: min(42.45vw, 30.48vh); }
   .first span { display: block; }
 }
 /* the picture and its heading give way together */
@@ -163,8 +163,8 @@
 .prints button:is(:hover, :focus-visible) strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
 .prints strong + span { display: block; margin-top: 2px; font-size: 16px; line-height: 1.3; text-wrap: pretty; }
 .clips { position: absolute; right: 6vw; bottom: calc(var(--profile) + 36px); height: min(56%, 520px); display: flex; gap: 14px; }
-.clips button { position: relative; height: 100%; aspect-ratio: 9 / 16; background: #2a4c6e; }
-.clips video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.clips button { position: relative; height: 100%; aspect-ratio: 9 / 16; border-radius: 10px; background: #2a4c6e; }
+.clips video { display: block; width: 100%; height: 100%; border-radius: 10px; object-fit: cover; }
 .tour .clips button > span {
   position: absolute;
   left: 0;
@@ -251,22 +251,11 @@
 .here::before { content: ''; position: absolute; left: -7px; top: -7px; width: 9px; height: 9px; border: 2.5px solid var(--paper); border-radius: 50%; background: var(--accent); }
 .here span { position: absolute; bottom: 10px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; white-space: nowrap; text-shadow: 0 0 4px var(--paper), 0 0 4px var(--paper), 0 0 8px var(--paper), 0 0 8px var(--paper); }
 
-/* ------------------------------------------------------------------ phones and narrow windows */
-@media (max-width: 760px), (max-width: 1000px) and (orientation: portrait) {
+/* ------------------------------------------------------------------ phones, either way up, and narrow windows */
+@media (max-width: 760px), (max-width: 1000px) and (orientation: portrait), (max-width: 1000px) and (max-height: 560px) {
   .tour { font-size: 16px; line-height: 1.4; }
-  .say { left: 16px; right: 16px; width: auto; bottom: calc(var(--profile) + 6px); }
-  .lead { font-size: 20px; }
   .links { column-gap: 20px; }
-  .prints { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
-  .prints strong { margin-top: 5px; font-size: 16px; }
-  .prints strong + span { display: none; }
-  .stop > .photo, .clips { right: 16px; bottom: auto; top: 37%; height: 24%; }
-  .stop > .photo { height: 22%; border-radius: 10px; }
-  .globe { right: auto; left: 8vw; top: 25%; width: min(84vw, 50svh); }
   .tour .globe button { font-size: 14px; }
-  .stop > .route { display: none; }
-  .audits { display: block; }
-  .audits span { display: none; }
   .tour .season { width: 36px; height: 36px; inset: auto auto 0 calc(50% - 18px); }
   .season canvas { width: 36px; height: 36px; }
   .profile li a { width: 40px; height: 76px; padding: 0; }
@@ -276,17 +265,48 @@
   .profile li [aria-current] span { position: static; width: auto; height: auto; clip-path: none; }
   .profile .next { display: flex; align-items: center; gap: 6px; position: absolute; right: 16px; bottom: 0; height: 32px; font-weight: 600; pointer-events: auto; }
 }
+/* upright: word, picture and reading in one column. The picture takes what is left between the word (--word) and the
+   reading (--read), both measured by Overlay. */
+@media (max-width: 1000px) and (max-aspect-ratio: 11/10) {
+  /* the picture is cropped to fit, so its mist may start too low for the reading */
+  .opening::after { content: ''; position: absolute; inset: 54% 0 0; background: linear-gradient(transparent, #e3e0d6e6 28%); }
+  .stop { --word: 130px; --read: 340px; --gap: calc(var(--read) - var(--word)); }
+  .stop > .say { left: 16px; right: 16px; width: auto; bottom: calc(var(--profile) + 6px); }
+  .lead { font-size: 20px; }
+  .prints { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+  .prints strong { margin-top: 5px; font-size: 16px; }
+  .prints strong + span { display: none; }
+  .stop > .photo, .stop > .clips { left: 16px; right: auto; bottom: calc(100% - var(--read) + 18px); height: min(30svh, var(--gap) - 36px); border-radius: 10px; }
+  .stop > .clips { bottom: calc(100% - var(--read) + 42px); height: min(34svh, var(--gap) - 60px); }
+  .globe { right: auto; left: 50%; top: calc((var(--word) + var(--read)) / 2); translate: -50% -50%; width: min(84vw, var(--gap) - 28px); }
+  .stop > .route { display: none; }
+  .audits { display: block; }
+  .audits span { display: none; }
+}
 /* not wide enough for the camps' labels beside the mountain */
 @media (max-aspect-ratio: 3/2) {
   .stop > .route { display: none; }
   .audits { display: block; }
 }
+/* little height: the main line and what can be pressed */
 @media (max-height: 560px) {
-  .say > p:not(.lead, .links) { display: none; }
-  .say:not([data-wide='true']) { width: min(430px, 60vw); }
-  .say[data-wide='true'] { width: min(600px, 92vw); }
+  .say > p:not(.lead, .links, .start) { display: none; }
   .lead { font-size: 18px; }
+  .lynde { width: 132px; margin-bottom: 8px; }
+}
+/* a phone held sideways: the reading keeps to the left */
+@media (max-height: 560px) and (min-aspect-ratio: 11/10) {
+  .say:not([data-wide='true']) { width: min(470px, 60vw); }
+  .say[data-wide='true'] { width: min(600px, 92vw); }
+  .say > .start { margin-top: 10px; }
+  .prints { column-gap: 16px; }
+  .prints strong { margin-top: 5px; font-size: 16px; }
   .prints strong + span { display: none; }
+}
+@media (max-height: 400px) and (min-aspect-ratio: 11/10) {
+  .say[data-wide='true'] { width: min(500px, 92vw); }
+  .lead { font-size: 16px; }
+  .camp span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tour * { transition-duration: .01s !important; animation-duration: .01s !important; }

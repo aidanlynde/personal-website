@@ -2,7 +2,7 @@
 // The page over the /journey canvas. The landscape has the whole window. Each stop has one huge word, printed behind the
 // mountains, and a few lines that sit in the valley mist. Word, text, mist and camera all follow the tour's one
 // position, so they drift in and out together. One scroll, swipe or key press glides to the next stop.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useGame } from '@/game/store';
 import { useExploreShortcut } from '@/game/ui/ExploreEntry';
 import { CHAPTERS, tour } from './chapters';
@@ -237,6 +237,15 @@ export default function Overlay() {
     return () => watch.disconnect();
   }, [current, view, wide]);
 
+  // where each stop's reading begins, for the pictures that stand above it on a phone (--read, tour.module.css)
+  useIsoLayoutEffect(() => {
+    const says = Array.from(root.current!.querySelectorAll<HTMLElement>('[data-reading]'));
+    const watch = new ResizeObserver(() => says.forEach((el) => el.parentElement!.style.setProperty('--read', `${el.offsetTop}px`)));
+    says.forEach((el) => watch.observe(el));
+    watch.observe(scene.current!);
+    return () => watch.disconnect();
+  }, []);
+
   const swap = () => {
     const next = season === 'winter' ? 'summer' : 'winter';
     setSeason(next);
@@ -263,8 +272,9 @@ export default function Overlay() {
       {stops.map((s, i) => {
         const on = shown === i, Heading = i === 0 ? 'h1' : 'h2';
         const set = i === current ? setting : null;
+        const below = view ? { '--word': `${setWord(s.word, view.w, view.h, view.font).bottom.toFixed(1)}px` } as CSSProperties : undefined;
         return (
-          <section key={CHAPTERS[i].id} data-chapter={CHAPTERS[i].id} className={styles.stop} data-on={on} {...off(!on)} aria-label={CHAPTERS[i].label}>
+          <section key={CHAPTERS[i].id} data-chapter={CHAPTERS[i].id} className={styles.stop} style={below} data-on={on} {...off(!on)} aria-label={CHAPTERS[i].label}>
             <div className={styles.sky}>
               {/* in the HTML the name is set by the stylesheet (.first), just as setWord will set it */}
               <Heading className={`${styles.word} ${i || set ? '' : styles.first}`} style={set ? { fontSize: set.size, left: set.left, top: set.top, lineHeight: set.leading } : undefined}>

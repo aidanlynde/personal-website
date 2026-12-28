@@ -89,7 +89,7 @@ export function useStops({ go, open, desktop, near }: {
       </>,
     },
     {
-      word: { lines: ['Since 2013'], tall: ['Since', '2013'], fill: 0.62, height: 0.4, top: 0.15, align: 'left' },
+      word: { lines: ['Since 2013'], fill: 0.62, height: 0.4, top: 0.15, align: 'left' },
       // eslint-disable-next-line @next/next/no-img-element
       scene: <img className={styles.photo} src={PERSON.portrait} alt="Aidan Lynde" draggable={false} />,
       say: <>

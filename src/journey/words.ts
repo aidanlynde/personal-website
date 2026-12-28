@@ -20,7 +20,8 @@ const LEADING = 0.84;
 /** the face's cap height, so the lettering sits by its visible top rather than its line box */
 const CAP = 0.8;
 
-export type Setting = { lines: string[]; size: number; left: number; top: number; leading: number };
+/** `bottom`: where the lettering ends, px */
+export type Setting = { lines: string[]; size: number; left: number; top: number; leading: number; bottom: number };
 
 const rulers = new Map<string, number>();
 let pen: CanvasRenderingContext2D | null = null;
@@ -42,7 +43,9 @@ export function setWord(word: Word, w: number, h: number, font: string): Setting
   const em = widest(lines, font), tall = w < h * 1.1;
   const size = Math.min((tall ? 0.94 * w : Math.min(word.fill * w, w - 2 * FACE)) / em, ((tall ? 0.5 : h < 560 ? word.height * 0.72 : word.height) * h) / (CAP + LEADING * (lines.length - 1)));
   const left = word.align === 'left' ? w * 0.024 : (w - em * size) / 2;
-  return { lines, size, left, top: h * (tall ? 0.03 : word.top), leading: LEADING };
+  // upright, clear of the map credit above it; on a phone held sideways, higher up to leave room to read
+  const top = tall ? Math.max(22, h * 0.03) : h * word.top * (h < 560 ? 0.5 : 1);
+  return { lines, size, left, top, leading: LEADING, bottom: top + size * (CAP + LEADING * (lines.length - 1)) };
 }
 
 /** What the canvas shows now. The page writes it; the frame loop reads it. */
@@ -64,7 +67,7 @@ export function drawWord(s: Setting, w: number, h: number, font: string) {
   const c = word.canvas ?? document.createElement('canvas');
   const k = Math.min(1.5, devicePixelRatio || 1);
   // only as tall as the lettering: it is sent to the graphics card in mid-flight
-  const span = Math.min(h, Math.ceil(s.top + s.size * (CAP + (s.lines.length - 1) * s.leading) + 4));
+  const span = Math.min(h, Math.ceil(s.bottom + 4));
   c.width = Math.round(w * k); c.height = Math.round(span * k);
   const x = c.getContext('2d')!;
   x.scale(k, k);
