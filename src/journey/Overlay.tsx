@@ -154,7 +154,8 @@ export default function Overlay() {
       const dt = Math.max(1, e.timeStamp - touch.at);
       touch.speed = touch.speed * 0.4 + ((dy - touch.dy) / dt) * 0.6;
       touch.dy = dy; touch.at = e.timeStamp;
-      tour.drag((dy / innerHeight) * 0.6);
+      // a swipe the way we are already flying must not hurry the flight
+      if (Math.sign(dy) !== touch.heading) tour.drag((dy / innerHeight) * 0.6);
     };
     const up = (e: TouchEvent) => {
       const t = touch;

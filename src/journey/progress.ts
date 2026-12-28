@@ -34,8 +34,9 @@ export function trailAt(stops: readonly { at: number }[], pos: number) {
 /** One glide: the critically damped answer (three equal poles) to a new goal. It picks up from whatever position,
  *  speed and acceleration there are, gathers pace, then settles in a long tail without overshooting. */
 export type Flight = { to: number; w: number; a: number; b: number; c: number; t0: number };
-/** how briskly it answers, per second; a little calmer over several stops */
-const PACE = 2.9, DRAG = 11;
+/** how briskly it answers, per second: the next stop can be read, and left again, about 2.2 s after a gesture.
+ *  Lower is slower. DRAG is for following a finger. */
+const PACE = 1.8, DRAG = 11;
 /** the push that starts a glide from rest, stops per second squared: enough to answer at once, never a jolt */
 const PUSH = 2.2;
 /** how close counts as at a stop, for the reading and the next gesture */
@@ -43,9 +44,8 @@ const NEAR = 0.15;
 
 export type Motion = { pos: number; vel: number; acc: number; done: boolean };
 
-export function launch(from: { pos: number; vel: number; acc: number }, to: number, now: number, w = 0): Flight {
+export function launch(from: { pos: number; vel: number; acc: number }, to: number, now: number, w = PACE): Flight {
   const e = from.pos - to;
-  w ||= PACE / (1 + 0.07 * Math.max(0, Math.abs(e) - 1));
   const push = Math.min(PUSH, Math.abs(e) * w * w * 0.3);
   const acc = Math.abs(from.vel) < 0.02 && Math.abs(from.acc) < push ? -Math.sign(e) * push : from.acc;
   const b = from.vel + w * e;
@@ -108,7 +108,7 @@ export class Tour {
     this.aim(Math.min(this.last, Math.max(0, this.target + reach)), now, DRAG);
     this.changed();
   }
-  private aim(goal: number, now: number, w = 0) {
+  private aim(goal: number, now: number, w = PACE) {
     const from = this.at(now), v = this.view(now);
     this.origin = v.here > 0 ? v.stop : -1;
     this.flight = launch(from, goal, now, w);
