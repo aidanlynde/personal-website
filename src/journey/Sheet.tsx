@@ -5,29 +5,29 @@ import dynamic from 'next/dynamic';
 import { useEffect, useRef } from 'react';
 import { CALENDLY_URL, FAQS, PACKAGES, PROCESS } from '@/app/routes/consulting/offers';
 import { DESTINATIONS, type Destination } from '@/data/destinations';
-import Art, { isPoster } from './Art';
-import { ext } from './cards';
+import { Cover, ext } from './cards';
 import { PROJECTS, RESEARCH_PROJECTS } from './chapters';
-import { Out, type Project } from './stops';
+import { Out, Prints, type Project } from './stops';
 import styles from './sheet.module.css';
 
+const isResearch = (p: Project) => (RESEARCH_PROJECTS as readonly Project[]).includes(p);
 const TravelMap = dynamic(() => import('./TravelMap'), { ssr: false, loading: () => <div className={styles.loading} /> });
 const Calculator = dynamic(() => import('@/app/routes/consulting/calculator/Calculator'));
 const Converter = dynamic(() => import('@/app/routes/tools/heictopng/Converter'));
 
-export type SheetView = { name: 'project'; project: Project } | { name: 'map'; trip: Destination } | { name: 'services' } | { name: 'estimate' } | { name: 'converter' };
-const TITLES: Record<Exclude<SheetView['name'], 'project'>, string> = { map: `${DESTINATIONS.length} places so far`, services: 'Lynde Engineering', estimate: 'Estimate your project', converter: 'HEIC to PNG' };
+export type SheetView = { name: 'project'; project: Project } | { name: 'research' } | { name: 'map'; trip: Destination } | { name: 'services' } | { name: 'estimate' } | { name: 'converter' };
+const TITLES: Record<Exclude<SheetView['name'], 'project'>, string> = { research: 'Research', map: `${DESTINATIONS.length} places so far`, services: 'Lynde Engineering', estimate: 'Estimate your project', converter: 'HEIC to PNG' };
 
 function About({ project: p, show }: { project: Project; show: (view: SheetView) => void }) {
-  const all: readonly Project[] = isPoster(p.id) ? PROJECTS : RESEARCH_PROJECTS;
+  const all: readonly Project[] = isResearch(p) ? RESEARCH_PROJECTS : PROJECTS;
   const next = all[(all.indexOf(p) + 1) % all.length];
   const facts: [string, string | false][] = [
-    ['Role', 'role' in p && [p.role, 'year' in p && p.year].filter(Boolean).join(', ')], [isPoster(p.id) ? 'Status' : 'When', p.status],
-    ['Work', 'services' in p && p.services.join(', ')], [isPoster(p.id) || p.id === 'learning' ? 'Built with' : 'Course and methods', 'stack' in p && p.stack.replaceAll(' · ', ', ')],
+    ['Role', 'role' in p && [p.role, 'year' in p && p.year].filter(Boolean).join(', ')], [isResearch(p) ? 'When' : 'Status', p.status],
+    ['Work', 'services' in p && p.services.join(', ')], [isResearch(p) && p.id !== 'learning' ? 'Course and methods' : 'Built with', 'stack' in p && p.stack.replaceAll(' · ', ', ')],
   ];
   return (
-    <div key={p.id} className={styles.about} data-kind={isPoster(p.id) ? 'poster' : 'figure'}>
-      <div className={styles.picture}><Art id={p.id} live /></div>
+    <div key={p.id} className={styles.about}>
+      <div className={styles.picture}><Cover id={p.id} sizes="(max-width: 760px) 100vw, 640px" /></div>
       <div>
         <p className={styles.summary}>{p.summary}</p>
         <p>{p.story}</p>
@@ -87,11 +87,13 @@ export default function Sheet({ view, show }: { view: SheetView | null; show: (v
         <div className={styles.page} data-view={view.name}>
           <header>
             <h2 id="sheet-title">{view.name === 'project' ? view.project.title : TITLES[view.name]}</h2>
+            {view.name === 'project' && isResearch(view.project) && <button type="button" onClick={() => show({ name: 'research' })}>All research</button>}
             {view.name === 'estimate' && <button type="button" onClick={() => show({ name: 'services' })}>Services and pricing</button>}
             <button type="button" onClick={() => show(null)}>Close</button>
           </header>
           <div ref={scroller} className={styles.body}>
             {view.name === 'project' && <About project={view.project} show={show} />}
+            {view.name === 'research' && <Prints of={RESEARCH_PROJECTS} open={show} label="Research" />}
             {view.name === 'map' && <TravelMap initial={view.trip} back={() => show(null)} />}
             {view.name === 'services' && <Services show={show} />}
             {view.name === 'estimate' && <Calculator embedded />}

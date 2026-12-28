@@ -167,7 +167,7 @@ const covers = {
   econometrics: 'output1.png',
   ml: 'k-means-clust-5.png',
 };
-function Cover({ id }: { id: Project['id'] }) {
+export function Cover({ id, sizes = '400px' }: { id: Project['id']; sizes?: string }) {
   return (
     <span aria-hidden className={styles.cover} data-art={id}>
       {id === 'palleto' ? (
@@ -184,7 +184,7 @@ function Cover({ id }: { id: Project['id'] }) {
           <path fill="#f5eedc" d="M72 29h4v-4h4v-4h4v-4h8v4h4v4h4v4h4v4h-5v12h-8V35h-6v10h-8V33h-5z" />
         </svg>
       ) : id !== 'peanuts' && id !== 'learning' ? (
-        <Image fill sizes="400px" alt="" src={`/images/${covers[id]}`} />
+        <Image fill sizes={sizes} alt="" src={`/images/${covers[id]}`} />
       ) : (
         <svg viewBox="0 0 180 96" fill="#eeeade">
           {id === 'peanuts' ? (

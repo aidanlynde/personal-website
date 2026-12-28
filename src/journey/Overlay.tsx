@@ -209,7 +209,7 @@ export default function Overlay() {
   }, []);
 
   const current = near;
-  const big = stops[current].word, fog = stops[current].mist;
+  const big = stops[current].word, wide = stops[current].wide;
   const setting = useMemo(() => view && setWord(big, view.w, view.h, view.font), [big, view]);
   useEffect(() => {
     if (!setting || !view) return;
@@ -223,15 +223,16 @@ export default function Overlay() {
   useEffect(() => () => { printed.stop = -1; }, []);
   // the mist is as deep as the reading
   useIsoLayoutEffect(() => {
-    mist.wide = fog ? 1 : 0;
-    if (fog) { mist.top = view && view.h > view.w ? fog * 2 : fog; return; } // two rows on a phone
+    mist.wide = wide ? 1 : 0;
     const el = root.current?.querySelector<HTMLElement>(`[data-chapter="${CHAPTERS[current].id}"] [data-reading]`);
     if (!el || !view) return;
-    const read = () => { mist.top = Math.min(0.72, Math.max(0.26, (view.h - el.offsetTop + 24) / view.h)); };
+    // pictures in one row stand clear of it; only their captions need it
+    const deep = wide && view.w > view.h ? 0.62 : 1;
+    const read = () => { mist.top = Math.min(0.72, Math.max(0.26, ((view.h - el.offsetTop + 24) / view.h) * deep)); };
     const watch = new ResizeObserver(read);
     watch.observe(el); read();
     return () => watch.disconnect();
-  }, [current, view, fog]);
+  }, [current, view, wide]);
 
   const swap = () => {
     const next = season === 'winter' ? 'summer' : 'winter';
@@ -264,7 +265,7 @@ export default function Overlay() {
               {(set?.lines ?? s.word.lines).map((l) => <span key={l}>{l} </span>)}
             </Heading>
             {s.scene}
-            {s.say && <div className={styles.say} data-reading data-nodrag>{s.say}</div>}
+            <div className={styles.say} data-reading data-wide={s.wide} data-nodrag>{s.say}</div>
           </section>
         );
       })}

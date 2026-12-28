@@ -15,7 +15,6 @@ export const CHAPTERS: Chapter[] = [
   { id: 'title', slug: '', label: 'Start', at: 0 }, // Stellisee
   { id: 'about', slug: 'about', label: 'About', at: 2300 }, // the 5-Seenweg past Grindjisee
   { id: 'projects', slug: 'projects', label: 'Projects', at: 5000 }, // above Findeln
-  { id: 'research', slug: 'research', label: 'Research', at: 6300 }, // past Findeln, the Matterhorn straight ahead
   { id: 'travel', slug: 'travel', label: 'Travel', at: M.town0 - 216 }, // over the roofs of Zermatt
   { id: 'videos', slug: 'videos', label: 'Videos', at: M.furi + 1488 },
   { id: 'tools', slug: 'tools', label: 'Tools', at: M.schwarzsee + 863 },

@@ -7,30 +7,29 @@ import { CALENDLY_URL, PACKAGES } from '@/app/routes/consulting/offers';
 import NewsletterForm from '@/app/components/landing/NewsletterForm';
 import { DESTINATIONS } from '@/data/destinations';
 import { commands } from '@/game/store';
-import Art from './Art';
-import { ext, PreviewClip } from './cards';
-import { CHAPTERS, PERSON, PROJECTS, RESEARCH_PROJECTS } from './chapters';
+import { Cover, ext, PreviewClip } from './cards';
+import { CHAPTERS, PERSON, PROJECTS, type RESEARCH_PROJECTS } from './chapters';
 import type { SheetView } from './Sheet';
 import { routeMarks, type Word } from './words';
 import styles from './tour.module.css';
 
 const Globe = dynamic(() => import('./Globe'), { ssr: false });
 
-/** `mist`: how much of the view it takes, right across, where there is nothing to say below the picture */
-type Stop = { word: Word; scene?: ReactNode; say?: ReactNode; mist?: number };
+/** `wide`: the reading goes on past the left half, and the mist with it */
+type Stop = { word: Word; scene?: ReactNode; say: ReactNode; wide?: boolean };
 export type Project = (typeof PROJECTS | typeof RESEARCH_PROJECTS)[number];
 
 export const Out = ({ href, children, className }: { href: string; children: ReactNode; className?: string }) =>
   <a href={href} className={className} {...ext(href)}>{children}</a>;
 
-/** Everything at once, side by side: each picture opens its project. */
-function Prints({ of, open, label }: { of: readonly Project[]; open: (view: SheetView) => void; label: string }) {
+/** Projects side by side; each picture opens its project. */
+export function Prints({ of, open, label }: { of: readonly Project[]; open: (view: SheetView) => void; label: string }) {
   return (
-    <ul className={styles.prints} aria-label={label} data-nodrag>
+    <ul className={styles.prints} aria-label={label}>
       {of.map((project) => (
         <li key={project.id}>
           <button type="button" onClick={() => open({ name: 'project', project })}>
-            <Art id={project.id} />
+            <span className={styles.art}><Cover id={project.id} /></span>
             <strong>{project.title}</strong>
             <span>{project.summary}</span>
           </button>
@@ -99,14 +98,12 @@ export function useStops({ go, open, desktop, near }: {
       </>,
     },
     {
-      word: { lines: ['Projects'], fill: 0.88, height: 0.36, top: 0.05 },
-      scene: <Prints of={PROJECTS} open={open} label="Projects" />,
-      mist: 0.3,
-    },
-    {
-      word: { lines: ['Research'], fill: 0.88, height: 0.36, top: 0.05 },
-      scene: <Prints of={RESEARCH_PROJECTS} open={open} label="Research" />,
-      mist: 0.3,
+      word: { lines: ['Projects'], fill: 0.88, height: 0.42, top: 0.08 },
+      wide: true,
+      say: <>
+        <Prints of={PROJECTS} open={open} label="Projects" />
+        <p className={styles.links}><button type="button" onClick={() => open({ name: 'research' })}>See my research</button></p>
+      </>,
     },
     {
       word: { lines: ['Travel'], fill: 0.46, height: 0.4, top: 0.1, align: 'left' },
