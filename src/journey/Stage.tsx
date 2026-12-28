@@ -124,7 +124,12 @@ function Scene({ assets, tier, hook, live, overlay }: {
     return () => { hook.ready = false; world.current = null; game.current = null; hook.game = null; g.dispose(); w.dispose(); };
   }, [assets, tier, hook, gl, live]);
 
+  const drawn = useRef('');
   useFrame((state) => {
+    // someone is using a tool over the landscape: leave the last picture standing and the machine to them
+    const size = `${state.gl.domElement.width} ${state.gl.domElement.height}`;
+    if (document.documentElement.dataset.busy && size === drawn.current) return;
+    drawn.current = size;
     const w = world.current;
     if (!w || (hook.manual && !waiters.current.length)) return;
     const now = performance.now();

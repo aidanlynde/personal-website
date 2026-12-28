@@ -1,6 +1,6 @@
 'use client';
 // A full sheet of the same paper for the things that need room: a project, the travel albums, the audits
-// and the photo converter.
+// and the tools.
 import dynamic from 'next/dynamic';
 import { useEffect, useRef } from 'react';
 import { CALENDLY_URL } from '@/app/routes/consulting/offers';
@@ -9,14 +9,16 @@ import { AUDITS, LYNDE, PAGES, STEPS } from './audits';
 import { Cover } from './cards';
 import { PROJECTS, RESEARCH_PROJECTS } from './chapters';
 import { Out, Prints, type Project } from './stops';
+import Shelf from '@/tools/Shelf';
+import Tool from '@/tools/Tool';
+import { find } from '@/tools/list';
 import styles from './sheet.module.css';
 
 const isResearch = (p: Project) => (RESEARCH_PROJECTS as readonly Project[]).includes(p);
 const TravelMap = dynamic(() => import('./TravelMap'), { ssr: false, loading: () => <div className={styles.loading} /> });
-const Converter = dynamic(() => import('@/app/routes/tools/heictopng/Converter'));
 
-export type SheetView = { name: 'project'; project: Project } | { name: 'research' } | { name: 'map'; trip: Destination } | { name: 'audits' } | { name: 'converter' };
-const TITLES: Record<Exclude<SheetView['name'], 'project'>, string> = { research: 'Research', map: `${DESTINATIONS.length} places so far`, audits: 'Lynde Engineering', converter: 'HEIC to PNG' };
+export type SheetView = { name: 'project'; project: Project } | { name: 'research' } | { name: 'map'; trip: Destination } | { name: 'audits' } | { name: 'tools' } | { name: 'tool'; slug: string };
+const TITLES: Record<Exclude<SheetView['name'], 'project' | 'tool'>, string> = { research: 'Research', map: `${DESTINATIONS.length} places so far`, audits: 'Lynde Engineering', tools: 'Tools' };
 
 function About({ project: p, show }: { project: Project; show: (view: SheetView) => void }) {
   const all: readonly Project[] = isResearch(p) ? RESEARCH_PROJECTS : PROJECTS;
@@ -93,18 +95,22 @@ export default function Sheet({ view, show }: { view: SheetView | null; show: (v
     if (view && !el.open) el.showModal();
     else if (!view && el.open) el.close();
     scroller.current?.scrollTo(0, 0);
+    if (view?.name !== 'tool') return;
+    document.documentElement.dataset.busy = 'true'; // the landscape holds still
+    return () => { delete document.documentElement.dataset.busy; };
   }, [view]);
   return (
     <dialog ref={dialog} className={styles.sheet} aria-labelledby="sheet-title" onClose={() => show(null)}
-      onClick={(e) => { if (e.target === e.currentTarget) show(null); }}>
+      onClick={(e) => { if (e.target === e.currentTarget && view?.name !== 'tool') show(null); /* a stray click must not lose someone's work */ }}>
       {view && (
         <div className={styles.page} data-view={view.name}>
           <header>
             <h2 id="sheet-title">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {view.name === 'project' ? view.project.title : view.name === 'audits' ? <img src="/lynde/logo.svg" alt={TITLES.audits} /> : TITLES[view.name]}
+              {view.name === 'project' ? view.project.title : view.name === 'tool' ? find(view.slug)?.name : view.name === 'audits' ? <img src="/lynde/logo.svg" alt={TITLES.audits} /> : TITLES[view.name]}
             </h2>
             {view.name === 'project' && isResearch(view.project) && <button type="button" onClick={() => show({ name: 'research' })}>All research</button>}
+            {view.name === 'tool' && <button type="button" onClick={() => show({ name: 'tools' })}>All tools</button>}
             <button type="button" onClick={() => show(null)}>Close</button>
           </header>
           <div ref={scroller} className={styles.body}>
@@ -112,7 +118,8 @@ export default function Sheet({ view, show }: { view: SheetView | null; show: (v
             {view.name === 'research' && <Prints of={RESEARCH_PROJECTS} open={show} label="Research" />}
             {view.name === 'map' && <TravelMap initial={view.trip} back={() => show(null)} />}
             {view.name === 'audits' && <Audits />}
-            {view.name === 'converter' && <Converter />}
+            {view.name === 'tools' && <Shelf choose={(slug) => show({ name: 'tool', slug })} />}
+            {view.name === 'tool' && <Tool slug={view.slug} />}
           </div>
         </div>
       )}

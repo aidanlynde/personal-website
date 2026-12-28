@@ -38,6 +38,7 @@
 .sheet :is(p, h2, h3, h4, li, dt, dd) { color: inherit; }
 .page > header h2 { flex: 1; margin: 0; font: 900 clamp(34px, 5vw, 72px)/1 var(--font-word); letter-spacing: 0; text-transform: uppercase; color: #4c5d70; }
 .page > header button, .about button {
+  flex: none;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -57,20 +58,6 @@
 .page[data-view='map'] button { text-align: center; }
 .page[data-view='map'] .body { padding: 6px 0 0; overflow: hidden; }
 .page[data-view='map'] .body > div, .page[data-view='map'] .body > div > div:first-child { height: 100%; }
-
-.page[data-view='converter'] .body { max-width: 720px; }
-.page[data-view='converter'] .body > h2 { display: none; }
-.page[data-view='converter'] input { display: block; margin: 8px 0 16px; font: inherit; }
-.page[data-view='converter'] .body button, .page[data-view='converter'] input::file-selector-button {
-  min-height: 48px;
-  padding: 0 20px;
-  border: 0;
-  margin-right: 14px;
-  background: var(--ink);
-  color: #fff;
-  font: 600 17px/1.2 var(--font-sign);
-  cursor: pointer;
-}
 
 /* Lynde Engineering keeps its own look: www.lynde-engineering.com */
 @font-face { font-family: LyndeInter; font-weight: 400; font-display: swap; src: url('/lynde/inter-regular.woff2') format('woff2'); }
@@ -116,7 +103,7 @@
 @media (max-width: 760px) {
   .sheet { height: calc(100% - 28px); margin-top: 28px; }
   .page > header { padding-inline: 16px; gap: 16px; }
-  .page:not([data-view='project']) > header button:not(:last-child) { display: none; }
+  .page:not([data-view='project'], [data-view='tool']) > header button:not(:last-child) { display: none; }
   .body { padding-inline: 16px; }
   .picture { width: 100%; }
   .about, .three { grid-template-columns: minmax(0, 1fr); }

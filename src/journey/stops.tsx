@@ -10,6 +10,8 @@ import { commands } from '@/game/store';
 import { AUDITS, LYNDE } from './audits';
 import { Cover, ext, LinkIcon, PreviewClip } from './cards';
 import { CHAPTERS, PERSON, PROJECTS, type RESEARCH_PROJECTS } from './chapters';
+import { TOOLS } from '@/tools/list';
+import { Names } from '@/tools/Shelf';
 import type { SheetView } from './Sheet';
 import { routeMarks, type Word } from './words';
 import styles from './tour.module.css';
@@ -17,7 +19,7 @@ import styles from './tour.module.css';
 const Globe = dynamic(() => import('./Globe'), { ssr: false });
 
 /** `wide`: the reading goes on past the left half, and the mist with it */
-type Stop = { word: Word; scene?: ReactNode; say: ReactNode; wide?: boolean };
+type Stop = { word: Word; scene?: ReactNode; say: ReactNode; wide?: 'pictures' | 'text' };
 export type Project = (typeof PROJECTS | typeof RESEARCH_PROJECTS)[number];
 
 export const Out = ({ href, children, className }: { href: string; children: ReactNode; className?: string }) =>
@@ -101,7 +103,7 @@ export function useStops({ go, open, desktop, near }: {
     },
     {
       word: { lines: ['Projects'], fill: 0.88, height: 0.42, top: 0.08 },
-      wide: true,
+      wide: 'pictures',
       say: <>
         <Prints of={PROJECTS} open={open} label="Projects" />
         <p className={styles.links}><button type="button" onClick={() => open({ name: 'research' })}>See my research</button></p>
@@ -127,12 +129,13 @@ export function useStops({ go, open, desktop, near }: {
       </>,
     },
     {
-      word: { lines: ['Tools'], fill: 0.8, height: 0.46, top: 0.05 },
+      word: { lines: ['Tools'], fill: 0.8, height: 0.42, top: 0.05 },
+      wide: 'text',
       say: <>
-        <p className={styles.lead}>Sometimes I’d rather spend a weekend building a tool than pay for another subscription.</p>
-        <p>More free developer tools are coming soon.</p>
+        <p className={styles.lead}>Small jobs that shouldn’t cost money or come with ads. Your files never leave your device.</p>
+        <Names choose={(slug) => open({ name: 'tool', slug })} />
         <p className={styles.links}>
-          <button type="button" onClick={() => open({ name: 'converter' })}>HEIC to PNG, free</button>
+          <button type="button" onClick={() => open({ name: 'tools' })}>See all {TOOLS.length} tools</button>
           <a href="/training" target="_blank" rel="noreferrer">My Gym Tracker</a>
           <a href="/routes/crm" target="_blank" rel="noreferrer">Lynde CRM</a>
         </p>

@@ -1,0 +1,24 @@
+/* A tool on a page of its own, on the same paper as the journey. */
+.root {
+  --ink: #15171b;
+  --paper: #e3e0d6;
+  --accent: #34495e;
+  --hair: rgba(21, 23, 27, .16);
+  align-self: stretch;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 max(4vw, 16px);
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 17px/1.5 var(--font-sign);
+}
+.root > header, .root > footer { display: flex; justify-content: space-between; gap: 20px; }
+.root > header a, .root > footer a { display: inline-flex; align-items: center; min-height: 56px; color: inherit; font-weight: 600; text-decoration: none; }
+.root > header a:hover, .root > footer a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
+.root > main { flex: 1; width: 100%; max-width: 1040px; margin: 0 auto; padding: 10px 0 56px; }
+.root h1 { margin: 0 0 14px; font: 900 clamp(46px, 9vw, 120px)/.9 var(--font-word); text-transform: uppercase; color: #4c5d70; text-wrap: balance; }
+.root > main > p { margin: 0 0 24px; max-width: 34em; font-size: clamp(18px, 1.6vw, 21px); line-height: 1.35; color: inherit; }
+.root a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }

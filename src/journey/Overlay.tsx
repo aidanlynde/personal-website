@@ -230,7 +230,7 @@ export default function Overlay() {
     const el = root.current?.querySelector<HTMLElement>(`[data-chapter="${CHAPTERS[current].id}"] [data-reading]`);
     if (!el || !view) return;
     // pictures in one row stand clear of it; only their captions need it
-    const deep = wide && view.w > view.h ? 0.62 : 1;
+    const deep = wide === 'pictures' && view.w > view.h ? 0.62 : 1;
     const read = () => { mist.top = Math.min(0.72, Math.max(0.26, ((view.h - el.offsetTop + 24) / view.h) * deep)); };
     const watch = new ResizeObserver(read);
     watch.observe(el); read();
@@ -282,7 +282,7 @@ export default function Overlay() {
               </Heading>
             </div>
             {s.scene}
-            <div className={styles.say} data-reading data-wide={s.wide} data-nodrag>{s.say}</div>
+            <div className={styles.say} data-reading data-wide={!!s.wide} data-nodrag>{s.say}</div>
           </section>
         );
       })}

@@ -20,7 +20,8 @@ const nextConfig = {
       ...to('/#about', '/routes/about'),
       ...to('/#projects', '/routes/projects', '/routes/projects/:page'),
       ...to('/#travel', '/routes/travel'),
-      ...to('/#tools', '/routes/tools'),
+      ...to('/tools', '/routes/tools'),
+      ...to('/tools/convert-images', '/routes/tools/heictopng'),
       ...to('https://www.lynde-engineering.com/', '/routes/consulting', '/routes/consulting/calculator'),
     ];
   },

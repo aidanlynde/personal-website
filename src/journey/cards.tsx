@@ -9,6 +9,7 @@ import { PERSON, PROJECTS, RESEARCH_PROJECTS } from './chapters';
 import NewsletterForm from '@/app/components/landing/NewsletterForm';
 import { CALENDLY_URL } from '@/app/routes/consulting/offers';
 import Image from 'next/image';
+import { TOOLS } from '@/tools/list';
 import PalletoCover from '@/app/components/PalletoCover';
 import styles from './cards.module.css';
 
@@ -149,7 +150,6 @@ export function TravelCard() {
   );
 }
 
-const Converter = dynamic(() => import('@/app/routes/tools/heictopng/Converter'));
 
 function Title({ icon, children }: { icon: LifeIcon; children: string }) {
   return (
@@ -410,64 +410,23 @@ export function VideosCard() {
 }
 
 export function ToolsCard() {
-  const [view, set] = useState('intro');
   return (
     <article className={`${styles.card} ${styles.list} ${styles.tools}`}>
-      {view === 'intro' ? (
-        <>
-          <B i={0}>
-            <Num n="06" label="Tools" />
-          </B>
-          <Title icon="palette">Borrow my tools</Title>
-          <B i={2} as="p" className={styles.lede}>
-            Sometimes I’d rather spend a weekend building a tool than pay for another subscription.
-            Here are a few I use every day.
-          </B>
-          <B i={3}>
-            <button className={styles.converterPromo} onClick={() => set('converter')}>
-              <span className={styles.filePair} aria-hidden="true">
-                {['HEIC', 'PNG'].map((format) => (
-                  <span key={format}>
-                    <PixelGlyph icon="mountain" tone="alpine" />
-                    {format}
-                  </span>
-                ))}
-              </span>
-              <span>
-                <small>Free tool</small>
-                <strong>HEIC to PNG →</strong>
-                Convert photos right in your browser.
-              </span>
-            </button>
-          </B>
-          <button className={styles.action} onClick={() => set('shelf')}>
-            Open the toolbox →
-          </button>
-        </>
-      ) : (
-        <>
-          <button autoFocus className={styles.action} onClick={() => set(view === 'shelf' ? 'intro' : 'shelf')}>
-            ← {view === 'shelf' ? 'Back to tools' : 'Toolbox'}
-          </button>
-          {view === 'converter' ? (
-            <Converter />
-          ) : (
-            <>
-              <Title icon="palette">Toolbox</Title>
-              <button onClick={() => set('converter')}>
-                HEIC to PNG <small>Free · Convert locally →</small>
-              </button>
-              <a href="/training" target="_blank" rel="noreferrer">
-                My Gym Tracker <small>Sign in ↗</small>
-              </a>
-              <a href="/routes/crm" target="_blank" rel="noreferrer">
-                Lynde CRM <small>Sign in ↗</small>
-              </a>
-              <p className={styles.toolsSoon}>More free developer tools coming very soon</p>
-            </>
-          )}
-        </>
-      )}
+      <B i={0}>
+        <Num n="06" label="Tools" />
+      </B>
+      <Title icon="palette">Borrow my tools</Title>
+      <B i={2} as="p" className={styles.lede}>
+        {TOOLS.length} small, free tools. No ads, and your files never leave your device.
+      </B>
+      {TOOLS.slice(0, 4).map((t) => (
+        <a key={t.slug} href={`/tools/${t.slug}`} target="_blank" rel="noreferrer">
+          {t.name} <small>Free ↗</small>
+        </a>
+      ))}
+      <a href="/tools" target="_blank" rel="noreferrer">
+        All tools <small>↗</small>
+      </a>
     </article>
   );
 }

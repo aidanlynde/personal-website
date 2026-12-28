@@ -1,0 +1,2 @@
+/* the paper goes to the edges, and past them when a phone pulls */
+html:has([data-tools]), body:has([data-tools]) { background: #e3e0d6; }
