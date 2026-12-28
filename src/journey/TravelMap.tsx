@@ -105,8 +105,8 @@ function Album({ trip, close, open, nearby }: { nearby: Destination[]; trip: Des
   );
 }
 
-/** `initial`: open this place's album first. `titled`: the map names itself; off where something else already does. */
-export default function TravelMap({ initial = null, titled = true }: { initial?: Destination | null; titled?: boolean }) {
+/** `initial`: open this place's album first. `back`: where leaving an album goes, if not to the map here. */
+export default function TravelMap({ initial = null, back }: { initial?: Destination | null; back?: () => void }) {
   const [sel, setSel] = useState<Destination | null>(initial);
   const [zoomActive, setZoomActive] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -226,11 +226,12 @@ export default function TravelMap({ initial = null, titled = true }: { initial?:
       </div>
       {sel ? (
         <Album key={sel.name} nearby={nearby.current} trip={sel} open={open} close={() => {
+          if (back) { back(); return; }
           setSel(null);
           requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
         }} />
-      ) : (titled || (TOKEN && !failed)) && (
-        <h2 className={styles.mapLabel}>{titled && <>02 / Travel <PixelGlyph icon="plane" tone="alpine" /></>}
+      ) : (
+        <h2 className={styles.mapLabel}>02 / Travel <PixelGlyph icon="plane" tone="alpine" />
           {TOKEN && !failed && <>
             <span className={styles.wheelHint}>{zoomActive ? 'Scroll to zoom · Esc to exit' : 'Click to zoom'}</span>
             <span className={styles.touchHint}>Pinch to zoom</span>

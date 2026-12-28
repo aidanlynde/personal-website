@@ -1,5 +1,6 @@
 'use client';
-// The trail's elevation profile: the edge of the paper, the progress bar and the navigation in one line.
+// The trail's elevation profile as one fine line over the bottom of the landscape: progress and navigation. The names of
+// the stops come up when you reach for it.
 import { forwardRef, useImperativeHandle, useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { CHAPTERS, tour } from './chapters';
 import { altitudeAt, HIGHEST, LOWEST, MARKS, trailAt } from './progress';
@@ -13,10 +14,10 @@ const metres = (m: number) => { const r = String(Math.round(m)); return `${r.sli
 const Profile = forwardRef<ProfileHandle, { current: number; go: (index: number) => void }>(function Profile({ current, go }, ref) {
   const nav = useRef<HTMLElement>(null), here = useRef<HTMLDivElement>(null), label = useRef<HTMLSpanElement>(null);
   const done = useRef<SVGRectElement>(null);
-  const [box, setBox] = useState({ w: 1440, h: 150, base: 48 });
+  const [box, setBox] = useState({ w: 1440, h: 84, base: 34 });
   useIsoLayoutEffect(() => {
     const el = nav.current!;
-    const read = () => setBox({ w: el.clientWidth, h: el.clientHeight, base: parseFloat(getComputedStyle(el).getPropertyValue('--labels')) || 48 });
+    const read = () => setBox({ w: el.clientWidth, h: el.clientHeight, base: parseFloat(getComputedStyle(el).getPropertyValue('--labels')) || 34 });
     const watch = new ResizeObserver(read);
     watch.observe(el); read();
     return () => watch.disconnect();
@@ -24,7 +25,7 @@ const Profile = forwardRef<ProfileHandle, { current: number; go: (index: number)
 
   const { w, h, base } = box, slim = w < 760, pad = slim ? 0.06 : 0.03;
   const x = (s: number) => w * (pad + (s / END) * (1 - 2 * pad));
-  const y = (s: number) => h - base - ((altitudeAt(s) - LOWEST) / (HIGHEST - LOWEST)) * (h - base - 22);
+  const y = (s: number) => h - base - ((altitudeAt(s) - LOWEST) / (HIGHEST - LOWEST)) * (h - base - 20);
 
   const move = (pos: number) => {
     const s = trailAt(CHAPTERS, pos), px = x(s);
@@ -46,13 +47,13 @@ const Profile = forwardRef<ProfileHandle, { current: number; go: (index: number)
   const line = `M0 ${y(0).toFixed(1)}L${points.join('L')}L${w} ${(y(END) + 8).toFixed(1)}`;
   const next = CHAPTERS[current + 1];
   return (
-    <nav ref={nav} className={styles.profile} aria-label="Stops along the trail" data-nodrag>
+    <nav ref={nav} className={styles.profile} data-start={current === 0} aria-label="Stops along the trail" data-nodrag>
       <svg width={w} height={h} aria-hidden="true">
         <clipPath id="walked"><rect ref={done} x="0" y="-20" width="0" height={h + 20} /></clipPath>
-        <path className={styles.land} d={`${line}L${w} ${h + 1}L0 ${h + 1}Z`} />
+        <path className={styles.halo} d={line} />
         <path className={styles.ridge} d={line} />
         <path className={styles.walked} d={`M${points.join('L')}`} clipPath="url(#walked)" />
-        {CHAPTERS.map((c) => <circle key={c.id} cx={x(c.at)} cy={y(c.at)} r="4.5" />)}
+        {CHAPTERS.map((c) => <circle key={c.id} cx={x(c.at)} cy={y(c.at)} r="3" />)}
       </svg>
       <ol>
         {CHAPTERS.map((c, i) => (
@@ -66,7 +67,7 @@ const Profile = forwardRef<ProfileHandle, { current: number; go: (index: number)
           </li>
         ))}
       </ol>
-      {next && <button type="button" className={styles.next} onClick={() => go(current + 1)}>Next: {next.label}</button>}
+      {next && <button type="button" className={styles.next} aria-label={`Next: ${next.label}`} onClick={() => go(Math.min(tour.last, tour.target + 1))}>{next.label} <span aria-hidden="true">↓</span></button>}
       <div ref={here} className={styles.here} aria-hidden="true"><span ref={label} /></div>
     </nav>
   );

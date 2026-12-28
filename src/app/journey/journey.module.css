@@ -7,9 +7,8 @@
   align-self: stretch;
   --ink: #15171b;
   --paper: #e3e0d6;
-  /* the tour's page: the paper under the picture, and the elevation profile that rises out of it */
-  --foot: 196px;
-  --profile: 150px;
+  /* the strip along the bottom that the elevation profile runs through */
+  --profile: 84px;
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-geist-sans), 'Helvetica Neue', Helvetica, sans-serif;
@@ -27,7 +26,7 @@
 .credit {
   position: fixed;
   right: 12px;
-  bottom: 10px;
+  bottom: calc(var(--profile) + 4px);
   z-index: 2;
   font-size: 10px;
   letter-spacing: 0.06em;
@@ -50,13 +49,12 @@
 @media (max-width: 640px) {
   .credit {
     left: 12px;
-    font-size: 8px;
-    text-align: right;
+    top: 3px;
+    bottom: auto;
+    font-size: 7px;
+    text-align: center;
   }
 }
-@media (max-width: 760px), (max-width: 1000px) and (orientation: portrait) {
-  .root { --foot: clamp(200px, 31svh, 264px); --profile: 118px; }
-}
 @media (max-height: 560px) {
-  .root { --foot: 132px; --profile: 104px; }
+  .root { --profile: 62px; }
 }

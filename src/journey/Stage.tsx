@@ -11,7 +11,7 @@ import type { VariantKey } from './palette';
 import { trailAt } from './progress';
 import { CHAPTERS, tour } from './chapters';
 import { initialSeason, SEASON_EVENT, type Season } from './Overlay';
-import { ROUTE, routeMarks, word } from './words';
+import { mist, ROUTE, routeMarks, word } from './words';
 import styles from './stage.module.css';
 import { Game } from '../game/Game';
 import { live as gameLive } from '../game/store';
@@ -181,13 +181,20 @@ function Scene({ assets, tier, hook, live, overlay }: {
 
     const c = state.gl.domElement;
     const time = fixedTime.current ?? (now - t0.current) / 1000;
-    // the big word rises from behind the ridge when its stop comes up, and is gone at once when you leave
+    // the big word rises from behind the ridge and the mist gathers as its stop comes up; both go as you leave
     if (wordSeen.current !== word.version && word.canvas) { wordSeen.current = word.version; w.setWord(word.canvas); }
     {
-      const age = (now - word.at) / 1000;
-      const seen = exploring ? 0 : word.on ? Math.min(1, age / 0.25) : 0;
-      w.wordInk = word.on || exploring ? seen : Math.max(0, w.wordInk - dt / 0.14);
-      if (word.on) w.wordDrop = reducedMotion.current ? 0 : word.rise * Math.pow(1 - Math.min(1, age / 0.9), 4);
+      const v = tour.view(now), here = exploring || L.pinned ? 0 : v.here;
+      // new lettering at the same stop (another project) rises on its own clock
+      const fresh = reducedMotion.current ? 1 : Math.min(1, (now - word.at) / 900);
+      w.wordInk = word.stop === v.stop ? here * Math.min(1, fresh * 3) : 0;
+      w.wordDrop = word.rise * Math.max(1 - here, Math.pow(1 - fresh, 3));
+      w.wordSpan = word.span;
+      w.mist = here;
+      w.mistTop += (mist.top - w.mistTop) * (here < 0.05 ? 1 : 1 - Math.exp(-dt * 5));
+      const pace = exploring ? 0 : Math.min(1, speed / 0.8);
+      w.rush += (pace - w.rush) * (1 - Math.exp(-dt * 3.5));
+      if (reducedMotion.current || fixedTime.current != null) w.rush = 0;
     }
     const gf = g ? g.update(dt, time, () => w.jc.at(w.progress, time, c.width / c.height)) : null;
     const opacity = gf && gf.opacity < 1 ? gf.opacity.toFixed(3) : '';

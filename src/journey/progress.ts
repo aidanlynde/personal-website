@@ -1,6 +1,6 @@
 // How the tour moves. The trail has a handful of stops; one scroll gesture flies the camera to the next one. The
 // tour's position is a single number in stops (2.5 is halfway from stop 2 to stop 3), a pure function of time while
-// a flight is under way, so the WebGL frame loop and the page read the same value whatever their frame rates.
+// a glide is under way, so the WebGL frame loop and the page read the same value whatever their frame rates.
 
 /** Landmarks along the trail in metres: the OpenStreetMap route (osm.json trailMarks; world.ts warns if the
  *  loaded trail disagrees). */
@@ -21,61 +21,96 @@ export function altitudeAt(s: number) {
   return PROFILE[i] + (PROFILE[i + 1] - PROFILE[i]) * Math.min(1, Math.max(0, s / 500 - i));
 }
 
-/** metres along the trail at a position in stops */
+/** Metres along the trail at a position in stops. A monotone cubic through the stops, so a long flight passes over the
+ *  stops between without a change of pace. */
 export function trailAt(stops: readonly { at: number }[], pos: number) {
-  const last = stops.length - 1, p = Math.min(last, Math.max(0, pos)), i = Math.min(last - 1, Math.floor(p));
-  return stops[i].at + (stops[i + 1].at - stops[i].at) * (p - i);
+  const last = stops.length - 1, p = Math.min(last, Math.max(0, pos)), i = Math.min(last - 1, Math.floor(p)), t = p - i;
+  const leg = (k: number) => stops[k + 1].at - stops[k].at;
+  const slope = (k: number) => (k <= 0 ? leg(0) : k >= last ? leg(last - 1) : (2 * leg(k - 1) * leg(k)) / (leg(k - 1) + leg(k)));
+  const a = stops[i].at, d = leg(i), m0 = slope(i), m1 = slope(i + 1);
+  return a + m0 * t + (3 * d - 2 * m0 - m1) * t * t + (m0 + m1 - 2 * d) * t * t * t;
 }
 
-export type Flight = { from: number; to: number; v: number; t0: number; d: number };
+/** One glide: the critically damped answer (three equal poles) to a new goal. It picks up from whatever position,
+ *  speed and acceleration there are, gathers pace, then settles in a long tail without overshooting. */
+export type Flight = { to: number; w: number; a: number; b: number; c: number; t0: number };
+/** how briskly it answers, per second; a little calmer over several stops */
+const PACE = 2.9, DRAG = 11;
+/** the push that starts a glide from rest, stops per second squared: enough to answer at once, never a jolt */
+const PUSH = 2.2;
+/** how close counts as at a stop, for the reading and the next gesture */
+const NEAR = 0.15;
 
-/** Plan a flight at time `now` (ms) from a position and speed (stops per second). A flight from rest leaves at
- *  speed, because easing in from nothing reads as lag; one re-aimed in the air keeps the speed it has. */
-export function launch(pos: number, vel: number, to: number, now: number): Flight {
-  const D = to - pos, dir = Math.sign(D);
-  const v = vel * dir < 0 ? vel : dir * Math.max(0.8, vel * dir);
-  return { from: pos, to, v, t0: now, d: Math.min(2.2, 0.75 + 0.35 * Math.abs(D)) };
+export type Motion = { pos: number; vel: number; acc: number; done: boolean };
+
+export function launch(from: { pos: number; vel: number; acc: number }, to: number, now: number, w = 0): Flight {
+  const e = from.pos - to;
+  w ||= PACE / (1 + 0.07 * Math.max(0, Math.abs(e) - 1));
+  const push = Math.min(PUSH, Math.abs(e) * w * w * 0.3);
+  const acc = Math.abs(from.vel) < 0.02 && Math.abs(from.acc) < push ? -Math.sign(e) * push : from.acc;
+  const b = from.vel + w * e;
+  return { to, w, a: e, b, c: (acc - w * w * e + 2 * w * b) / 2, t0: now };
 }
 
-/** A quintic from (from, v) to (to, 0) with no acceleration at either end. */
-export function sample(f: Flight, now: number) {
-  const u = Math.min(1, Math.max(0, (now - f.t0) / 1000 / f.d));
-  if (u >= 1) return { pos: f.to, vel: 0, done: true };
-  const D = f.to - f.from, m = f.v * f.d;
-  const a = 10 * D - 6 * m, b = -15 * D + 8 * m, c = 6 * D - 3 * m;
-  return {
-    pos: f.from + m * u + a * u ** 3 + b * u ** 4 + c * u ** 5,
-    vel: (m + 3 * a * u ** 2 + 4 * b * u ** 3 + 5 * c * u ** 4) / f.d,
-    done: false,
-  };
+export function sample(f: Flight, now: number): Motion {
+  const t = Math.max(0, (now - f.t0) / 1000), { w, a, b, c } = f;
+  if (w * t > 18) return { pos: f.to, vel: 0, acc: 0, done: true };
+  const k = Math.exp(-w * t), p = a + b * t + c * t * t, q = b + 2 * c * t;
+  return { pos: f.to + k * p, vel: k * (q - w * p), acc: k * (2 * c - 2 * w * q + w * w * p), done: false };
 }
+
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Where the tour is. One instance is shared by the page and the canvas. */
 export class Tour {
   flight: Flight | null = null;
   /** no long camera moves: every trip is a cut */
   reduced = false;
+  /** the stop we are at, or on the way to */
+  target = 0;
+  /** the stop we are leaving */
+  private origin = 0;
   private rest = 0;
   private listeners = new Set<() => void>();
   constructor(readonly last: number) {}
 
-  /** position and speed (stops per second) at a time in performance.now() ms */
-  at(now: number) {
-    const s = this.flight ? sample(this.flight, now) : { pos: this.rest, vel: 0, done: true };
-    return { pos: Math.min(this.last, Math.max(0, s.pos)), vel: s.vel, done: s.done };
+  /** position in stops, with its speed and acceleration, at a time in performance.now() ms */
+  at(now: number): Motion {
+    const s = this.flight ? sample(this.flight, now) : { pos: this.rest, vel: 0, acc: 0, done: true };
+    return { ...s, pos: Math.min(this.last, Math.max(0, s.pos)) };
   }
-  /** the stop we are at, or on the way to */
-  get target() { return this.flight ? this.flight.to : this.rest; }
+  /** The stop whose word and text can be seen, how much of them (0..1), and how far past it we are in stops. All of it
+   *  follows from the position, so the page and the picture move as one thing. */
+  view(now: number) {
+    const { pos } = this.at(now), stop = Math.round(pos), off = pos - stop;
+    const seen = stop === this.target || stop === this.origin;
+    return { stop, off, here: seen ? 1 - smooth(0.05, 0.4, Math.abs(off)) : 0 };
+  }
+  /** still clearly on the way somewhere */
+  travelling(now: number) { return Math.abs(this.at(now).pos - this.target) > NEAR; }
 
   fly(to: number, now = performance.now()) {
-    const { pos, vel } = this.at(now), goal = Math.min(this.last, Math.max(0, to));
-    if (this.reduced || Math.abs(goal - pos) < 1e-4) return this.jump(goal);
-    this.flight = launch(pos, vel, goal, now);
+    const goal = Math.min(this.last, Math.max(0, to));
+    if (this.reduced || (!this.flight && goal === this.rest)) return this.jump(goal);
+    this.aim(goal, now);
+    this.target = goal;
     this.changed();
+  }
+  /** Follow a finger: up to a fraction of a stop either side of the one we are at. Let go with fly(). */
+  drag(by: number, now = performance.now()) {
+    if (this.reduced) return;
+    const reach = 0.3 * Math.tanh(by / 0.3);
+    this.aim(Math.min(this.last, Math.max(0, this.target + reach)), now, DRAG);
+    this.changed();
+  }
+  private aim(goal: number, now: number, w = 0) {
+    const from = this.at(now), v = this.view(now);
+    this.origin = v.here > 0 ? v.stop : -1;
+    this.flight = launch(from, goal, now, w);
   }
   jump(to: number) {
     this.flight = null;
-    this.rest = Math.min(this.last, Math.max(0, to));
+    this.rest = this.target = this.origin = Math.min(this.last, Math.max(0, to));
     this.changed();
   }
   /** One stop on from wherever we are headed, with at most one more queued behind it. False at either end. */

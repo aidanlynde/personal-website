@@ -113,6 +113,13 @@ export class World {
   blur = 0;
   /** the word's ink (0..1) and how far below its place it sits (fraction of the view's height) */
   wordInk = 0; wordDrop = 0;
+  /** the part of the view's height the word's canvas covers, from the top */
+  wordSpan = 1;
+  /** the mist the reading sits in: density, and height as a fraction of the view */
+  mist = 0; mistTop = 0.4;
+  /** 0..1, how fast the tour is flying: the lens opens a little */
+  rush = 0;
+  private bank = 0;
   private word: THREE.CanvasTexture | null = null;
   private pin = new THREE.Vector3();
   /** small look-around offsets (radians), added to the journey camera */
@@ -284,7 +291,7 @@ export class World {
       uDrift: { value: 1 }, uPx: { value: 1 }, uTwoInk: { value: 0 }, uPlates: { value: this.plates },
       uPaper: { value: ink(INKS.paper) }, uInkY: { value: ink(INKS.light) },
       uInkO: { value: ink(INKS.mid) }, uInkB: { value: ink(INKS.blue) }, uInkK: { value: ink(INKS.black) },
-      uBlur: { value: 0 }, tWord: { value: null }, uWord: { value: new THREE.Vector2(0, 0) }, uInkWord: { value: ink(WORD_INK) },
+      uBlur: { value: 0 }, tWord: { value: null }, uWord: { value: new THREE.Vector3(0, 0, 1) }, uMist: { value: new THREE.Vector2(0, 0.4) }, uInkWord: { value: ink(WORD_INK) },
       uReg: { value: [new THREE.Vector2(0.9, -0.4), new THREE.Vector2(-0.7, 0.6), new THREE.Vector2(0.35, 0.55), new THREE.Vector2(0, 0)] },
     }, { depthTest: false, depthWrite: false });
     const pq = new THREE.Mesh(quad, this.printMat);
@@ -594,7 +601,7 @@ export class World {
     }
   }
 
-  /** The big word, drawn on a transparent canvas the shape of the view. */
+  /** The big word, drawn on a transparent canvas as wide as the view. */
   setWord(canvas: HTMLCanvasElement) {
     this.word?.dispose();
     this.word = new THREE.CanvasTexture(canvas);
@@ -652,7 +659,20 @@ export class World {
         this.smoothDir = f;
         const r = V.norm(V.cross(f, [0, 1, 0]));
         st.dir = f; st.right = r; st.up = V.cross(r, f);
+        // lean into the bends like something with wings, and open the lens a touch at speed
+        const turned = Math.atan2(sd[2] * f[0] - sd[0] * f[2], sd[0] * f[0] + sd[2] * f[2]) / dt;
+        const lean = game ? 0 : Math.max(-0.055, Math.min(0.055, turned * 0.1)) * this.rush;
+        this.bank += (lean - this.bank) * (1 - Math.exp(-dt * 2.6));
+        if (Math.abs(this.bank) > 1e-5) {
+          const c = Math.cos(this.bank), s = Math.sin(this.bank), up = st.up;
+          st.up = V.add(V.mul(up, c), V.mul(r, -s));
+          st.right = V.add(V.mul(r, c), V.mul(up, s));
+        }
       }
+    }
+    if (this.rush > 0.001 && !game) {
+      const z = 1 + 0.09 * this.rush, f = st.frustum;
+      st.frustum = { ...f, l: f.l * z, r: f.r * z, b: f.b * z, t: f.t * z };
     }
     // look-around on top of the journey camera: turn about the vertical (positive yaw looks right), then tilt
     // about the turned camera's own right axis; the whole basis turns, so any roll is kept
@@ -753,7 +773,8 @@ export class World {
     pm.uRes.value.set(w, h); pm.uTime.value = time; pm.uPx.value = dpr;
     pm.uDrift.value = this.reduceMotion ? 0 : 1 + 0.35 * Math.sin(time * 0.21);
     pm.uBlur.value = this.blur * 5;
-    pm.uWord.value.set(this.word ? this.wordInk : 0, this.wordDrop);
+    pm.uWord.value.set(this.word ? this.wordInk : 0, this.wordDrop, this.wordSpan);
+    pm.uMist.value.set(this.mist, this.mistTop);
     pm.tWord.value = this.word;
     gl.setRenderTarget(null); gl.render(this.printScene, this.ortho);
     // 4. snowfall, straight onto the print

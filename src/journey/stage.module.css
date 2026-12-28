@@ -3,10 +3,6 @@
   position: fixed !important;
   inset: 0;
   width: 100% !important;
-  height: calc(100% - var(--foot)) !important;
-}
-/* the game has the whole window */
-:global(html[data-jmode]) .canvas {
   height: 100% !important;
 }
 .altimeter {

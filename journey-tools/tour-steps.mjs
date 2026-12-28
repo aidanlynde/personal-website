@@ -11,7 +11,7 @@ const lands = async (page, id, why) => {
   await page.waitForTimeout(150);
   await page.waitForFunction((id) => document.querySelector('[data-chapter][data-on="true"]')?.dataset.chapter === id, id, { timeout: 5000 })
     .catch(() => {});
-  await page.waitForTimeout(700); // and stays there
+  await page.waitForTimeout(900); // and stays there
   assert.equal(await on(page), id, why);
 };
 const open = async (options, hash = '') => {
@@ -43,6 +43,17 @@ try {
     await page.goBack(); await lands(page, 'projects', 'back goes to the last stop chosen');
     await page.getByRole('button', { name: /^Slush/ }).click();
     assert.match(await page.locator('[data-chapter=projects] h2').innerText(), /slush/i);
+    await page.getByRole('button', { name: 'More about Slush' }).click();
+    await page.locator('dialog h2', { hasText: 'Slush' }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('nav a', { hasText: 'Travel' }).click(); await lands(page, 'travel');
+    const globe = await page.getByRole('group', { name: /Globe/ }).boundingBox();
+    await page.mouse.move(globe.x + globe.width / 2, globe.y + globe.height * 0.8); // the globe holds still under the pointer
+    await page.waitForTimeout(2500);
+    await page.getByRole('button', { name: 'Photos from Orlando' }).click();
+    await page.locator('dialog').getByRole('img', { name: /Orlando/ }).waitFor();
+    await page.locator('dialog').getByRole('button', { name: /Globe/ }).click();
+    assert.equal(await page.locator('dialog[open]').count(), 0, 'an album goes back to the globe');
     await page.locator('nav a', { hasText: 'Work with me' }).click(); await lands(page, 'hut');
     await page.getByRole('button', { name: 'Services and pricing' }).click();
     await page.getByRole('heading', { name: 'Common questions' }).waitFor();
@@ -64,11 +75,20 @@ try {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     await swipe(200, 400, 0, -160); await lands(page, 'about', 'a swipe on the picture');
-    await swipe(200, 760, 0, -120); await lands(page, 'projects', 'a swipe on text that fits');
-    await swipe(200, 780, 0, -90); await lands(page, 'projects', 'a swipe on long text scrolls it');
-    assert.ok(await page.locator('[data-chapter=projects] > div').last().evaluate((e) => e.scrollTop) > 0);
+    await swipe(200, 640, 0, -120); await lands(page, 'projects', 'a swipe on the text');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 400 }] });
+    for (const y of [380, 370, 365]) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] }); await page.waitForTimeout(60); }
+    await page.waitForTimeout(300);
+    assert.ok(await page.evaluate(() => Number(document.querySelector('[data-chapter=projects]').style.getPropertyValue('--off'))) > 0.01, 'the view follows the finger');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await lands(page, 'projects', 'a small nudge settles back');
     await swipe(80, 300, 200, 10); await lands(page, 'projects', 'a sideways swipe looks around');
     await page.getByRole('button', { name: 'Next: Travel' }).tap(); await lands(page, 'travel');
+    const lon = () => page.locator('[aria-label="Photos from Orlando, Florida"]').evaluate((e) => new DOMMatrix(e.style.transform).e);
+    const before = await lon();
+    await swipe(160, 420, 90, 4); await lands(page, 'travel', 'a sideways swipe spins the globe');
+    assert.ok(Math.abs(await lon() - before) > 20, 'it spun');
+    await swipe(160, 420, 0, -160); await lands(page, 'videos', 'a swipe up over the globe moves on');
     assert.deepEqual(errors, []);
   };
   const calm = async () => {

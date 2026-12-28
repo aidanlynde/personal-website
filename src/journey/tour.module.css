@@ -1,6 +1,6 @@
-/* The tour over the /journey canvas. The picture is the top of the page and the paper is the bottom; --foot is the
-   paper's height, shared with the canvas (journey.module.css sets it). No boxes: text sits on the paper, and only
-   the word, the photographs and the route up the mountain are allowed on the picture. */
+/* The tour over the /journey canvas. The landscape has the whole window; there are no panels. What is read sits in the
+   valley mist that the print pass lays down (shaders.ts, uMist). Overlay sets --here (0..1, how much of a stop can be
+   seen) and --off (how far past it we are, in stops) every frame, so nothing here moves on a clock of its own. */
 .tour {
   --accent: #34495e; /* the slate plate of the print, dulled */
   position: fixed;
@@ -20,16 +20,12 @@
 .quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* The first frame is in the HTML, so the lake is there before WebGL is. */
-.opening {
-  position: absolute;
-  inset: 0 0 var(--foot);
-  z-index: -1;
-  transition: opacity .45s ease;
-}
+.opening { position: absolute; inset: 0; z-index: -1; transition: opacity .8s ease; }
 .opening img { width: 100%; height: 100%; object-fit: cover; }
-:global(html[data-jready]) .opening { opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s .45s; }
+.opening::after { content: ''; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, var(--paper) 80%); }
+:global(html[data-jready]) .opening { opacity: 0; visibility: hidden; transition: opacity .8s ease, visibility 0s .8s; }
 
-.scene { position: absolute; inset: 0 0 var(--foot); }
+.scene { position: absolute; inset: 0; }
 .tour .season {
   position: absolute;
   z-index: 3;
@@ -42,93 +38,77 @@
 .season canvas { display: block; width: 48px; height: 48px; image-rendering: pixelated; }
 
 /* ------------------------------------------------------------------ one stop */
-.stop {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity .12s, visibility 0s .12s;
-}
-.stop[data-on='true'] { opacity: 1; visibility: visible; transition: opacity .4s; }
+.stop { --here: 0; --off: 0; position: absolute; inset: 0; visibility: hidden; }
+.stop:first-of-type { --here: 1; visibility: visible; }
 .stop > * { pointer-events: auto; }
 
 /* the heading; once the terrain is up the print pass draws it behind the ridge instead */
 .stop .word {
   position: absolute;
-  top: 4%;
+  top: 5%;
   left: 2.4%;
   font: 900 19vw/.84 var(--font-word);
   letter-spacing: 0;
   text-transform: uppercase;
   white-space: nowrap;
   color: #4c5d70; /* WORD_INK as it prints on the paper */
+  opacity: var(--here);
   pointer-events: none;
   user-select: none;
 }
 .word span { display: block; }
 :global(html[data-jready]) .word { opacity: 0; }
 
-.foot {
+.say {
   position: absolute;
-  inset: auto 0 0;
+  left: 4vw;
+  bottom: calc(var(--profile) + 14px);
   box-sizing: border-box;
-  height: var(--foot);
-  padding: 12px 4vw max(8px, env(safe-area-inset-bottom));
-  display: grid;
-  grid-template-columns: 7fr 5fr;
-  gap: 0 5vw;
-  align-content: start;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y pinch-zoom;
-  scrollbar-width: thin;
-  scrollbar-color: #15171b55 transparent;
-  background: var(--paper);
+  width: min(600px, 92vw);
   cursor: auto;
 }
-.foot[data-kind='lists'] { grid-template-columns: 5fr 7fr; }
-.foot[data-kind='places'] { grid-template-columns: 7fr 5fr; }
-.foot[data-kind='tools'] { grid-template-columns: repeat(3, 1fr) 1.3fr; gap: 0 3vw; }
+/* each line follows a little behind the one above, by distance rather than by time */
+.say > * {
+  --i: 0;
+  opacity: clamp(0, calc(var(--here) * 1.75 - var(--i) * .25), 1);
+  transform: translate3d(0, calc(var(--off) * (-110px - var(--i) * 55px)), 0);
+}
+.say > :nth-child(2) { --i: 1; }
+.say > :nth-child(3) { --i: 2; }
+.say > :nth-child(n + 4) { --i: 3; }
+.say > * + * { margin-top: 8px; }
 .lead {
-  font-size: clamp(20px, 1.8vw, 28px);
+  font-size: clamp(22px, 2.05vw, 32px);
   font-weight: 500;
-  line-height: 1.22;
-  letter-spacing: -.01em;
+  line-height: 1.2;
+  letter-spacing: -.012em;
   text-wrap: pretty;
 }
-.text { animation: read .3s; }
-@keyframes read { from { opacity: 0; } }
-.links { display: flex; flex-wrap: wrap; align-items: center; column-gap: 22px; }
-.tour .links > * { min-height: 44px; display: inline-flex; align-items: center; }
-.tour .links > *, .foot u {
+.fresh { animation: read .6s ease-out; }
+.fresh > * + * { margin-top: 8px; }
+@keyframes read { from { opacity: 0; transform: translateY(10px); } }
+.links { display: flex; flex-wrap: wrap; align-items: center; column-gap: 24px; }
+.tour .links > * {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   font-weight: 600;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: .22em;
+  transition: color .3s;
 }
-.tour .links > :hover, .foot[data-kind='tools'] > :is(a, button):hover :is(strong, u) { color: var(--accent); }
-.tour .links > .cta {
-  padding: 0 22px;
-  min-height: 50px;
-  background: var(--accent);
-  color: #fff;
-  text-decoration: none;
-}
+.tour .links > :hover { color: var(--accent); }
+.tour .links > .cta { padding: 0 22px; min-height: 50px; background: var(--accent); color: #fff; text-decoration: none; transition: background .3s; }
 .tour .links > .cta:hover { background: var(--ink); color: #fff; }
 
-.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
-.foot[data-kind='places'] .pick { grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 0 14px; }
-.pick button { min-height: 54px; }
-.pick strong { display: block; font-size: clamp(19px, 1.7vw, 26px); font-weight: 500; line-height: 1.1; letter-spacing: -.01em; }
-.pick span { font-size: 15px; }
-.pick :is([aria-pressed='true'], button:hover) strong { color: var(--accent); }
-
-.foot[data-kind='tools'] > :is(a, button) { align-self: start; padding-bottom: 8px; text-decoration: none; }
-.foot[data-kind='tools'] :is(strong, span, u) { display: block; }
-.foot[data-kind='tools'] :is(span, u) { margin-top: 4px; }
+.pick { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.tour .pick button { min-height: 44px; font-weight: 500; opacity: .78; transition: opacity .3s, color .3s; }
+.tour .pick :is([aria-pressed='true'], :hover) { opacity: 1; color: var(--accent); }
+.tour .pick [aria-pressed='true'] { font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .4em; }
 
 .prices { display: none; }
-.news form { display: flex; flex-wrap: wrap; margin-top: 10px; max-width: 560px; }
+.news form { display: flex; flex-wrap: wrap; max-width: 520px; }
 .news form > label, .news :global(.nl-hp) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .news input[type='email'] {
   flex: 1;
@@ -136,7 +116,7 @@
   height: 50px;
   box-sizing: border-box;
   padding: 0 14px;
-  border: 1.5px solid var(--ink);
+  border: 1px solid var(--ink);
   border-right: 0;
   border-radius: 0;
   background: #fbfaf5;
@@ -147,25 +127,23 @@
 .news form p { flex-basis: 100%; padding-top: 6px; }
 
 /* ------------------------------------------------------------------ on the picture */
-.stop > .photo, .stop > .clips {
-  position: absolute;
-  right: 4vw;
-  bottom: calc(var(--foot) + var(--profile) - 14px);
-  height: min(56%, 440px, 100% - var(--foot) - var(--profile) - 60px);
+/* nearer than the mountains, so these pass by faster than the text */
+.stop > .photo, .stop > .clips, .stop > .globe {
+  opacity: clamp(0, calc(var(--here) * 1.4 - .15), 1);
+  transform: translate3d(0, calc(var(--off) * -300px), 0) scale(calc(1 + var(--off) * .22));
 }
-.stop > .photo { aspect-ratio: 4 / 5; object-fit: cover; }
-.photo img { object-fit: cover; }
-.clips { display: flex; gap: 14px; }
+.stop > .photo { position: absolute; right: 6vw; bottom: calc(var(--profile) + 36px); height: min(56%, 520px); aspect-ratio: 4 / 5; object-fit: cover; }
+.clips { position: absolute; right: 6vw; bottom: calc(var(--profile) + 36px); height: min(56%, 520px); display: flex; gap: 14px; }
 .clips button { position: relative; height: 100%; aspect-ratio: 9 / 16; background: #2a4c6e; }
 .clips video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .tour .clips button > span {
   position: absolute;
   left: 0;
-  bottom: -1px;
+  top: calc(100% + 4px);
   display: flex;
   gap: 10px;
-  padding: 4px 12px 0 0;
-  background: var(--paper);
+  padding: 0;
+  color: var(--ink);
   font: 400 16px/1.3 var(--font-sign);
   letter-spacing: 0;
   text-transform: none;
@@ -173,110 +151,108 @@
   white-space: nowrap;
 }
 
-.stop > .route { position: absolute; inset: 0 0 var(--foot); overflow: hidden; pointer-events: none; }
+.globe { position: absolute; right: 7vw; top: 9%; width: min(70svh, 45vw); aspect-ratio: 1; border-radius: 50%; cursor: grab; }
+.globe[data-held] { cursor: grabbing; }
+.globe canvas { display: block; width: 100%; height: 100%; }
+.tour .globe button {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 4px 0 25px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 28px;
+  white-space: nowrap;
+  color: var(--ink);
+  transition: opacity .25s;
+}
+.globe button::before { content: ''; position: absolute; left: 8px; top: 8px; width: 8px; height: 8px; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); transition: scale .25s; }
+.globe button:not([data-named='true'], :hover, :focus-visible) { width: 28px; padding-right: 0; }
+.globe button span { opacity: 0; text-shadow: 0 0 3px #d3d8da, 0 0 3px #d3d8da, 0 0 6px #d3d8da, 0 0 9px #d3d8da; transition: opacity .3s; pointer-events: none; }
+.globe button[data-named='true'] span { opacity: 1; }
+.globe button:is(:hover, :focus-visible) { z-index: 2; }
+.globe button:is(:hover, :focus-visible) span { opacity: 1; }
+.globe button:is(:hover, :focus-visible)::before { scale: 1.5; }
+.globe button[data-up='false'] { opacity: 0; pointer-events: none; }
+
+.stop > .route { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: clamp(0, calc(var(--here) * 2.4 - 1.4), 1); }
 /* nothing to stand on until the mountain is drawn */
 .route:has(path:not([d])) { visibility: hidden; }
 .route svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.route path { fill: none; stroke: var(--paper); stroke-width: 3; stroke-dasharray: 9 6; }
-.camp { position: absolute; left: 0; top: 0; width: calc((100svh - var(--foot)) * .35); height: 1.5px; background: var(--ink); box-shadow: 0 0 0 1px #e3e0d680; }
+.route path { fill: none; stroke: var(--paper); stroke-width: 2.5; stroke-dasharray: 9 6; }
+.camp { position: absolute; left: 0; top: 0; width: 35svh; height: 1.5px; background: var(--ink); box-shadow: 0 0 0 1px #e3e0d680; }
 /* the lowest camp has the widest part of the mountain to clear */
-.route svg + .camp { width: calc((100svh - var(--foot)) * .43); }
-.camp::before {
-  content: '';
-  position: absolute;
-  left: -7px;
-  top: -8px;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--paper);
-  border-radius: 50%;
-  background: var(--accent);
-}
+.route svg + .camp { width: 41svh; }
+.camp::before { content: ''; position: absolute; left: -7px; top: -7px; width: 10px; height: 10px; border: 2px solid var(--paper); border-radius: 50%; background: var(--accent); }
 .camp p { position: absolute; left: calc(100% + 10px); top: -15px; width: max-content; }
 .camp strong { display: block; font-size: clamp(19px, 1.7vw, 26px); font-weight: 500; line-height: 1.1; letter-spacing: -.01em; }
 
 /* ------------------------------------------------------------------ the elevation profile */
-.profile {
-  --labels: 48;
-  position: absolute;
-  inset: auto 0 var(--foot);
-  height: var(--profile);
-  pointer-events: none;
-}
+.profile { --labels: 34; position: absolute; inset: auto 0 0; height: var(--profile); pointer-events: none; }
 .profile svg { position: absolute; inset: 0; overflow: visible; }
-.land { fill: var(--paper); }
-.ridge { fill: none; stroke: var(--ink); stroke-width: 1.5; }
-.walked { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linejoin: round; }
+.halo { fill: none; stroke: var(--paper); stroke-width: 4; opacity: .55; }
+.ridge { fill: none; stroke: var(--ink); stroke-width: 1; opacity: .55; }
+.walked { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
 .profile circle { fill: var(--ink); }
 .profile li { position: absolute; bottom: 0; transform: translateX(-50%); }
 .profile li a {
   display: flex;
   align-items: flex-end;
-  height: 84px;
-  padding: 0 8px 10px;
-  font-size: 16px;
+  height: 76px;
+  padding: 0 8px 8px;
+  font-size: 15px;
   line-height: 1.3;
   white-space: nowrap;
   text-decoration: none;
   pointer-events: auto;
 }
+/* only where you are, until you reach for the line; at the start they all show, so you know they are there */
+.profile li span { opacity: 0; translate: 0 4px; transition: opacity .45s, translate .45s; text-shadow: 0 0 4px var(--paper), 0 0 4px var(--paper), 0 0 8px var(--paper); }
+.profile li [aria-current] span { opacity: var(--calm, 1); translate: 0; }
+.profile:is([data-start='true'], :hover, :focus-within) li span { opacity: 1; translate: 0; }
 .profile a:hover span { text-decoration: underline; text-underline-offset: .25em; }
 .profile [aria-current] { color: var(--accent); font-weight: 600; }
 .profile .next { display: none; }
 .here { position: absolute; left: 0; top: 0; }
-.here::before {
-  content: '';
-  position: absolute;
-  left: -8px;
-  top: -8px;
-  width: 11px;
-  height: 11px;
-  border: 2.5px solid var(--paper);
-  border-radius: 50%;
-  background: var(--accent);
-}
-.here span {
-  position: absolute;
-  bottom: 13px;
-  padding: 0 5px;
-  background: var(--paper);
-  font-size: 14px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.3;
-  white-space: nowrap;
-}
+.here::before { content: ''; position: absolute; left: -7px; top: -7px; width: 9px; height: 9px; border: 2.5px solid var(--paper); border-radius: 50%; background: var(--accent); }
+.here span { position: absolute; bottom: 10px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; white-space: nowrap; text-shadow: 0 0 4px var(--paper), 0 0 4px var(--paper), 0 0 8px var(--paper), 0 0 8px var(--paper); }
 
 /* ------------------------------------------------------------------ phones and narrow windows */
 @media (max-width: 760px), (max-width: 1000px) and (orientation: portrait) {
   .tour { font-size: 16px; line-height: 1.4; }
-  .foot, .foot[data-kind='lists'], .foot[data-kind='places'] { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 4px 16px max(10px, env(safe-area-inset-bottom)); }
-  .foot[data-kind='tools'] { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .foot[data-kind='tools'] > :is(a, button) { display: grid; grid-template-columns: 1fr auto; align-items: center; min-height: 48px; padding: 0; }
-  .foot[data-kind='tools'] span { grid-row: 2; margin: 0; }
-  .lead { font-size: 19px; }
-  .pick, .foot[data-kind='places'] .pick { grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 0 8px; }
-  .pick button { min-height: 44px; }
-  .pick strong { font-size: 17px; }
-  .pick span { font-size: 13px; }
-  .foot[data-kind='lists'] .pick { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0 20px; }
-  .foot[data-kind='lists'] .pick span { display: none; }
-  .stop > .photo, .stop > .clips { right: 16px; bottom: calc(var(--foot) + var(--profile) - 4px); height: 27%; }
+  .say { left: 16px; right: 16px; width: auto; bottom: calc(var(--profile) + 6px); }
+  .lead { font-size: 20px; }
+  .story { display: none; }
+  .links { column-gap: 20px; }
+  .pick { gap: 0 20px; }
+  .stop > .photo, .clips { right: 16px; bottom: auto; top: 37%; height: 24%; }
+  .globe { right: auto; left: 8vw; top: 25%; width: min(84vw, 50svh); }
+  .tour .globe button { font-size: 14px; }
   .stop > .route { display: none; }
-  .prices { display: block; padding-top: 6px; }
-  .tour .season { inset: auto auto calc(var(--profile) + 6px) 16px; }
-  .profile { --labels: 40; }
-  .profile li a { width: 40px; height: 100px; padding: 0; }
-  .profile li span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .prices { display: block; }
+  .tour .season { width: 36px; height: 36px; inset: auto auto 0 calc(50% - 18px); }
+  .season canvas { width: 36px; height: 36px; }
+  .profile li a { width: 40px; height: 76px; padding: 0; }
+  .profile li a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .profile li:has([aria-current]) { position: static; transform: none; }
-  .profile li [aria-current] { position: absolute; left: 16px; bottom: 0; width: auto; height: 36px; align-items: center; }
+  .profile li [aria-current] { position: absolute; left: 16px; bottom: 0; width: auto; height: 32px; align-items: center; }
   .profile li [aria-current] span { position: static; width: auto; height: auto; clip-path: none; }
-  .profile .next { display: flex; align-items: center; position: absolute; right: 16px; bottom: 0; height: 36px; font-weight: 600; pointer-events: auto; }
+  .profile .next { display: flex; align-items: center; gap: 6px; position: absolute; right: 16px; bottom: 0; height: 32px; font-weight: 600; pointer-events: auto; }
 }
 /* not wide enough for the camps' labels beside the mountain */
-@media (max-aspect-ratio: 5/4) {
+@media (max-aspect-ratio: 3/2) {
   .stop > .route { display: none; }
-  .prices { display: block; padding-top: 6px; }
+  .prices { display: block; }
+}
+@media (max-height: 640px) {
+  .story { display: none; }
+}
+@media (max-height: 560px) {
+  .say > p:not(.lead, .links) { display: none; }
+  .say { width: min(430px, 60vw); }
+  .lead { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tour * { transition-duration: .01s !important; animation-duration: .01s !important; }

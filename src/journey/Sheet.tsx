@@ -1,19 +1,38 @@
 'use client';
-// A full sheet of the same paper for the things that need room: the globe and its albums, what I charge, the project
+// A full sheet of the same paper for the things that need room: a project, the travel albums, what I charge, the project
 // estimate and the photo converter.
 import dynamic from 'next/dynamic';
 import { useEffect, useRef } from 'react';
 import { CALENDLY_URL, FAQS, PACKAGES, PROCESS } from '@/app/routes/consulting/offers';
 import { DESTINATIONS, type Destination } from '@/data/destinations';
 import { ext } from './cards';
+import { Out, type Project } from './stops';
 import styles from './sheet.module.css';
 
 const TravelMap = dynamic(() => import('./TravelMap'), { ssr: false, loading: () => <div className={styles.loading} /> });
 const Calculator = dynamic(() => import('@/app/routes/consulting/calculator/Calculator'));
 const Converter = dynamic(() => import('@/app/routes/tools/heictopng/Converter'));
 
-export type SheetView = { name: 'map'; trip?: Destination } | { name: 'services' } | { name: 'estimate' } | { name: 'converter' };
-const TITLES = { map: `${DESTINATIONS.length} places so far`, services: 'Lynde Engineering', estimate: 'Estimate your project', converter: 'HEIC to PNG' };
+export type SheetView = { name: 'project'; project: Project } | { name: 'map'; trip: Destination } | { name: 'services' } | { name: 'estimate' } | { name: 'converter' };
+const TITLES: Record<Exclude<SheetView['name'], 'project'>, string> = { map: `${DESTINATIONS.length} places so far`, services: 'Lynde Engineering', estimate: 'Estimate your project', converter: 'HEIC to PNG' };
+
+function About({ project: p }: { project: Project }) {
+  const facts: [string, string | false][] = [
+    ['Role', 'role' in p && [p.role, 'year' in p && p.year].filter(Boolean).join(', ')], ['Status', p.status],
+    ['Work', 'services' in p && p.services.join(', ')], ['Built with', 'stack' in p && p.stack.replaceAll(' · ', ', ')],
+  ];
+  return (
+    <div className={styles.about}>
+      <div>
+        <p className={styles.summary}>{p.summary}</p>
+        <p>{p.story}</p>
+        {'disclosure' in p && <p>{p.disclosure}</p>}
+        <p className={styles.out}>{p.links.map(([label, href]) => <Out key={href} href={href}>{label}</Out>)}</p>
+      </div>
+      <dl>{facts.map(([k, v]) => v && <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    </div>
+  );
+}
 
 function Services({ show }: { show: (view: SheetView) => void }) {
   return (
@@ -61,12 +80,13 @@ export default function Sheet({ view, show }: { view: SheetView | null; show: (v
       {view && (
         <div className={styles.page} data-view={view.name}>
           <header>
-            <h2 id="sheet-title">{TITLES[view.name]}</h2>
+            <h2 id="sheet-title">{view.name === 'project' ? view.project.title : TITLES[view.name]}</h2>
             {view.name === 'estimate' && <button type="button" onClick={() => show({ name: 'services' })}>Services and pricing</button>}
             <button type="button" onClick={() => show(null)}>Close</button>
           </header>
           <div ref={scroller} className={styles.body}>
-            {view.name === 'map' && <TravelMap initial={view.trip} titled={false} />}
+            {view.name === 'project' && <About project={view.project} />}
+            {view.name === 'map' && <TravelMap initial={view.trip} back={() => show(null)} />}
             {view.name === 'services' && <Services show={show} />}
             {view.name === 'estimate' && <Calculator embedded />}
             {view.name === 'converter' && <Converter />}

@@ -40,7 +40,7 @@ function widest(lines: string[], font: string) {
 export function setWord(word: Word, w: number, h: number, font: string): Setting {
   const lines = (w < h * 1.1 && word.tall ? word.tall : word.lines).map((l) => l.toUpperCase());
   const em = widest(lines, font), tall = w < h * 1.1;
-  const size = Math.min((tall ? 0.94 * w : Math.min(word.fill * w, w - 2 * FACE)) / em, ((tall ? 0.5 : word.height) * h) / (CAP + LEADING * (lines.length - 1)));
+  const size = Math.min((tall ? 0.94 * w : Math.min(word.fill * w, w - 2 * FACE)) / em, ((tall ? 0.5 : h < 560 ? word.height * 0.72 : word.height) * h) / (CAP + LEADING * (lines.length - 1)));
   const left = word.align === 'left' ? w * 0.024 : (w - em * size) / 2;
   return { lines, size, left, top: h * (tall ? 0.03 : word.top), leading: LEADING };
 }
@@ -50,27 +50,35 @@ export const word = {
   canvas: null as HTMLCanvasElement | null,
   /** goes up when the lettering changes */
   version: 0,
-  on: false,
   text: '',
   /** when it came on (performance.now) */
   at: 0,
-  /** how far it rises as it comes on, fraction of the view's height */
+  /** the stop it belongs to */
+  stop: -1,
+  /** how far it rises as it comes on, and how much of the view the canvas covers, fractions of the view's height */
   rise: 0,
+  span: 1,
 };
 
 export function drawWord(s: Setting, w: number, h: number, font: string) {
   const c = word.canvas ?? document.createElement('canvas');
   const k = Math.min(1.5, devicePixelRatio || 1);
-  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  // only as tall as the lettering: it is sent to the graphics card in mid-flight
+  const span = Math.min(h, Math.ceil(s.top + s.size * (CAP + (s.lines.length - 1) * s.leading) + 4));
+  c.width = Math.round(w * k); c.height = Math.round(span * k);
   const x = c.getContext('2d')!;
   x.scale(k, k);
   x.font = `900 ${s.size}px ${font}`;
   x.textBaseline = 'alphabetic';
   s.lines.forEach((l, i) => x.fillText(l, s.left, s.top + s.size * (CAP + i * s.leading)));
   word.canvas = c;
-  word.rise = (s.size * CAP * 0.45) / h;
+  word.rise = (s.size * CAP * 0.55) / h;
+  word.span = span / h;
   word.version++;
 }
+
+/** How much of the view's height the reading takes at this stop, for the mist it sits in. */
+export const mist = { top: 0.4 };
 
 /** The dashed route up the Hörnli ridge at the hut stop, bottom to top, placed on that stop's 16:9 framing. The page
  *  draws it; the frame loop tells it where the points are on screen. */

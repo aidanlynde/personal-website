@@ -18,26 +18,63 @@ test('stops climb the trail in order and meet the real heights', () => {
   assert.equal(new Set(CHAPTERS.map(c => c.slug)).size, CHAPTERS.length);
 });
 
-test('a flight arrives, never overshoots and keeps its speed when re-aimed', () => {
+const REST = { pos: 0, vel: 0, acc: 0 };
+test('a glide starts softly, never overshoots and settles', () => {
   for (const to of [1, 2, 5, LAST]) {
-    const f = launch(0, 0, to, 0);
-    let last = 0;
-    for (let t = 0; t <= 2300; t += 4) {
-      const { pos } = sample(f, t);
-      assert.ok(pos >= last - 1e-9 && pos <= to + 1e-9, 'to '+to+' at '+t);
-      last = pos;
+    const f = launch(REST, to, 0);
+    let last = sample(f, 0), most = 0;
+    assert.ok(Math.abs(last.vel) < 1e-9, 'no jolt at the start');
+    for (let t = 4; t <= 9000; t += 4) {
+      const m = sample(f, t);
+      assert.ok(m.pos >= last.pos - 1e-9 && m.pos <= to + 1e-9, 'to '+to+' at '+t);
+      // the speed itself never jumps: under 5% of a stop per second, per stop flown, from one 4 ms step to the next
+      assert.ok(Math.abs(m.vel - last.vel) < .05 * to, 'speed at '+t);
+      most = Math.max(most, m.vel); last = m;
     }
-    assert.equal(last, to);
+    assert.equal(last.pos, to);
+    assert.ok(last.done);
   }
-  for (const [at, to] of [[200, 2], [500, 2], [300, 0], [900, 2]]) {
+  const one = launch(REST, 1, 0);
+  assert.ok(sample(one, 120).pos > .004, 'answers at once');
+  assert.ok(sample(one, 1900).pos > .88 && sample(one, 1900).pos < .97, 'and takes its time');
+});
+
+test('re-aiming in the air keeps position, speed and acceleration', () => {
+  for (const [at, to] of [[200, 2], [500, 2], [600, 0], [900, 2], [1500, 2]]) {
     const tour = new Tour(LAST);
     tour.fly(1, 0);
     const before = tour.at(at);
     tour.fly(to, at);
     const after = tour.at(at);
-    assert.ok(Math.abs(after.pos - before.pos) < 1e-9);
-    if (before.vel > .8 || to < before.pos) assert.ok(Math.abs(after.vel - before.vel) < 1e-6, 'speed at '+at);
-    assert.equal(tour.at(at + 3000).pos, to);
+    for (const k of ['pos', 'vel', 'acc'] as const) assert.ok(Math.abs(after[k] - before[k]) < 1e-6, k+' at '+at);
+    assert.equal(tour.at(at + 9000).pos, to);
+  }
+});
+
+test('a finger moves the view a little and letting go settles back', () => {
+  const tour = new Tour(LAST);
+  tour.jump(2);
+  tour.drag(.2, 0); tour.drag(5, 50);
+  const held = tour.at(1500).pos;
+  assert.ok(held > 2.2 && held < 2.31, String(held));
+  assert.equal(tour.target, 2);
+  tour.fly(2, 1500);
+  assert.equal(tour.at(9000).pos, 2);
+});
+
+test('only the stops at either end of a glide show', () => {
+  const tour = new Tour(LAST);
+  tour.fly(4, 0);
+  const seen = new Set<number>();
+  for (let t = 0; t < 9000; t += 8) { const v = tour.view(t); if (v.here > 0) seen.add(v.stop); }
+  assert.deepEqual([...seen], [0, 4]);
+  assert.equal(tour.view(9000).here, 1);
+});
+
+test('the pace over the ground is even through a stop', () => {
+  for (let i = 1; i < LAST; i++) {
+    const h = 1e-4, a = trailAt(CHAPTERS, i) - trailAt(CHAPTERS, i - h), b = trailAt(CHAPTERS, i + h) - trailAt(CHAPTERS, i);
+    assert.ok(a > 0 && Math.abs(a - b) / a < .01, CHAPTERS[i].id);
   }
 });
 
@@ -61,7 +98,7 @@ test('one gesture is one step, whatever made it', () => {
     tour.jump(3);
     for (const [t, px] of events) {
       if (tour.flight && tour.at(t).done) tour.jump(tour.target);
-      const dir = wheel.feed(px, t, !!tour.flight);
+      const dir = wheel.feed(px, t, tour.travelling(t));
       if (dir) tour.step(dir, t);
     }
     return tour.target - 3;
@@ -75,7 +112,7 @@ test('one gesture is one step, whatever made it', () => {
   assert.equal(run([...flick(0, 90), ...flick(450, 90)]), 2, 'two flicks');
   assert.equal(run([...flick(0, 90).slice(0, 20), ...flick(340, 90, -1)]), 0, 'there and back');
   assert.equal(run([[0, 4], [16, 5], [32, 6]]), 0, 'a brush of the fingers');
-  const turning = run(Array.from({ length: 30 }, (_, i) => [i * 100, 100]));
+  const turning = run(Array.from({ length: 40 }, (_, i) => [i * 100, 100]));
   assert.ok(turning >= 2 && turning <= 4, 'a wheel kept turning walks on: '+turning);
   const wheel = new WheelSteps();
   wheel.swallow(80, 0);
