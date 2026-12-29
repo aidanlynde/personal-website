@@ -132,10 +132,11 @@ export function useStops({ go, open, desktop, near }: {
       word: { lines: ['Tools'], fill: 0.8, height: 0.42, top: 0.05 },
       wide: 'text',
       say: <>
-        <p className={styles.lead}>Tools to keep your private things private. They’re free, and your files never leave your device.</p>
+        <p className={styles.lead}>Tools to keep your private things private. They run on your device, so I never see or collect what you put in.</p>
         <Names choose={(slug) => open({ name: 'tool', slug })} />
         <p className={styles.links}>
           <button type="button" onClick={() => open({ name: 'tools' })}>Explore {TOOLS.length - FIRST.length} more tools</button>
+          <button type="button" onClick={() => open({ name: 'private' })}>Proof I don’t collect anything</button>
         </p>
       </>,
     },

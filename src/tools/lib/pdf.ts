@@ -11,10 +11,15 @@ const AT = '/vendor/pdfjs-4.10.38/';
 let lib: Promise<any> | null = null; // eslint-disable-line @typescript-eslint/no-explicit-any
 const locked = (name: string) => new Say(`${name} is locked with a password. Unlock it first with the “Lock a PDF” tool, then try again.`);
 
+/** The reader and its worker, both kept in memory so that they're there without a connection. */
+export function reader() {
+  lib ??= Promise.all([import(/* webpackIgnore: true */ `${location.origin}${AT}pdf.min.mjs`), fetch(`${AT}pdf.worker.min.mjs`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })])
+    .then(([m, worker]) => { m.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([worker], { type: 'text/javascript' })); return m; });
+  return lib.catch(() => { lib = null; throw new Say('The PDF reader didn’t load. Check your connection and try again.'); });
+}
 /** Open a PDF for looking at. */
 export async function show(file: File): Promise<Shown> {
-  lib ??= import(/* webpackIgnore: true */ `${location.origin}${AT}pdf.min.mjs`).then((m) => { m.GlobalWorkerOptions.workerSrc = `${AT}pdf.worker.min.mjs`; return m; });
-  const pdfjs = await lib.catch(() => { lib = null; throw new Say('The PDF reader didn’t load. Check your connection and try again.'); });
+  const pdfjs = await reader();
   try {
     return await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), cMapUrl: `${AT}cmaps/`, cMapPacked: true, standardFontDataUrl: `${AT}standard_fonts/`, isEvalSupported: false }).promise;
   } catch (e) {

@@ -13,7 +13,7 @@ export default function ToolsPage() {
   return (
     <>
       <h1>Tools</h1>
-      <p>Small jobs that shouldn’t cost money or come with ads. Your files never leave your device.</p>
+      <p>Small jobs that shouldn’t cost money or come with ads. Everything happens on your device.</p>
       <Shelf />
     </>
   );

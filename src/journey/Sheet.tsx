@@ -10,6 +10,7 @@ import { Cover } from './cards';
 import { PROJECTS, RESEARCH_PROJECTS } from './chapters';
 import { Out, Prints, type Project } from './stops';
 import Shelf from '@/tools/Shelf';
+import { Proof } from '@/tools/Private';
 import Tool from '@/tools/Tool';
 import { find } from '@/tools/list';
 import styles from './sheet.module.css';
@@ -17,8 +18,8 @@ import styles from './sheet.module.css';
 const isResearch = (p: Project) => (RESEARCH_PROJECTS as readonly Project[]).includes(p);
 const TravelMap = dynamic(() => import('./TravelMap'), { ssr: false, loading: () => <div className={styles.loading} /> });
 
-export type SheetView = { name: 'project'; project: Project } | { name: 'research' } | { name: 'map'; trip: Destination } | { name: 'audits' } | { name: 'tools' } | { name: 'tool'; slug: string };
-const TITLES: Record<Exclude<SheetView['name'], 'project' | 'tool'>, string> = { research: 'Research', map: `${DESTINATIONS.length} places so far`, audits: 'Lynde Engineering', tools: 'Tools' };
+export type SheetView = { name: 'project'; project: Project } | { name: 'research' } | { name: 'map'; trip: Destination } | { name: 'audits' } | { name: 'tools' } | { name: 'private' } | { name: 'tool'; slug: string };
+const TITLES: Record<Exclude<SheetView['name'], 'project' | 'tool'>, string> = { research: 'Research', map: `${DESTINATIONS.length} places so far`, audits: 'Lynde Engineering', tools: 'Tools', private: 'I don’t collect anything' };
 
 function About({ project: p, show }: { project: Project; show: (view: SheetView) => void }) {
   const all: readonly Project[] = isResearch(p) ? RESEARCH_PROJECTS : PROJECTS;
@@ -118,7 +119,8 @@ export default function Sheet({ view, show }: { view: SheetView | null; show: (v
             {view.name === 'research' && <Prints of={RESEARCH_PROJECTS} open={show} label="Research" />}
             {view.name === 'map' && <TravelMap initial={view.trip} back={() => show(null)} />}
             {view.name === 'audits' && <Audits />}
-            {view.name === 'tools' && <Shelf more choose={(slug) => show({ name: 'tool', slug })} />}
+            {view.name === 'tools' && <Shelf more choose={(slug) => show({ name: 'tool', slug })} why={() => show({ name: 'private' })} />}
+            {view.name === 'private' && <><p className={styles.summary}>The tools run on your device. I can’t see your files, passwords or anything else you put in. You don’t have to take my word for it.</p><Proof /></>}
             {view.name === 'tool' && <Tool slug={view.slug} />}
           </div>
         </div>

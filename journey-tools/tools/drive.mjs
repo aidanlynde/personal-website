@@ -84,12 +84,12 @@ const tests = {
   },
   async 'split-the-bill'(p) {
     await p.getByText('Add a person').click(); await p.getByLabel('Name of person 1').fill('Ana'); await p.getByLabel('Cost of dish 1').fill('10'); let d = await p.locator('dd').allInnerTexts(); ok(d.join() === '4.00,4.00,4.00,12.00', 'bill: even ' + d);
-    await p.getByText('Add a dish').click(); await p.getByLabel('Cost of dish 2').fill('$33.33'); await p.locator('li').nth(1).getByRole('button', { name: 'Ana' }).click(); await p.getByLabel('Tax on the bill').fill('3.47'); await p.getByLabel('18%').check();
+    await p.getByText('Add a dish').click(); await p.getByLabel('Cost of dish 2').fill('$33.33'); await p.locator('li:has(input)').nth(1).getByRole('button', { name: 'Ana' }).click(); await p.getByLabel('Tax on the bill').fill('3.47'); await p.getByLabel('18%').check();
     d = (await p.locator('dd').allInnerTexts()).map((x) => Math.round(+x * 100)); ok(d[0] + d[1] + d[2] === d[3] && d[3] === 4333 + 347 + 780 && d[0] === 4620, 'bill: split ' + d);
     await p.getByText('Copy for the group chat').click(); say.bill = await p.evaluate(() => navigator.clipboard.readText());
   },
   async 'meeting-times'(p) {
-    await p.getByLabel('Date').fill('2027-01-15'); await p.getByLabel('Add a city').selectOption('Asia/Kolkata'); await p.getByLabel(/Slide to a time/).fill('30'); const t = async () => Object.fromEntries((await p.locator('ul li').evaluateAll((l) => l.map((e) => [e.querySelector('strong').textContent, e.querySelector('time').textContent.replace(/\s/g, ' ')]))));
+    await p.getByLabel('Date').fill('2027-01-15'); await p.getByLabel('Add a city').selectOption('Asia/Kolkata'); await p.getByLabel(/Slide to a time/).fill('30'); const t = async () => Object.fromEntries((await p.locator('li:has(time)').evaluateAll((l) => l.map((e) => [e.querySelector('strong').textContent, e.querySelector('time').textContent.replace(/\s/g, ' ')]))));
     let v = await t(); ok(v['Los Angeles'] === 'Fri 3:00 PM' && v['New York'] === 'Fri 6:00 PM' && v.London === 'Fri 11:00 PM' && v.Tokyo === 'Sat 8:00 AM' && v.Kolkata === 'Sat 4:30 AM', 'times: winter ' + JSON.stringify(v));
     await p.getByLabel('Date').fill('2027-03-20'); v = await t(); ok(v.London === 'Sat 10:00 PM', 'times: the weeks when the clocks disagree ' + JSON.stringify(v)); await p.reload(); await p.getByText('Kolkata').first().waitFor();
   },
@@ -136,10 +136,14 @@ await Promise.all([0, 1, 2, 3].map(async () => {
     await p.addInitScript(() => { if (!navigator.clipboard) return; let kept = ''; navigator.clipboard.writeText = async (t) => { kept = t; }; navigator.clipboard.readText = async () => kept; }); // the real one is shared by every page
     if (PHONE) await p.addInitScript(() => { navigator.canShare = () => false; });
     const get = async (as, button) => { const [d] = await Promise.all([p.waitForEvent('download'), button.click()]); await d.saveAs(path.join(OUT, as)); say[as] = d.suggestedFilename(); };
-    try { await p.goto(`${URL_}/tools/${name.split('#')[0]}`, { waitUntil: 'networkidle' }); await test(p, get); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: wider than the screen`); console.log('done', name, Date.now() - t0); }
+    try { await p.goto(`${URL_}/tools/${name.split('#')[0]}`, { waitUntil: 'networkidle' }); const slug = name.split('#')[0]; await p.waitForFunction((s) => document.documentElement.dataset.ready === s, slug);
+      if (process.env.OFFLINE && !['leaked-password', 'secret-message', 'invoice', 'meeting-times'].includes(slug)) await ctx.setOffline(true); // (those reload the page, or need the list)
+      await test(p, get); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: wider than the screen`); console.log('done', name, Date.now() - t0); }
     catch (e) { bad.push(`${name}: ${e.message.split('\n').slice(0, 4).join(' | ')}`); await p.screenshot({ path: path.join(OUT, `FAILED-${name.replace('#', '-')}.png`) }).catch(() => {}); }
     await p.screenshot({ path: path.join(OUT, `end-${name.replace('#', '-')}.png`), fullPage: true }).catch(() => {}); await ctx.close();
   }
 }));
-await b.close(); ok(!outside.size, 'something left the device: ' + [...outside].join(', ')); writeFileSync(path.join(OUT, 'say.json'), JSON.stringify(say, null, 1));
+await b.close();
+if (!process.env.OFFLINE && !process.env.ONLY) { const c = await chromium.launch(), p = await c.newPage(); for (const [at, pwned] of [['/', true], ['/tools/sign-pdf', false], ['/tools/leaked-password', true]]) { await p.goto(URL_ + at); const to = (u) => p.evaluate((u) => new Promise((r) => { document.addEventListener('securitypolicyviolation', () => r('blocked'), { once: true }); fetch(u, { mode: 'no-cors' }).catch(() => {}); setTimeout(() => r('let through'), 1500); }), u); ok(await to('https://example.com/') === 'blocked', `${at} can send to another site`); ok(await to('https://api.pwnedpasswords.com/range/00000') === (pwned ? 'let through' : 'blocked'), `${at} and the leak list`); } await c.close(); }
+ok(!outside.size, 'something left the device: ' + [...outside].join(', ')); writeFileSync(path.join(OUT, 'say.json'), JSON.stringify(say, null, 1));
 console.log(JSON.stringify(say)); console.log(bad.length ? 'WRONG\n' + bad.join('\n') : 'every tool did its job'); process.exit(bad.length ? 1 : 0);

@@ -1,8 +1,9 @@
 'use client';
 // One tool, ready to use. Each is its own download, fetched when it's opened.
 import dynamic from 'next/dynamic';
-import { Component, type ComponentType, type ReactNode } from 'react';
-import { find, promise } from './list';
+import { Component, useEffect, type ComponentType, type ReactNode } from 'react';
+import { find } from './list';
+import Private from './Private';
 import styles from './tools.module.css';
 
 // Next reads these options at build time, so each has to be spelled out
@@ -32,6 +33,13 @@ const ALL: Record<string, ComponentType> = {
   'password-generator': dynamic(() => import('./all/PasswordGenerator'), { ssr: false, loading }),
 };
 
+// The heavy parts, fetched as soon as a tool opens rather than when it's used, so that it goes on working offline.
+const pdf = () => import('pdf-lib'), look = () => import('./lib/pdf').then((m) => m.reader()), heic = () => import('heic-to'), zip = () => import('fflate');
+const NEEDS: Record<string, (() => Promise<unknown>)[]> = {
+  'sign-pdf': [pdf, look], 'merge-split-pdf': [pdf, look, heic, zip], 'compress-pdf': [pdf, look, zip], 'pdf-to-images': [look, zip], 'images-to-pdf': [pdf, heic, zip], invoice: [pdf, heic], 'lock-pdf': [() => import('@cantoo/pdf-lib')],
+  'convert-images': [heic, zip], 'compress-images': [heic, zip], 'passport-photo': [heic], 'hide-private-info': [heic], 'photo-info': [heic, zip, () => import('exifr/dist/full.esm.mjs')], 'qr-code': [() => import('qrcode')],
+};
+
 /** A tool that breaks takes only itself down. */
 class Guard extends Component<{ children: ReactNode }, { broke: boolean }> {
   state = { broke: false };
@@ -41,10 +49,15 @@ class Guard extends Component<{ children: ReactNode }, { broke: boolean }> {
 
 export default function Tool({ slug }: { slug: string }) {
   const One = ALL[slug], tool = find(slug);
+  useEffect(() => {
+    const all = Promise.all((NEEDS[slug] ?? []).map((get) => get().catch(() => {}))); // if one fails now, it's asked for again when it's used
+    all.then(() => { document.documentElement.dataset.ready = slug; });
+  }, [slug]);
   if (!One || !tool) return null;
   return (
     <div className={styles.tool}>
-      <p className={styles.about}>{tool.about} {promise(tool)}</p>
+      <p className={styles.about}>{tool.about}</p>
+      <Private key={slug + 'p'} tool={tool} />
       <Guard key={slug}><One /></Guard>
     </div>
   );

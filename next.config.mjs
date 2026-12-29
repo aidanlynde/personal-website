@@ -25,6 +25,13 @@ const nextConfig = {
       ...to('https://www.lynde-engineering.com/', '/routes/consulting', '/routes/consulting/calculator'),
     ];
   },
+  // The tools promise that nothing leaves the device, so the browser is told to hold them to it: no page with tools on
+  // it may send anything to another site. The one exception is the leaked password check (see LeakedPassword.tsx).
+  async headers() {
+    const only = (also = '') => [{ key: 'Content-Security-Policy', value: `connect-src 'self' blob: data:${also}; img-src 'self' blob: data:; form-action 'self'; object-src 'none'; base-uri 'self'` }];
+    const pwned = ' https://api.pwnedpasswords.com';
+    return [{ source: '/', headers: only(pwned) }, { source: '/tools/:path*', headers: only() }, { source: '/tools/leaked-password', headers: only(pwned) }];
+  },
   async rewrites() {
     return [
       { source: '/api/training/:path*', destination: `${trainingApi}/training/:path*` },
